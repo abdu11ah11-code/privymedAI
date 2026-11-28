@@ -234,3 +234,38 @@ Latency: ~21 ms/doc p50 (GPU model + CPU regex, single run, 100-document sample;
 - The hybrid gain on dev is precision, not recall: one cheap plausibility rule removes a systematic false-positive pattern from an unseen template, and regex boundary snapping removes the remaining structured-type leaks.
 - Rule C has no measurable effect on dev; whether the safety net matters is a test-OOD question, so M8 will report the hybrid with rule C both on and off.
 - Dev-tuned rules are optimistic on dev by construction. The test-ID and test-OOD evaluations in M8 are the real estimates.
+
+## E-008 — Redaction engine check (`scripts/redaction_check.py`), dataset v1 / dev
+
+- **Date:** 2026-11-29 · **Commit:** `280ac65` (clean) · **Report:** `reports/analysis/redaction_dev.json`
+- **Command:** `uv run python scripts/redaction_check.py`
+- **Setup:** all 600 dev documents redacted with their **gold** spans (6,835) in each mode, so the redaction step is measured separately from detection. Surrogate seeds are the document index, for a reproducible report; the default in use is a random 256-bit seed.
+
+| Mode | Contract failures | Residual values | Residual words | Label fallbacks | ms/doc |
+|---|---:|---:|---:|---:|---:|
+| mask | 0 | 0 | 0 | — | 0.22 |
+| label (indexed) | 0 | 0 | 0 | — | 0.17 |
+| surrogate | 0 | 0 | 0 | 2 (DATE) | 3.18 |
+
+- **Contract:** text outside the spans is identical, and each span is replaced as its mode specifies.
+- **Residual values:** a gold value (4+ characters) that still appears anywhere in the output as a whole word.
+- **Residual words:** a distinctive word of a real name, hospital or address that appears inside any replacement. Titles, generic place words, and month and label names are excluded (word-names such as "May" or "Date" legitimately reappear as a shifted month or inside "[DATE_1]").
+- **The 2 fallbacks:** month names with injected typos ("Apirl", "Dcember"). They are refused and labelled, never guessed and never copied.
+- **Timings:** a single run, an order of magnitude only.
+
+### Development history (disclosed)
+
+- **First version** (commit `c09dd63`): surrogates re-created another real value in 6 cases (5 real, 1 substring false alarm). Causes were the shared surnames between patient and doctor in the dataset, and a hospital surrogate drawn equal to the document's real hospital. Fixed with a per-document avoid list.
+- **Independent review:** 3 critical, 4 important and 10 minor findings, plus test weaknesses, all fixed in `280ac65`.
+  - C1: type-specific surrogates applied to merged or over-extended spans kept the other entity's characters (a full phone number survived).
+  - C2, C3: the CLI translated CRLF and decoded Windows stdin as cp1252.
+  - I1: a 32-bit seed was enumerable, which would reveal the date shift.
+  - I2: hospital and address surrogates reused distinctive real words.
+  - I3: an undocumented exception to the avoid list.
+  - I4: OverflowError on extreme dates.
+  - Each finding has a regression test. The dev check gained the word-level residual count, which would have caught I2.
+
+### Interpretation
+
+- With correct spans, redaction itself adds no measurable leak on dev in any mode. End-to-end leak is therefore dominated by detection (E-001…E-007; the hybrid misses 8 of 105,050 gold characters on dev).
+- These are synthetic documents with known formats. Unusual formats fall back to labels; how often that happens on unseen formats is a test-OOD question (M2b/M8).

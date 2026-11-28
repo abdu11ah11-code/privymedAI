@@ -12,7 +12,7 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 | 4 | Transformer training | DONE | 3 candidates × 3 seeds on dev; checkpoint reload reproduces dev score; experiments logged |
 | 5 | Qwen LLM baseline | DONE | Prompt + schema documented; parse/hallucination failures counted; same docs and evaluator |
 | 6 | Error analysis → hybrid | DONE | Error taxonomy on dev; each fusion rule justified by a dev finding; ablations |
-| 7 | Redaction engine | NOT STARTED | Mask / label / surrogate modes; non-PII text preserved byte-for-byte (property tests) |
+| 7 | Redaction engine | DONE | Mask / label / surrogate modes; non-PII text preserved byte-for-byte (property tests) |
 | 8 | Frozen final test evaluation | NOT STARTED | One-shot run, test hash logged, bootstrap CIs, all systems same data |
 | 9 | ONNX optimisation | NOT STARTED | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
 | 10 | Web application | NOT STARTED | FastAPI + React features working; API tests; no input logging |
@@ -93,3 +93,10 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 - [x] 6.3 Evidence: RoBERTa misses nothing on dev; 129/146 false positives = "Reply Y"; oracle gain from regex ≤ 6 spans
 - [x] 6.4 Hybrid (rules A/B/C) with ablations: dev strict F1 0.994, 8 leaked chars (RoBERTa 0.984, 13)
 - [x] Independent review: 0 critical, 3 important (rule B could shrink/shift spans, string flags parsed as true, reports did not identify the weights), minors (split-off initials dropped by rule A, unscripted rule-A-v1 figure) - all fixed; E-007 re-run from clean commit `b8d2c9d`
+
+## Milestone 7 tasks
+
+- [x] 7.1 Engine: mask / label (plain, indexed) / surrogate; overlap merging; replacement offset records; count-only summaries
+- [x] 7.2 Surrogates: per-document consistency, format-preserving numbers, date shifting, label fallback, per-document avoid list, unguessable default seed
+- [x] 7.3 Property tests (`hypothesis`): text outside spans byte-for-byte in every mode; `privymed-redact` CLI; dev gold check (E-008: 0 contract failures, 0 residual values or words)
+- [x] Independent review: 3 critical (leak through merged/over-extended spans, CLI CRLF translation, cp1252 stdin), 4 important (enumerable seed, reused place words, undocumented avoid exception, date overflow), 10 minor - all fixed with regression tests (`280ac65`)
