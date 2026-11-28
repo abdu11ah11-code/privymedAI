@@ -66,3 +66,10 @@ def test_output_is_sorted_and_non_overlapping() -> None:
     out = fuse(TEXT, model, [s(41, 59, E.EMAIL, "regex")])
     assert [x.start for x in out] == sorted(x.start for x in out)
     assert all(not a.overlaps(b) for i, a in enumerate(out) for b in out[i + 1 :])
+
+
+def test_name_filter_keeps_single_letter_fragments_inside_words() -> None:
+    text = "Appointment with Kiani on Monday. Reply Y to confirm."
+    model = [s(17, 18, E.STAFF), s(18, 22, E.STAFF), s(40, 41, E.STAFF)]  # "K", "iani", "Y"
+    out = fuse(text, model, [], regex_snap=False, regex_add=False)
+    assert [text[x.start : x.end] for x in out] == ["K", "iani"]  # only standalone "Y" dropped
