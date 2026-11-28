@@ -22,6 +22,7 @@ privymed-eval = "privymed.evaluation.runner:main"
 privymed-train = "privymed.training.train:main"
 privymed-errors = "privymed.evaluation.errors:main"
 privymed-redact = "privymed.redaction.cli:main"
+privymed-onnx-export = "privymed.onnx.export:main"
 
 # Heavy, milestone-specific dependencies are added as groups when their
 # milestone starts (data, baselines, train, llm, onnx, api) so the base
@@ -41,6 +42,12 @@ dev = [
     "seqeval>=1.2.2",
     "hypothesis>=6.170.23",
 ]
+onnx = [
+    "onnx>=1.23.2",
+    "onnxruntime>=1.32.0",
+    "onnxscript>=0.7.2",
+    "psutil>=7.2.2",
+]
 train = [
     "protobuf>=7.36.2",
     "sentencepiece>=0.2.3",
@@ -50,7 +57,7 @@ train = [
 
 [tool.uv]
 # Plain `uv sync` installs everything needed to run the baselines and their tests.
-default-groups = ["dev", "baselines", "train"]
+default-groups = ["dev", "baselines", "train", "onnx"]
 
 # PyTorch CUDA 12.8 wheels (driver 591.62 supports CUDA <= 13.1). Explicit index: only torch uses it.
 [[tool.uv.index]]
@@ -90,7 +97,7 @@ files = ["src", "tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["datasketch", "datasketch.*", "seqeval", "seqeval.*", "scipy", "scipy.*"]
+module = ["datasketch", "datasketch.*", "seqeval", "seqeval.*", "scipy", "scipy.*", "onnxruntime", "onnxruntime.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
