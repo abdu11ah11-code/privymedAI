@@ -19,6 +19,11 @@ LABELS = list(EntityType)
 
 
 # ---------------------------------------------------------------- helpers
+def _is_line_break(c: str) -> bool:
+    """Independent of the engine's table: a character str.splitlines() splits on."""
+    return len(f"a{c}b".splitlines()) == 2
+
+
 def check_invariants(text: str, spans: list[Span], result) -> None:  # type: ignore[no-untyped-def]
     """The engine's contract, checked from the outside."""
     out, reps = result.text, result.replacements
@@ -31,7 +36,7 @@ def check_invariants(text: str, spans: list[Span], result) -> None:  # type: ign
         assert out[prev_new_end : r.new_start] == text[prev_end : r.start]
         original, new = text[r.start : r.end], out[r.new_start : r.new_end]
         if result.mode is Mode.MASK:  # each character masked, line breaks kept
-            assert new == "".join(c if c in "\n\r" else MASK_CHAR for c in original)
+            assert new == "".join(c if _is_line_break(c) else MASK_CHAR for c in original)
         elif r.method == "surrogate":  # a fake value, never the original
             assert new.casefold() != original.casefold()
         else:  # a bracketed label of the right type
@@ -71,7 +76,7 @@ def test_mask_keeps_length_and_line_breaks(data) -> None:  # type: ignore[no-unt
     merged, _ = merge_spans(spans)
     for s in merged:
         for i in range(s.start, s.end):
-            assert out[i] == (text[i] if text[i] in "\n\r" else MASK_CHAR)
+            assert out[i] == (text[i] if _is_line_break(text[i]) else MASK_CHAR)
 
 
 @settings(max_examples=200, deadline=None)
@@ -188,6 +193,8 @@ def test_ids_keep_generic_prefixes_and_scramble_other_letters() -> None:
     code = g.surrogate(E.ID, "KQZ/24/00123")
     assert code is not None and not code.startswith("KQZ") and code[3:4] == "/"
     assert g.surrogate(E.ID, "ABC") is None  # nothing format-preserving: label fallback
+    out = g.surrogate(E.ID, "MRN-ÅK-1234")  # non-ASCII letters are scrambled too
+    assert out is not None and out.startswith("MRN-") and "Å" not in out
 
 
 def test_email_keeps_free_mail_domain_and_reuses_name_surrogates() -> None:
@@ -217,7 +224,7 @@ def test_dates_shift_consistently_and_keep_format() -> None:
         out = g.surrogate(E.DATE, value)
         assert out is not None and out != value
         orig = dt.datetime.strptime(value, fmt).date()
-        new = dt.datetime.strptime(out, fmt.replace("%d", "%d")).date()
+        new = dt.datetime.strptime(out, fmt).date()
         shifts.add((new - orig).days)
     assert len(shifts) == 1 and 30 <= abs(shifts.pop()) <= 365
 
@@ -276,3 +283,177 @@ def test_cli_label_mode(tmp_path, capsys) -> None:  # type: ignore[no-untyped-de
     main(["--system", "regex", "--input", str(src), "--output", str(dst)])
     assert dst.read_text(encoding="utf-8") == "Call [PHONE] or mail [EMAIL] today.\n"
     assert "0300" not in capsys.readouterr().err  # nothing but counts on stderr
+
+
+# ---------------------------------------------------------------- review M7 regressions
+NAME_WORDS = ["Ayesha", "Khan", "Imran", "Malik"]
+PHONES = ["0300-1234567", "+92 321 7654321", "35202-1234567-8"]
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    name=st.sampled_from(["Ayesha Khan", "Imran Malik"]),
+    phone=st.sampled_from(PHONES),
+    sep=st.sampled_from([" ", ", ", " MRN ", "\r\n"]),
+    cuts=st.tuples(st.integers(0, 30), st.integers(0, 30), st.integers(0, 30)),
+    labels=st.tuples(st.sampled_from(LABELS), st.sampled_from(LABELS)),
+    seed=st.integers(0, 2**32 - 1),
+)
+def test_c1_surrogates_never_leak_through_merged_or_overextended_spans(  # type: ignore[no-untyped-def]
+    name, phone, sep, cuts, labels, seed
+) -> None:
+    # Two overlapping spans with random labels (or one span over both values): neither the
+    # name words nor the phone's subscriber digits may survive in surrogate mode.
+    text = f"Pt {name}{sep}{phone} ok"
+    a, b = 3, len(text) - 3
+    first_end = min(b, 3 + len(name) + cuts[0])
+    second_start = max(a, 3 + len(name) + len(sep) - cuts[1])
+    spans = [
+        Span(start=a, end=max(a + 1, first_end), label=labels[0]),
+        Span(start=min(second_start, b - 1), end=b, label=labels[1]),
+    ]
+    out = redact(text, spans, Mode.SURROGATE, seed=seed).text
+    covered = {i for s in spans for i in range(s.start, s.end)}
+    for word in name.split():
+        i = text.index(word)
+        if set(range(i, i + len(word))) <= covered:
+            assert not re.search(rf"(?<![A-Za-z]){word}(?![A-Za-z])", out), (out, spans)
+    digits = re.sub(r"\D", "", phone)[-7:]
+    if all(text.index(phone) + k in covered for k in range(len(phone))):
+        assert digits not in re.sub(r"\D", "", out), (out, spans)
+
+
+def test_c1_concrete_cases_from_review() -> None:
+    t = "Ayesha Khan 0300-1234567 ok"
+    spans = [Span(start=0, end=16, label=E.PATIENT), Span(start=12, end=24, label=E.PHONE)]
+    r = redact(t, spans, Mode.SURROGATE, seed=1)
+    assert r.text == "[PATIENT] ok" and r.replacements[0].method == "label_fallback"
+    t = "Ayesha Khan MRN 4455667"
+    r = redact(t, [Span(start=0, end=len(t), label=E.PATIENT)], Mode.SURROGATE, seed=1)
+    assert r.text == "[PATIENT]"
+
+
+def test_c2_c3_cli_preserves_crlf_and_reads_utf8(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from privymed.redaction.cli import main
+
+    # Non-ASCII outside any span and CR / CRLF / lone CR must come back byte-for-byte.
+    raw = "Café — note: call 0300-1234567 now.\r\nNext line\rlone CR\r\n".encode()
+    src, dst = tmp_path / "in.txt", tmp_path / "out.txt"
+    src.write_bytes(raw)
+    main(["--system", "regex", "--input", str(src), "--output", str(dst)])
+    assert dst.read_bytes() == raw.replace(b"0300-1234567", b"[PHONE]")
+
+
+def test_c3_cli_stdin_is_read_as_utf8_bytes(monkeypatch, capsysbinary) -> None:  # type: ignore[no-untyped-def]
+    import io
+    import sys
+
+    from privymed.redaction.cli import main
+
+    raw = "Café: call 0300-1234567.\r\n".encode()
+    fake_stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="cp1252")  # Windows default
+    monkeypatch.setattr(sys, "stdin", fake_stdin)
+    main(["--system", "regex"])
+    assert capsysbinary.readouterr().out == raw.replace(b"0300-1234567", b"[PHONE]")
+
+
+def test_i1_default_seed_is_not_enumerable_and_shift_independent() -> None:
+    g1, g2 = SurrogateGenerator(), SurrogateGenerator()
+    assert g1.rng.getstate() != g2.rng.getstate()
+    shifts = {SurrogateGenerator().date_shift for _ in range(40)}
+    assert len(shifts) > 5  # drawn from the OS generator, not a fixed or tiny space
+
+
+def test_i2_place_surrogates_share_no_distinctive_word() -> None:
+    t = "Seen at Evergreen Surgical Hospital, House No. 12, Street 4, Model Town, Lahore"
+    spans = [
+        _span(t, "Evergreen Surgical Hospital", E.HOSPITAL),
+        _span(t, "House No. 12, Street 4, Model Town, Lahore", E.ADDRESS),
+    ]
+    for seed in range(300):
+        out = redact(t, spans, Mode.SURROGATE, seed=seed).text
+        words = {w.casefold() for w in re.findall(r"[A-Za-z]+", out)}
+        assert not words & {"evergreen", "model", "lahore"}, (seed, out)
+
+
+def test_i3_structured_surrogates_never_equal_another_real_value() -> None:
+    g = SurrogateGenerator(seed=0, avoid=[(E.ID, "12"), (E.ID, "34")])
+    for _ in range(50):
+        out = g.surrogate(E.ID, "12")
+        assert out not in (None, "12", "34")
+        g._values.clear()
+        g._digit_runs.clear()
+
+
+@pytest.mark.parametrize("value", ["0001-01-15", "9999-12-20", "01/01/0001", "31/12/9999"])
+def test_i4_extreme_dates_fall_back_instead_of_crashing(value: str) -> None:
+    for seed in range(6):
+        out = SurrogateGenerator(seed=seed).surrogate(E.DATE, value)
+        if out is not None:
+            assert len(out) == len(value)  # year width kept (0001 stays 4 digits)
+
+
+def test_m2_seeded_output_independent_of_other_generators() -> None:
+    alone = SurrogateGenerator(1).surrogate(E.PATIENT, "Ayesha Khan")
+    g1 = SurrogateGenerator(1)
+    SurrogateGenerator(2).surrogate(E.PATIENT, "Sara Ali")
+    assert g1.surrogate(E.PATIENT, "Ayesha Khan") == alone
+
+
+def test_m3_titles_degrees_and_combining_marks() -> None:
+    g = SurrogateGenerator(seed=3)
+    out = g.surrogate(E.STAFF, "Dr. Imran Malik")
+    assert out is not None and out.startswith("Dr. ") and len(out.split()) == 3
+    out = g.surrogate(E.STAFF, "Ayesha Khan, MD")
+    assert out is not None and out.endswith(", MD")
+    out = g.surrogate(E.PATIENT, "Zoë Smith")
+    assert out is not None and "̈" not in out
+
+
+def test_m4_initials_stay_distinct_and_never_real() -> None:
+    for seed in range(300):
+        g = SurrogateGenerator(seed=seed, avoid=[(E.PATIENT, "A. Khan"), (E.STAFF, "B. Ali")])
+        a, b = g.surrogate(E.PATIENT, "A. Khan"), g.surrogate(E.STAFF, "B. Ali")
+        assert a is not None and b is not None
+        assert a[0] != b[0] and a[0] not in "AB" and b[0] not in "AB"
+
+
+@pytest.mark.parametrize(
+    ("value", "prefix"),
+    [("+923001234567", "+92"), ("0092 300 1234567", "0092 "), ("+44 20 7946 0958", "+44 ")],
+)
+def test_m5_phone_country_codes(value: str, prefix: str) -> None:
+    out = SurrogateGenerator(seed=5).surrogate(E.PHONE, value)
+    assert out is not None and out.startswith(prefix)
+    assert out[len(prefix)] != "" and out != value
+
+
+def test_m6_email_domains_consistent_within_document() -> None:
+    g = SurrogateGenerator(seed=6)
+    a = g.surrogate(E.EMAIL, "records@shifahealth.org.pk")
+    b = g.surrogate(E.EMAIL, "info@shifahealth.org.pk")
+    assert a is not None and b is not None
+    assert a.split("@")[1] == b.split("@")[1] != "shifahealth.org.pk"
+
+
+def test_m7_document_level_date_order_and_no_partial_digit_copy() -> None:
+    t = "Seen 05/13/2024 and 05/03/2024."
+    spans = [_span(t, "05/13/2024", E.DATE), _span(t, "05/03/2024", E.DATE)]
+    out = redact(t, spans, Mode.SURROGATE, seed=7).text
+    first, second = re.findall(r"\d\d/\d\d/\d{4}", out)
+    d1 = dt.datetime.strptime(first, "%m/%d/%Y") - dt.datetime(2024, 5, 13)
+    d2 = dt.datetime.strptime(second, "%m/%d/%Y") - dt.datetime(2024, 5, 3)
+    assert d1 == d2  # one month-first order for the whole document
+    assert SurrogateGenerator(seed=1).surrogate(E.DATE, "Mar 123") is None
+
+
+def test_m8_mask_keeps_unicode_line_breaks() -> None:
+    ls = chr(0x2028)  # LINE SEPARATOR
+    t = f"A{ls}B\x0bC"
+    out = redact(t, [Span(start=0, end=5, label=E.ADDRESS)], Mode.MASK).text
+    assert out == f"{MASK_CHAR}{ls}{MASK_CHAR}\x0b{MASK_CHAR}"
+
+
+def test_m9_label_tie_break_independent_of_order() -> None:
+    a, b = Span(start=0, end=4, label=E.ID), Span(start=0, end=4, label=E.PHONE)
+    assert merge_spans([a, b])[0][0].label is merge_spans([b, a])[0][0].label

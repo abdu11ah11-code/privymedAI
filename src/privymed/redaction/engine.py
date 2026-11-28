@@ -3,28 +3,35 @@
 Three modes:
 
 ``mask``       every character of an entity becomes ``mask_char`` ("Ayesha Khan" ->
-               "███████████"); line breaks inside a span are kept. The output has the same
-               length as the input, so all offsets stay valid — at the cost of revealing
-               each entity's length.
+               "███████████"); line breaks inside a span (every character that
+               ``str.splitlines`` splits on) are kept. The output has the same length in
+               code points as the input, so all offsets stay valid — at the cost of
+               revealing each entity's length.
 ``label``      the entity becomes its type in brackets: "[PATIENT]". With ``indexed=True``
                repeated values share a number ("[PATIENT_1]" ... "[PATIENT_1]", "[STAFF_1]"),
                so a reader can still tell people apart. Matching is on the exact
                (case- and whitespace-normalised) value: "Ayesha Khan" and "Khan" get
                different numbers.
 ``surrogate``  a realistic fake value of the same type (``surrogates.SurrogateGenerator``).
-               If no safe surrogate exists (e.g. an unparseable date) the span falls back
-               to its label — never to the original text.
+               If no safe surrogate exists (an unparseable date, a span that mixes types)
+               the span falls back to its label — never to the original text.
 
 Guarantees (property-tested in ``tests/test_redaction.py``):
 
 * every character outside the (merged) spans is copied unchanged and in order;
-* every span is replaced by different text (in mask mode: every character except line
-  breaks) — the original value never survives in its own position;
+* mask: every character of a span except line breaks becomes ``mask_char``;
+* label: a span becomes ``[LABEL]`` / ``[LABEL_n]`` (if the original text already *is* that
+  label, the output equals the input there — nothing is revealed);
+* surrogate: a span becomes a fake value different from the original, or a label;
 * ``Replacement`` records map each original range to its range in the output.
 
 Overlapping predictions (allowed for systems, not for gold) are merged into their union:
 when two systems or two windows disagree, redacting more is the privacy-safe choice. The
-merged span takes the label of its longest member. Adjacent spans are not merged.
+merged span takes the label of its longest member (ties: earliest start, then label name,
+so the result does not depend on input order). In surrogate mode a merge of *different*
+labels always falls back to a label: a type-specific surrogate keeps the characters it
+does not own (a name surrogate keeps digits), so applying one to the union would leak the
+other entity (review M7-C1). Adjacent spans are not merged.
 """
 
 from __future__ import annotations
@@ -38,7 +45,8 @@ from privymed.redaction.surrogates import SurrogateGenerator
 from privymed.schema import EntityType, Span, validate_spans_against_text
 
 MASK_CHAR = "█"  # █ full block: cannot be confused with normal text
-_KEEP_IN_MASK = frozenset("\n\r")
+# Line boundaries of str.splitlines: kept so masked text keeps its line structure.
+_KEEP_IN_MASK = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 
 
 class Mode(StrEnum):
@@ -84,19 +92,26 @@ def merge_spans(spans: Iterable[Span]) -> tuple[list[Span], int]:
 
     Returns the merged, sorted spans and how many input spans were absorbed.
     """
-    ordered = sorted(spans, key=lambda s: (s.start, -s.end))
+    groups = _merge_groups(spans)
+    return [g[0] for g in groups], sum(g[2] for g in groups)
+
+
+def _merge_groups(spans: Iterable[Span]) -> list[tuple[Span, bool, int]]:
+    """(merged span, members had different labels, members absorbed) per group."""
+    ordered = sorted(spans, key=lambda s: (s.start, -s.end, s.label.value))
     groups: list[list[Span]] = []
     for s in ordered:
         if groups and s.start < max(m.end for m in groups[-1]):
             groups[-1].append(s)
         else:
             groups.append([s])
-    merged = []
+    out = []
     for g in groups:
         start, end = g[0].start, max(m.end for m in g)
-        longest = max(g, key=lambda m: (m.end - m.start, -m.start))
-        merged.append(Span(start=start, end=end, label=longest.label))
-    return merged, sum(len(g) - 1 for g in groups)
+        longest = min(g, key=lambda m: (-(m.end - m.start), m.start, m.label.value))
+        mixed = len({m.label for m in g}) > 1
+        out.append((Span(start=start, end=end, label=longest.label), mixed, len(g) - 1))
+    return out
 
 
 class Redactor:
@@ -119,7 +134,9 @@ class Redactor:
 
     def redact(self, text: str, spans: Sequence[Span]) -> RedactionResult:
         validate_spans_against_text(text, spans)
-        merged, absorbed = merge_spans(spans)
+        groups = _merge_groups(spans)
+        merged = [g[0] for g in groups]
+        absorbed = sum(g[2] for g in groups)
         surrogates = None
         if self.mode is Mode.SURROGATE:
             real = [(s.label, text[s.start : s.end]) for s in spans]
@@ -128,12 +145,12 @@ class Redactor:
         pieces: list[str] = []
         records: list[Replacement] = []
         pos = out_len = 0
-        for s in merged:
+        for s, mixed, _ in groups:
             gap = text[pos : s.start]
             pieces.append(gap)
             out_len += len(gap)
             original = text[s.start : s.end]
-            new, method = self._replace(original, s.label, surrogates, index)
+            new, method = self._replace(original, s.label, surrogates, index, mixed)
             pieces.append(new)
             records.append(
                 Replacement(s.start, s.end, out_len, out_len + len(new), s.label, method)
@@ -155,12 +172,13 @@ class Redactor:
         label: EntityType,
         surrogates: SurrogateGenerator | None,
         index: dict[EntityType, dict[str, int]],
+        mixed: bool = False,
     ) -> tuple[str, str]:
         if self.mode is Mode.MASK:
             masked = "".join(c if c in _KEEP_IN_MASK else self.mask_char for c in original)
             return masked, "mask"
         if surrogates is not None:
-            fake = surrogates.surrogate(label, original)
+            fake = None if mixed else surrogates.surrogate(label, original)
             if fake is not None and fake.casefold() != original.casefold():
                 return fake, "surrogate"
             return self._label(original, label, index), "label_fallback"
