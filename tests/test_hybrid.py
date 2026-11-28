@@ -73,3 +73,58 @@ def test_name_filter_keeps_single_letter_fragments_inside_words() -> None:
     model = [s(17, 18, E.STAFF), s(18, 22, E.STAFF), s(40, 41, E.STAFF)]  # "K", "iani", "Y"
     out = fuse(text, model, [], regex_snap=False, regex_add=False)
     assert [text[x.start : x.end] for x in out] == ["K", "iani"]  # only standalone "Y" dropped
+
+
+# ------------------------------------------------------------------ M6 review regressions
+def test_regex_snap_never_shrinks_or_shifts_a_span() -> None:
+    """Review M6-1: '1 March 11:45 PM' — regex prefers 'March 11'; the correct '1 March' stays."""
+    text = "Seen 1 March 11:45 PM."
+    model = [s(5, 12, E.DATE)]  # "1 March"
+    regex = [s(7, 15, E.DATE, "regex")]  # "March 11"
+    out = fuse(text, model, regex, regex_add=False)
+    assert [text[x.start : x.end] for x in out] == ["1 March"]
+
+
+def test_regex_snap_uses_shortest_containing_span() -> None:
+    text = "Mail: ali.khan@gmail.com now"
+    model = [s(6, 20, E.EMAIL)]  # "ali.khan@gmail" (split at the last dot)
+    regex = [s(6, 24, E.EMAIL, "regex"), s(0, 24, E.EMAIL, "regex")]
+    out = fuse(text, model, regex, regex_add=False)
+    assert [text[x.start : x.end] for x in out] == ["ali.khan@gmail.com"]
+
+
+def test_name_filter_keeps_split_off_initials_and_prefixes() -> None:
+    """Review M6-5: 'B' of 'B. Brown' and 'O' of "O'Reilly" have a neighbouring name span."""
+    text = "Seen by B. Brown and O'Reilly. Reply Y now."
+    model = [
+        s(8, 9, E.STAFF),
+        s(11, 16, E.STAFF),
+        s(21, 22, E.STAFF),
+        s(23, 29, E.STAFF),
+        s(37, 38, E.STAFF),
+    ]
+    out = fuse(text, model, [], regex_snap=False, regex_add=False)
+    assert [text[x.start : x.end] for x in out] == ["B", "Brown", "O", "Reilly"]
+
+
+def test_hybrid_flags_are_parsed_strictly() -> None:
+    import pytest
+
+    from privymed.evaluation.runner import _flag
+
+    assert _flag("false") is False and _flag(0.0) is False and _flag("1") is True
+    with pytest.raises(ValueError):
+        _flag("no")
+
+
+def test_run_name_keeps_the_key_for_string_params() -> None:
+    from privymed.evaluation.predictions import run_name
+
+    assert (
+        run_name("hybrid", "v1", "dev", {"name_filter": "false"})
+        == "hybrid_v1_dev_name_filterfalse"
+    )
+    assert (
+        run_name("hybrid", "v1", "dev", {"checkpoint": "models/roberta_s7"})
+        == "hybrid_v1_dev_roberta_s7"
+    )

@@ -74,3 +74,23 @@ def test_run_name_matches_report_naming() -> None:
         run_name("presidio", "v1", "dev", {"score_threshold": 0.5})
         == "presidio_v1_dev_score_threshold0.5"
     )
+
+
+def test_llm_predictions_from_raw_fixture(tmp_path: Path) -> None:
+    import json
+
+    from privymed.evaluation.predictions import llm_predictions_from_raw
+
+    doc = Document(doc_id="d1", text="Patient Ayesha Khan seen by Dr. Imran.")
+    raw = tmp_path / "raw.jsonl"
+    rows = [
+        {"doc_id": "d1", "response": json.dumps({"entities": [
+            {"text": "Ayesha Khan", "type": "PATIENT"}, {"text": "Dr. Imran", "type": "STAFF"}]}),
+         "done_reason": "stop"},
+    ]  # fmt: skip
+    raw.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    preds = llm_predictions_from_raw(raw, [doc])
+    assert [(doc.text[x.start : x.end], x.label) for x in preds["d1"]] == [
+        ("Ayesha Khan", EntityType.PATIENT),
+        ("Imran", EntityType.STAFF),  # title stripped exactly as in the detector
+    ]

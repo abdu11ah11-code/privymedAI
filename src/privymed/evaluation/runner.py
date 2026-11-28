@@ -54,9 +54,12 @@ def _presidio(**params: float | str) -> Detector:
 
 
 def _transformer(**params: float | str) -> Detector:
-    from privymed.detectors.transformer import DEFAULT_CHECKPOINT, TransformerDetector
+    from privymed.detectors.transformer import TransformerDetector
 
-    return TransformerDetector(checkpoint=str(params.get("checkpoint", DEFAULT_CHECKPOINT)))
+    if set(params) - {"checkpoint"}:
+        raise ValueError(f"unknown transformer params: {sorted(set(params) - {'checkpoint'})}")
+    ckpt = params.get("checkpoint")
+    return TransformerDetector(checkpoint=str(ckpt) if ckpt is not None else None)
 
 
 # System name -> factory(**params). Imports are lazy so heavy systems load only when asked for.
@@ -75,18 +78,27 @@ def _llm(**params: float | str) -> Detector:
 
 
 def _hybrid(**params: float | str) -> Detector:
-    from privymed.detectors.transformer import DEFAULT_CHECKPOINT
     from privymed.hybrid.fusion import HybridDetector
 
     unknown = set(params) - {"checkpoint", "name_filter", "regex_snap", "regex_add"}
     if unknown:
         raise ValueError(f"unknown hybrid params: {sorted(unknown)}")
+    ckpt = params.get("checkpoint")
     return HybridDetector(
-        checkpoint=str(params.get("checkpoint", DEFAULT_CHECKPOINT)),
-        name_filter=bool(params.get("name_filter", 1)),
-        regex_snap=bool(params.get("regex_snap", 1)),
-        regex_add=bool(params.get("regex_add", 1)),
+        checkpoint=str(ckpt) if ckpt is not None else None,
+        name_filter=_flag(params.get("name_filter", 1)),
+        regex_snap=_flag(params.get("regex_snap", 1)),
+        regex_add=_flag(params.get("regex_add", 1)),
     )
+
+
+def _flag(value: float | str) -> bool:
+    """Strict boolean parameter (review M6-2: bool("false") is True)."""
+    if value in (1, 1.0, "1", "true", "True"):
+        return True
+    if value in (0, 0.0, "0", "false", "False"):
+        return False
+    raise ValueError(f"expected a 0/1/true/false flag, got {value!r}")
 
 
 SYSTEMS: dict[str, Callable[..., Detector]] = {

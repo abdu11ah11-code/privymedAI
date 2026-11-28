@@ -8,9 +8,11 @@ A ``name_filter``  Drop PATIENT/STAFF spans with fewer than 2 letters that stand
                    the "Y" in "Reply Y to confirm" (an unseen SMS template) tagged as STAFF.
                    No gold name in train (17,741) or dev has fewer than 2 letters. Revised once
                    on dev: the first version also dropped in-word fragments of real names.
-B ``regex_snap``   For structured types (EMAIL, PHONE, CNIC, ID, DATE), when a regex span
-                   overlaps a model span of the same type, use the regex boundaries. Dev:
-                   RoBERTa had 5 EMAIL boundary errors; regex precision on these types is ~1.0.
+B ``regex_snap``   For structured types (EMAIL, PHONE, CNIC, ID, DATE), when a same-type regex
+                   span *contains* a model span, use the regex boundaries. Dev: RoBERTa had 5
+                   EMAIL boundary errors (emails split at the last "."). Review M6-1: the first
+                   version snapped to any overlapping regex span and could shrink or shift a
+                   correct span ("1 March" -> "March 11"); only containing spans are used now.
 C ``regex_add``    Add regex spans of structured types that no model span overlaps — a
                    safety net for formats the model missed (0 such misses on dev, so its
                    value must be measured on test-OOD, not assumed).
@@ -25,7 +27,7 @@ from typing import Any
 
 from privymed.detectors.base import Detector
 from privymed.detectors.regex import RegexDetector
-from privymed.detectors.transformer import DEFAULT_CHECKPOINT, TransformerDetector
+from privymed.detectors.transformer import TransformerDetector, selected_checkpoint
 from privymed.schema import EntityType, Span
 
 E = EntityType
@@ -34,12 +36,17 @@ NAMES = frozenset({E.PATIENT, E.STAFF})
 MIN_NAME_LETTERS = 2
 
 
-def _implausible_standalone_name(text: str, span: Span) -> bool:
+NEIGHBOUR_GAP = 2  # characters; "B. Brown" -> "B" and "Brown" are 2 apart
+
+
+def _implausible_standalone_name(text: str, span: Span, model: Sequence[Span]) -> bool:
     """A PATIENT/STAFF span with < 2 letters that is a standalone token (e.g. "Reply Y").
 
-    Single-letter fragments *inside* a word ("K" of "Kiani", pieces of "BHATTI") are kept:
-    they are parts of real names, and dropping them leaked 9 extra characters on dev (first
-    version of rule A). Only isolated letters are removed.
+    Kept (not dropped):
+    * fragments inside a word ("K" of "Kiani", pieces of "BHATTI") — dropping them leaked 9
+      extra characters on dev (first version of rule A);
+    * a letter with another name span within ``NEIGHBOUR_GAP`` characters, i.e. a split-off
+      initial or prefix ("B" of "B. Brown", "O" of "O'Reilly") — review M6-5.
     """
     if span.label not in NAMES:
         return False
@@ -47,7 +54,30 @@ def _implausible_standalone_name(text: str, span: Span) -> bool:
         return False
     before = text[span.start - 1] if span.start > 0 else ""
     after = text[span.end] if span.end < len(text) else ""
-    return not (before.isalpha() or after.isalpha())
+    if before.isalpha() or after.isalpha():
+        return False
+    return not any(
+        o is not span
+        and o.label in NAMES
+        and (0 <= o.start - span.end <= NEIGHBOUR_GAP or 0 <= span.start - o.end <= NEIGHBOUR_GAP)
+        for o in model
+    )
+
+
+def _containing_regex_span(model_span: Span, regex: Sequence[Span]) -> Span | None:
+    """Shortest same-type regex span that fully contains the model span, if any.
+
+    Review M6-1: snapping to the *first overlapping* regex span could shrink or shift a
+    correct span ("1 March" -> "March 11" in "1 March 11:45 PM" leaked the day). Every
+    beneficial snap on train (686/687) and dev (10/10) was an expansion, so only containing
+    spans are used.
+    """
+    containing = [
+        r
+        for r in regex
+        if r.label is model_span.label and r.start <= model_span.start and r.end >= model_span.end
+    ]
+    return min(containing, key=lambda r: (r.end - r.start, r.start), default=None)
 
 
 def fuse(
@@ -61,10 +91,10 @@ def fuse(
     """Combine model and regex spans for one document (pure function, easy to test)."""
     out: list[Span] = []
     for m in model:
-        if name_filter and _implausible_standalone_name(text, m):
+        if name_filter and _implausible_standalone_name(text, m, model):
             continue
         if regex_snap and m.label in STRUCTURED:
-            match = next((r for r in regex if r.label is m.label and r.overlaps(m)), None)
+            match = _containing_regex_span(m, regex)
             if match is not None:
                 out.append(
                     match.model_copy(update={"score": m.score, "source": "hybrid:regex_snap"})
@@ -93,13 +123,14 @@ class HybridDetector(Detector):
 
     def __init__(
         self,
-        checkpoint: str = str(DEFAULT_CHECKPOINT),
+        checkpoint: str | None = None,
         name_filter: bool = True,
         regex_snap: bool = True,
         regex_add: bool = True,
         batch_size: int = 32,
     ) -> None:
-        self.model = TransformerDetector(checkpoint, batch_size=batch_size)
+        ckpt = checkpoint if checkpoint is not None else str(selected_checkpoint("hybrid"))
+        self.model = TransformerDetector(ckpt, batch_size=batch_size)
         self.batch_size = batch_size
         self.regex = RegexDetector()
         self.rules = {"name_filter": name_filter, "regex_snap": regex_snap, "regex_add": regex_add}

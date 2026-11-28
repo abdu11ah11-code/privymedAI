@@ -19,7 +19,9 @@ PREDS_DIR = "reports/eval/preds"
 def run_name(system: str, version: str, split: str, params: Mapping[str, float | str]) -> str:
     """Canonical name shared by a report and its predictions file."""
     suffix = "".join(
-        f"_{k}{v:g}" if isinstance(v, float) else f"_{Path(str(v)).name}"
+        f"_{k}{v:g}"
+        if isinstance(v, float)
+        else (f"_{Path(str(v)).name}" if k == "checkpoint" else f"_{k}{v}")
         for k, v in sorted(params.items())
     )
     return f"{system}_{version}_{split}{suffix}"
