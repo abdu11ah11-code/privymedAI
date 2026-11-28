@@ -11,7 +11,7 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 | 3 | Baselines + span evaluator | DONE | Regex + Presidio implement `Detector`; evaluator matches hand-computed cases; seqeval cross-check |
 | 4 | Transformer training | DONE | 3 candidates × 3 seeds on dev; checkpoint reload reproduces dev score; experiments logged |
 | 5 | Qwen LLM baseline | DONE | Prompt + schema documented; parse/hallucination failures counted; same docs and evaluator |
-| 6 | Error analysis → hybrid | IN PROGRESS (review pending) | Error taxonomy on dev; each fusion rule justified by a dev finding; ablations |
+| 6 | Error analysis → hybrid | DONE | Error taxonomy on dev; each fusion rule justified by a dev finding; ablations |
 | 7 | Redaction engine | NOT STARTED | Mask / label / surrogate modes; non-PII text preserved byte-for-byte (property tests) |
 | 8 | Frozen final test evaluation | NOT STARTED | One-shot run, test hash logged, bootstrap CIs, all systems same data |
 | 9 | ONNX optimisation | NOT STARTED | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
@@ -92,4 +92,4 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 - [x] 6.2 `privymed-errors`: error taxonomy, breakdowns, complementarity (dev)
 - [x] 6.3 Evidence: RoBERTa misses nothing on dev; 129/146 false positives = "Reply Y"; oracle gain from regex ≤ 6 spans
 - [x] 6.4 Hybrid (rules A/B/C) with ablations: dev strict F1 0.994, 8 leaked chars (RoBERTa 0.984, 13)
-- [ ] Independent review -> fixes -> commit -> push
+- [x] Independent review: 0 critical, 3 important (rule B could shrink/shift spans, string flags parsed as true, reports did not identify the weights), minors (split-off initials dropped by rule A, unscripted rule-A-v1 figure) - all fixed; E-007 re-run from clean commit `b8d2c9d`

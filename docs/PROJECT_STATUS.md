@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-28 (end of Milestone 5)_
+_Last updated: 2026-11-29 (end of Milestone 6)_
 
 ## Environment
 - Windows 11 Pro · Ryzen 7 170 (8C/16T) · 15.3 GB RAM · RTX 4050 Laptop 6 GB (driver 591.62, CUDA 13.1 capable) · 145 GB free
@@ -28,6 +28,8 @@ _Last updated: 2026-11-28 (end of Milestone 5)_
 
 - **Milestone 5** — local LLM baseline (dev only): Qwen 3.5 4B via Ollama, prompt v2 (official), strict F1 0.959, leak 2.49% (comparable to regex 2.30%), 0 parse failures, 18/6,550 hallucinated mentions, ~4.5 s/doc. Independent review: 0 critical, 4 important, 7 minor — all addressed.
 
+- **Milestone 6** — error analysis and hybrid (dev only, E-007): RoBERTa misses no dev span; 129/146 of its false positives are the "Y" in "Reply Y". Hybrid (RoBERTa + standalone-letter name filter + containing regex snap + regex additions): strict F1 0.994 [0.992, 0.996], 8 leaked characters (RoBERTa alone 0.984, 13). Pre-registered in `configs/selected_models.yaml`. Independent review: 0 critical, 3 important, minors — all fixed.
+
 ## Dataset status — v1 (frozen)
 | Split | Docs | Spans | Families | SHA-256 (prefix) |
 |---|---:|---:|---|---|
@@ -48,14 +50,14 @@ _Last updated: 2026-11-28 (end of Milestone 5)_
 - Ages > 89 are not annotated (out of schema).
 
 ## Tests
-- 626 passed, 3 skipped (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
+- 651 passed, 3 skipped (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
 
 ## Model status
-- Regex, Presidio, 9 transformer checkpoints and the Qwen LLM evaluated on dev only. Checkpoints in `models/` (git-ignored; reproducible with `bash scripts/run_m4_grid.sh`). Test splits untouched.
+- Regex, Presidio, 9 transformer checkpoints and the Qwen LLM and the hybrid evaluated on dev only. Checkpoints in `models/` (git-ignored; reproducible with `bash scripts/run_m4_grid.sh`). Test splits untouched.
 
 ## Deployment status
 - NOT IMPLEMENTED.
 
 ## Next task
 - **Milestone 2b:** test-OOD set — Qwen-written notes in unseen styles, pre-labelled by regex/Presidio/RoBERTa, corrected by the owner (~1–2 h of hand-checking; show disagreements, measure agreement on a from-scratch sample).
-- Then **Milestone 6:** error analysis on dev → hybrid system.
+- Or **Milestone 7:** redaction engine (mask / label / surrogate; non-PII text preserved byte-for-byte).
