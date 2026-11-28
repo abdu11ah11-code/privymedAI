@@ -3,10 +3,11 @@
 Every rule is motivated by a dev error analysis finding (reports/analysis/dev_errors.json)
 and can be switched off for ablation:
 
-A ``name_filter``  Drop PATIENT/STAFF spans with fewer than 2 letters. Dev: 129 of RoBERTa's
-                   146 spurious predictions were the "Y" in "Reply Y to confirm" (an unseen
-                   SMS template) tagged as STAFF. No gold name in train (17,741) or dev has
-                   fewer than 2 letters.
+A ``name_filter``  Drop PATIENT/STAFF spans with fewer than 2 letters that stand alone (no
+                   letter on either side). Dev: 129 of RoBERTa's 146 spurious predictions were
+                   the "Y" in "Reply Y to confirm" (an unseen SMS template) tagged as STAFF.
+                   No gold name in train (17,741) or dev has fewer than 2 letters. Revised once
+                   on dev: the first version also dropped in-word fragments of real names.
 B ``regex_snap``   For structured types (EMAIL, PHONE, CNIC, ID, DATE), when a regex span
                    overlaps a model span of the same type, use the regex boundaries. Dev:
                    RoBERTa had 5 EMAIL boundary errors; regex precision on these types is ~1.0.
@@ -33,6 +34,22 @@ NAMES = frozenset({E.PATIENT, E.STAFF})
 MIN_NAME_LETTERS = 2
 
 
+def _implausible_standalone_name(text: str, span: Span) -> bool:
+    """A PATIENT/STAFF span with < 2 letters that is a standalone token (e.g. "Reply Y").
+
+    Single-letter fragments *inside* a word ("K" of "Kiani", pieces of "BHATTI") are kept:
+    they are parts of real names, and dropping them leaked 9 extra characters on dev (first
+    version of rule A). Only isolated letters are removed.
+    """
+    if span.label not in NAMES:
+        return False
+    if sum(c.isalpha() for c in text[span.start : span.end]) >= MIN_NAME_LETTERS:
+        return False
+    before = text[span.start - 1] if span.start > 0 else ""
+    after = text[span.end] if span.end < len(text) else ""
+    return not (before.isalpha() or after.isalpha())
+
+
 def fuse(
     text: str,
     model: Sequence[Span],
@@ -44,11 +61,7 @@ def fuse(
     """Combine model and regex spans for one document (pure function, easy to test)."""
     out: list[Span] = []
     for m in model:
-        if (
-            name_filter
-            and m.label in NAMES
-            and sum(c.isalpha() for c in text[m.start : m.end]) < MIN_NAME_LETTERS
-        ):
+        if name_filter and _implausible_standalone_name(text, m):
             continue
         if regex_snap and m.label in STRUCTURED:
             match = next((r for r in regex if r.label is m.label and r.overlaps(m)), None)
