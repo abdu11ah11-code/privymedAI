@@ -4,7 +4,9 @@ Usage::
 
     uv run privymed-redact --system regex --mode label --input note.txt
     uv run privymed-redact --system hybrid --mode surrogate --input note.txt --output out.txt
-    Get-Content note.txt | uv run privymed-redact --system regex      # stdin -> stdout
+    uv run privymed-redact --system regex < note.txt                 # stdin -> stdout
+
+Input must be UTF-8 (a BOM is kept as a character). Line endings are preserved exactly.
 
 Only counts are logged (stderr); the input text and detected values are never logged.
 For synthetic or demo text only: this is a research prototype, not a certified tool.
@@ -36,7 +38,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
     setup_logging("INFO")
 
-    text = sys.stdin.read() if args.input == "-" else Path(args.input).read_text(encoding="utf-8")
+    # Bytes in, bytes out, decoded as UTF-8 with no newline translation: text-mode reads
+    # turn CRLF into LF (breaking byte-for-byte output) and Windows stdin defaults to
+    # cp1252, which garbles non-ASCII names (review M7-C2, C3).
+    raw = sys.stdin.buffer.read() if args.input == "-" else Path(args.input).read_bytes()
+    text = raw.decode("utf-8")
     detector = SYSTEMS[args.system](**_parse_params(args.param))
     spans = detector.detect(text)
     result = Redactor(args.mode, indexed=args.indexed, seed=args.seed).redact(text, spans)
@@ -46,7 +52,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.stdout.buffer.write(result.text.encode("utf-8"))  # mask "█" on any console code page
         sys.stdout.flush()
     else:
-        Path(args.output).write_text(result.text, encoding="utf-8", newline="")
+        Path(args.output).write_bytes(result.text.encode("utf-8"))
 
 
 if __name__ == "__main__":

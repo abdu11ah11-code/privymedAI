@@ -7,17 +7,27 @@ the redacted note still reads naturally. Design choices:
   document ("Ayesha Khan" ... "Khan" -> "Sana Malik" ... "Malik"): names are mapped token by
   token, numbers digit-string by digit-string. Across calls the mapping is fresh, so two
   redacted documents cannot be linked through their surrogates.
-* **Unpredictable by default.** The seed comes from ``secrets`` unless one is given (tests,
-  reproducible demos). A seed derived from the text would let anyone who can guess the
-  original confirm the guess by re-running the redaction.
+* **Unpredictable by default.** Without an explicit seed, the generator is seeded with 256
+  bits from ``secrets`` and the date shift is drawn from the OS generator separately, so
+  neither can be recovered by enumerating seeds (review M7-I1: a 32-bit Mersenne Twister
+  seed could be brute-forced from one published phone surrogate, revealing the shift). A
+  seed derived from the text would be worse still: anyone who can guess the original could
+  confirm the guess by re-running the redaction. Explicit seeds are for tests and demos.
 * **Format-preserving for structured types.** PHONE / CNIC / ID / EMAIL keep their layout
   (separators, length, letter case); only identifying characters change.
 * **Date shifting.** All dates in a call move by the same random offset (30-365 days either
-  way), so intervals and ages stay correct. A date that cannot be parsed returns ``None`` and
-  the engine falls back to a ``[DATE]`` label — never to the original.
-* **Never the original.** A surrogate equal to the original value is redrawn.
+  way), so intervals and ages stay correct. Numeric day/month order is decided once per
+  document when the document's dates allow it.
+* **Refuse rather than leak.** ``surrogate`` returns ``None`` (the engine then uses a label)
+  when a value cannot be handled safely: an unparseable date, a "name" containing digits, a
+  phone containing letters, or no acceptable draw. It never returns the original.
+* **No real values.** ``avoid`` lists the document's real values. Except for dates (the shift
+  must stay constant, so a shifted date may coincide with another real date — this reveals
+  nothing beyond the shift itself), no surrogate equals a real value, and no surrogate
+  contains a distinctive word of a real name, hospital or address (shared surnames and
+  shared localities would otherwise re-create real values).
 
-The original values are kept only in memory in this object's caches and are never logged.
+Original values are held only in this object's in-memory caches and are never logged.
 """
 
 from __future__ import annotations
@@ -28,10 +38,12 @@ import re
 import secrets
 import string
 import threading
+import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterable
 from random import Random
 
+from privymed.data_generation import pools
 from privymed.data_generation.entities import EntityFactory
 from privymed.schema import EntityType
 
@@ -43,6 +55,19 @@ GENERIC_ID_PREFIXES = frozenset({"MRN", "MR", "PT", "IP", "OPD", "LAB", "ADM", "
 # an organisation's own domain is scrambled).
 GENERIC_DOMAIN_PARTS = frozenset({"com", "org", "net", "edu", "gov", "co", "pk", "uk", "au", "ca"})
 FREEMAIL = frozenset({"gmail", "yahoo", "hotmail", "outlook", "live", "icloud", "proton"})
+# Titles and degrees inside a name span are kept as they are and never count as name words.
+TITLES = frozenset(
+    {"dr", "prof", "mr", "mrs", "ms", "miss", "mx", "sir", "madam", "sister", "nurse",
+     "md", "mbbs", "fcps", "frcs", "mrcp", "phd"}
+)  # fmt: skip
+# Words of hospitals / addresses that identify nothing on their own.
+GENERIC_PLACE_WORDS = frozenset(
+    {w.casefold() for s in pools.HOSPITAL_SUFFIXES for w in re.findall(r"[^\W\d_]+", s)}
+    | {"house", "street", "road", "lane", "flat", "plot", "block", "heights", "mohallah",
+       "town", "phase", "colony", "sector", "suite", "apt", "apartment", "unit", "floor",
+       "city", "pakistan", "the", "and", "near"}
+)  # fmt: skip
+PHONE_LETTERS = frozenset({"ext", "x"})  # letters allowed inside a PHONE span
 
 MONTHS = tuple(calendar.month_name)[1:]
 _MONTH_INDEX = {m.lower(): i + 1 for i, m in enumerate(MONTHS)} | {
@@ -52,21 +77,23 @@ _MONTH_INDEX["sept"] = 9
 _NUMERIC_DATE = re.compile(r"(\d{1,2})([/.\-])(\d{1,2})\2(\d{4}|\d{2})")
 _ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _DATE_PART = re.compile(
-    r"(?P<day>\d{1,2})(?P<suf>st|nd|rd|th)?(?!\d)|(?P<year>\d{4})|(?P<month>[A-Za-z]+)"
+    r"(?<!\d)(?:(?P<year>\d{4})|(?P<day>\d{1,2})(?P<suf>(?i:st|nd|rd|th))?)(?!\d)"
+    r"|(?P<month>[A-Za-z]+)"
 )
-_NAME_TOKEN = re.compile(r"[^\W\d_]+")
-_REF_LEAP_YEAR = 2000  # used when a date has no year, so 29 February stays valid
+# A letter followed by letters or combining marks ("Zoë" is one token: review M7-M3).
+_NAME_TOKEN = re.compile(r"[^\W\d_](?:[^\W\d_]|[̀-ͯ])*")
 _WORD = re.compile(r"[^\W\d_]{3,}")
+_REF_LEAP_YEAR = 2000  # used when a date has no year, so 29 February stays valid
 _local = threading.local()
 
 
-def _shared_factory(seed: int) -> EntityFactory:
-    """One EntityFactory per thread, reseeded per call (building Faker locales is slow)."""
+def _thread_factory() -> EntityFactory:
+    """One EntityFactory per thread (building its Faker locales is slow). Every use is
+    preceded by a reseed from the owning generator's RNG, so results do not depend on other
+    generators used in the same thread (review M7-M2)."""
     factory: EntityFactory | None = getattr(_local, "factory", None)
     if factory is None:
-        factory = _local.factory = EntityFactory(seed=seed)
-    else:
-        factory.reseed(seed)
+        factory = _local.factory = EntityFactory(seed=0)
     return factory
 
 
@@ -79,99 +106,167 @@ class SurrogateGenerator:
         max_shift_days: int = 365,
         avoid: Iterable[tuple[EntityType, str]] = (),
     ) -> None:
-        """``avoid``: the document's real (label, value) pairs. No surrogate may equal one of
-        them, and no surrogate may contain a word of a real name (shared surnames would
-        otherwise re-create a real person's name elsewhere in the note)."""
-        seed = secrets.randbits(32) if seed is None else seed
-        self.rng = Random(seed)
-        self.factory = _shared_factory(self.rng.randrange(2**32))
+        """``avoid``: the document's real (label, value) pairs (see module docstring)."""
+        if max_shift_days < 30:
+            raise ValueError("max_shift_days must be >= 30")
+        if seed is None:
+            self.rng = Random(secrets.randbits(256))
+            sysrand = secrets.SystemRandom()
+            shift = sysrand.randint(30, max_shift_days) * sysrand.choice((-1, 1))
+        else:
+            self.rng = Random(seed)
+            shift = self.rng.randint(30, max_shift_days) * self.rng.choice((-1, 1))
+        self.date_shift = dt.timedelta(days=shift)
         avoid = list(avoid)
-        self._avoid_values = {_norm(v) for _, v in avoid}
+        self._avoid_values = {_norm(v) for lab, v in avoid if lab is not E.DATE}
         self._avoid_words = {
             w.casefold()
             for lab, v in avoid
-            if lab in (E.PATIENT, E.STAFF)
             for w in _WORD.findall(v)
+            if (lab in (E.PATIENT, E.STAFF) and w.casefold() not in TITLES)
+            or (lab in (E.HOSPITAL, E.ADDRESS) and w.casefold() not in GENERIC_PLACE_WORDS)
         }
-        if max_shift_days < 30:
-            raise ValueError("max_shift_days must be >= 30")
-        self.date_shift = dt.timedelta(
-            days=self.rng.randint(30, max_shift_days) * self.rng.choice((-1, 1))
-        )
+        self._real_initials = {
+            m.group().casefold()
+            for lab, v in avoid
+            if lab in (E.PATIENT, E.STAFF)
+            for m in _NAME_TOKEN.finditer(v)
+            if len(m.group()) == 1
+        }
+        self._day_first = _document_day_first(v for lab, v in avoid if lab is E.DATE)
         self._values: dict[tuple[EntityType, str], str] = {}
         self._name_tokens: dict[str, str] = {}
         self._initials: dict[str, str] = {}
         self._digit_runs: dict[str, str] = {}
+        self._domain_parts: dict[str, str] = {}
         self.fallbacks: Counter[str] = Counter()
 
     # ------------------------------------------------------------------ public
     def surrogate(self, label: EntityType, original: str) -> str | None:
         """Fake value for ``original``; ``None`` if no safe surrogate can be built."""
+        out = self._surrogate(label, original)
+        if out is not None and out.casefold() == original.casefold():
+            out = None
+        if out is None:
+            self.fallbacks[label.value] += 1
+        return out
+
+    def _surrogate(self, label: EntityType, original: str) -> str | None:
         if label in (E.PATIENT, E.STAFF):
+            if any(c.isdigit() for c in original) or "@" in original:
+                return None  # not a name: over-extended span or mixed content
             return self._name(original)
         if label is E.DATE:
-            out = self._date(original)
-            if out is None:
-                self.fallbacks["DATE"] += 1
-            return out
+            return self._date(original)
         if label in (E.PHONE, E.CNIC):
+            words = {w.casefold() for w in re.findall(r"[A-Za-z]+", original)}
+            if words and (label is E.CNIC or not words <= PHONE_LETTERS):
+                return None
             keep = _phone_prefix_len(original) if label is E.PHONE else 0
-            out = self._numeric(original, keep)
-            if out is None:
-                self.fallbacks[label.value] += 1
-            return out
+            return self._checked(lambda: self._numeric(original, keep), original)
         if label is E.ID:
-            out = self._record_id(original)
-            if out is None:
-                self.fallbacks["ID"] += 1
-            return out
+            return self._checked(lambda: self._record_id(original), original)
         if label is E.EMAIL:
-            return self._email(original)
+            if original.count("@") != 1:
+                return None
+            return self._checked(lambda: self._email(original), original)
         key = (label, _norm(original))
         if key not in self._values:
-            make = self.factory.hospital if label is E.HOSPITAL else self.factory.address
-            self._values[key] = self._redraw(original, lambda: make().text, self._allowed)
+            make = self._factory_hospital if label is E.HOSPITAL else self._factory_address
+            value = self._redraw(original, make, self._allowed)
+            if value is None:
+                return None
+            self._values[key] = value
         return self._values[key]
 
+    def _checked(self, make: Callable[[], str | None], original: str) -> str | None:
+        """Retry a cached, format-preserving surrogate until it passes ``_allowed``."""
+        for _ in range(20):
+            out = make()
+            if out is None or self._allowed(out):
+                return out
+            self._forget(original)
+        return None
+
+    def _forget(self, original: str) -> None:
+        digits = "".join(c for c in original if c.isdigit())
+        for run in [r for r in self._digit_runs if r and digits.endswith(r)]:
+            del self._digit_runs[run]
+        for key in [k for k in self._values if k[1] in (original, original.casefold())]:
+            del self._values[key]
+        self._domain_parts.clear()
+
+    # ------------------------------------------------------------------ factory draws
+    def _factory(self) -> EntityFactory:
+        factory = _thread_factory()
+        factory.reseed(self.rng.randrange(2**32))
+        return factory
+
+    def _factory_hospital(self) -> str:
+        return self._factory().hospital().text
+
+    def _factory_address(self) -> str:
+        return self._factory().address().text
+
     # ------------------------------------------------------------------ names
-    def _name(self, original: str) -> str:
+    def _name(self, original: str) -> str | None:
         tokens = list(_NAME_TOKEN.finditer(original))
-        surname_first = "," in original  # "Khan, Ayesha"
+        words = [i for i, m in enumerate(tokens) if m.group().casefold() not in TITLES]
+        # "Khan, Ayesha": a comma right after the first name word, followed by another one.
+        surname_first = (
+            len(words) >= 2
+            and original[tokens[words[0]].end() : tokens[words[1]].start()].strip() == ","
+        )
         pieces, pos = [], 0
         for i, m in enumerate(tokens):
             pieces.append(original[pos : m.start()])
-            is_given = (i == 1) if surname_first else (i == 0 and len(tokens) > 1)
-            pieces.append(_match_case(m.group(), self._name_token(m.group(), is_given)))
+            word = m.group()
+            if word.casefold() in TITLES:
+                pieces.append(word)
+            else:
+                rank = words.index(i)
+                is_given = (rank == 1) if surname_first else (rank == 0 and len(words) > 1)
+                new = self._name_token(word, is_given)
+                if new is None:
+                    return None
+                pieces.append(_match_case(word, new))
             pos = m.end()
         pieces.append(original[pos:])
         return "".join(pieces)
 
-    def _name_token(self, token: str, is_given: bool) -> str:
-        key = token.casefold()
-        if len(token) == 1:  # an initial
+    def _name_token(self, token: str, is_given: bool) -> str | None:
+        key = unicodedata.normalize("NFC", token).casefold()
+        if len(key) == 1:  # an initial: distinct per real initial, never a real initial
             if key not in self._initials:
-                letters = [c for c in string.ascii_uppercase if c.casefold() != key]
+                taken = set(self._initials.values()) | {c.upper() for c in self._real_initials}
+                letters = [c for c in string.ascii_uppercase if c not in taken]
+                if not letters:
+                    return None
                 self._initials[key] = self.rng.choice(letters)
             return self._initials[key]
         if key not in self._name_tokens:
-            used = set(self._name_tokens.values())
+            used = {v.casefold() for v in self._name_tokens.values()}
             for _ in range(100):
-                person = self.factory.person()
-                cand = person.first if is_given else person.last
-                cand = cand.split()[0]
-                ok = cand.casefold() not in self._avoid_words or len(cand) < 3
-                if cand.casefold() != key and cand not in used and ok:
+                person = self._factory().person()
+                cand = (person.first if is_given else person.last).split()[0]
+                c = cand.casefold()
+                if c != key and c not in used and c not in self._avoid_words:
+                    self._name_tokens[key] = cand
                     break
-            self._name_tokens[key] = cand
+            else:
+                return None
         return self._name_tokens[key]
 
     # ------------------------------------------------------------------ numbers
-    def _digits_for(self, digits: str) -> str:
+    def _digits_for(self, digits: str) -> str | None:
         """Consistent random digit string of the same length (never the same digits)."""
         if digits not in self._digit_runs:
-            self._digit_runs[digits] = self._redraw(
+            new = self._redraw(
                 digits, lambda: "".join(self.rng.choice(string.digits) for _ in digits)
             )
+            if new is None:
+                return None
+            self._digit_runs[digits] = new
         return self._digit_runs[digits]
 
     def _numeric(self, original: str, keep: int = 0) -> str | None:
@@ -181,7 +276,10 @@ class SurrogateGenerator:
             return None  # nothing format-preserving to change: the engine uses a label
         if len(digits) <= keep:
             keep = 0
-        fresh = iter(digits[:keep] + self._digits_for(digits[keep:]))
+        tail = self._digits_for(digits[keep:])
+        if tail is None:
+            return None
+        fresh = iter(digits[:keep] + tail)
         return "".join(next(fresh) if c.isdigit() else c for c in original)
 
     def _record_id(self, original: str) -> str | None:
@@ -191,7 +289,7 @@ class SurrogateGenerator:
             if numeric is None:
                 return None
             out = []
-            for run in re.finditer(r"[A-Za-z]+|[^A-Za-z]+", numeric):
+            for run in re.finditer(r"[^\W\d_]+|[\W\d_]+", numeric):  # any script's letters
                 text = run.group()
                 if text.isalpha() and text.upper() not in GENERIC_ID_PREFIXES:
                     text = _match_case(text, self._random_letters(len(text)))
@@ -199,42 +297,60 @@ class SurrogateGenerator:
             self._values[key] = "".join(out)
         return self._values[key]
 
-    def _email(self, original: str) -> str:
+    def _email(self, original: str) -> str | None:
         key = (E.EMAIL, original.casefold())
         if key not in self._values:
-            local, at, domain = original.rpartition("@")
-            if not at:
-                local, domain = original, ""
+            local, _, domain = original.partition("@")
             parts = domain.split(".") if domain else []
             keep_from = len(parts)
             while keep_from > 1 and parts[keep_from - 1].lower() in GENERIC_DOMAIN_PARTS:
                 keep_from -= 1
             if parts[:keep_from] and all(p.lower() in FREEMAIL for p in parts[:keep_from]):
                 keep_from = 0
-            new_parts = [self._scramble(p) for p in parts[:keep_from]] + parts[keep_from:]
-            self._values[key] = self._email_local(local) + at + ".".join(new_parts)
+            new_parts = [self._domain_part(p) for p in parts[:keep_from]] + parts[keep_from:]
+            new_local = self._email_local(local)
+            if new_local is None or any(p is None for p in new_parts):
+                return None
+            self._values[key] = new_local + "@" + ".".join(p for p in new_parts if p is not None)
         return self._values[key]
 
-    def _email_local(self, local: str) -> str:
+    def _domain_part(self, part: str) -> str | None:
+        """Consistent per document: two addresses at one organisation share a fake domain."""
+        k = part.casefold()
+        if k not in self._domain_parts:
+            new = self._scramble(part)
+            if new is None:
+                return None
+            self._domain_parts[k] = new
+        return self._domain_parts[k]
+
+    def _email_local(self, local: str) -> str | None:
         """Name parts already replaced in this document reuse their surrogate
         ("ayesha.khan" -> "kimberly.hill" when Ayesha Khan -> Kimberly Hill); the rest is
-        scrambled. A fully kept local part is scrambled anyway."""
+        scrambled."""
         out: list[str] = []
         pos = 0
         for m in re.finditer(r"[A-Za-z]+", local):
-            out.append(self._scramble(local[pos : m.start()]))
+            out.append(local[pos : m.start()])
             word = m.group()
             known = self._name_tokens.get(word.casefold())
-            if known is not None:
-                out.append(_match_case(word, _ascii(known).lower()))
-            else:
-                out.append(self._scramble(word))
+            new = _match_case(word, _ascii(known).lower()) if known else self._scramble(word)
+            if new is None:
+                return None
+            out.append(new)
             pos = m.end()
-        out.append(self._scramble(local[pos:]))
-        new = "".join(out)
-        return new if new.casefold() != local.casefold() else self._scramble(local)
+        out.append(local[pos:])
+        new_local = "".join(out)
+        digits = "".join(c for c in new_local if c.isdigit())
+        if digits:
+            tail = self._digits_for(digits)
+            if tail is None:
+                return None
+            fresh = iter(tail)
+            new_local = "".join(next(fresh) if c.isdigit() else c for c in new_local)
+        return new_local if new_local.casefold() != local.casefold() else self._scramble(local)
 
-    def _scramble(self, text: str) -> str:
+    def _scramble(self, text: str) -> str | None:
         """Random letters/digits in place of each letter/digit; punctuation kept."""
         if not any(c.isalnum() for c in text):
             return text
@@ -248,47 +364,59 @@ class SurrogateGenerator:
                 else c
                 for c in text
             ),
+            self._allowed,
         )
 
     def _random_letters(self, n: int) -> str:
         return "".join(self.rng.choice(string.ascii_uppercase) for _ in range(n))
 
     # ------------------------------------------------------------------ dates
+    def _shift(self, d: dt.date) -> dt.date | None:
+        try:
+            return d + self.date_shift
+        except OverflowError:  # review M7-I4: year 1 / 9999 edges
+            return None
+
     def _date(self, original: str) -> str | None:
         if m := _ISO_DATE.fullmatch(original):
             d = _safe_date(int(m[1]), int(m[2]), int(m[3]))
-            return None if d is None else (d + self.date_shift).isoformat()
+            s = None if d is None else self._shift(d)
+            return None if s is None else f"{s.year:04d}-{s.month:02d}-{s.day:02d}"
         if m := _NUMERIC_DATE.fullmatch(original):
             return self._numeric_date(m)
         return self._textual_date(original)
 
     def _numeric_date(self, m: re.Match[str]) -> str | None:
         a, sep, b, y = m[1], m[2], m[3], m[4]
-        day_first = not (int(a) <= 12 < int(b))  # day-first (PK convention) unless impossible
-        day, month = (a, b) if day_first else (b, a)
         year = int(y) + (2000 if int(y) < 50 else 1900) if len(y) == 2 else int(y)
-        d = _safe_date(year, int(month), int(day))
-        if d is None:
+        orders = (True, False) if self._day_first is not False else (False, True)
+        for day_first in orders:
+            day, month = (a, b) if day_first else (b, a)
+            d = _safe_date(year, int(month), int(day))
+            if d is not None:
+                break
+        else:
             return None
-        s = d + self.date_shift
+        s = self._shift(d)
+        if s is None:
+            return None
         new_day, new_month = _pad(s.day, day), _pad(s.month, month)
-        new_year = f"{s.year % 100:02d}" if len(y) == 2 else str(s.year)
+        new_year = f"{s.year % 100:02d}" if len(y) == 2 else f"{s.year:04d}"
         first, second = (new_day, new_month) if day_first else (new_month, new_day)
         return f"{first}{sep}{second}{sep}{new_year}"
 
     def _textual_date(self, original: str) -> str | None:
         day = month = year = None
         slots: dict[str, re.Match[str]] = {}
+        covered = list(original)
         for m in _DATE_PART.finditer(original):
-            kind = m.lastgroup if m.lastgroup != "suf" else "day"
-            if kind == "month":
-                if m.group().lower() not in _MONTH_INDEX:
-                    return None  # an unknown word: not a date we understand
-                kind_value = _MONTH_INDEX[m.group().lower()]
-                if month is not None:
-                    return None
-                month, slots["month"] = kind_value, m
-            elif m.group("year"):
+            for i in range(m.start(), m.end()):
+                covered[i] = " "
+            if m.group("month") is not None:
+                if m.group().lower() not in _MONTH_INDEX or month is not None:
+                    return None  # an unknown word, or two months: not a date we understand
+                month, slots["month"] = _MONTH_INDEX[m.group().lower()], m
+            elif m.group("year") is not None:
                 if year is not None:
                     return None
                 year, slots["year"] = int(m.group()), m
@@ -296,12 +424,14 @@ class SurrogateGenerator:
                 if day is not None:
                     return None
                 day, slots["day"] = int(m.group("day")), m
+        if any(c.isalnum() for c in covered):
+            return None  # characters we did not parse would be copied: refuse (review M7-M7)
         if month is None or (day is None and year is None):
             return None
         d = _safe_date(year or _REF_LEAP_YEAR, month, day or 15)
-        if d is None:
+        s = None if d is None else self._shift(d)
+        if s is None:
             return None
-        s = d + self.date_shift
         out, pos = [], 0
         for name in sorted(slots, key=lambda k: slots[k].start()):
             m = slots[name]
@@ -313,29 +443,47 @@ class SurrogateGenerator:
                     word = word[:3]  # abbreviated in, abbreviated out
                 out.append(_match_case(m.group(), word))
             elif name == "year":
-                out.append(str(s.year))
+                out.append(f"{s.year:04d}")
             else:
+                suffix = m.group("suf")
                 text = _pad(s.day, m.group("day"))
-                out.append(text + (_ordinal(s.day) if m.group("suf") else ""))
+                out.append(text + (_match_case(suffix, _ordinal(s.day)) if suffix else ""))
             pos = m.end()
         out.append(original[pos:])
         return "".join(out)
 
     # ------------------------------------------------------------------ helpers
     def _allowed(self, cand: str) -> bool:
-        """Not a real value of this document and no real name word inside it."""
+        """Not a real value of this document and no distinctive real word inside it."""
         if _norm(cand) in self._avoid_values:
             return False
         return not any(w.casefold() in self._avoid_words for w in _WORD.findall(cand))
 
     def _redraw(
         self, original: str, make: Callable[[], str], ok: Callable[[str], bool] | None = None
-    ) -> str:
+    ) -> str | None:
         for _ in range(100):
             cand = str(make())
             if cand.casefold() != original.casefold() and (ok is None or ok(cand)):
                 return cand
-        raise RuntimeError("could not draw a surrogate different from the original")
+        return None  # the engine falls back to a label
+
+
+def _document_day_first(dates: Iterable[str]) -> bool | None:
+    """Day/month order for the whole document from its unambiguous numeric dates.
+
+    True (day first) or False (month first) when the evidence agrees; None when there is
+    none or it conflicts — then each date uses day-first (PK convention) if valid.
+    """
+    votes = set()
+    for v in dates:
+        if m := _NUMERIC_DATE.fullmatch(v):
+            a, b = int(m[1]), int(m[3])
+            if a > 12 >= b:
+                votes.add(True)
+            elif b > 12 >= a:
+                votes.add(False)
+    return votes.pop() if len(votes) == 1 else None
 
 
 def _norm(text: str) -> str:
@@ -343,18 +491,25 @@ def _norm(text: str) -> str:
 
 
 def _ascii(text: str) -> str:
-    import unicodedata
-
     folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^A-Za-z]", "", folded) or "x"
 
 
 def _phone_prefix_len(original: str) -> int:
-    """Digits kept in a phone surrogate: a ``+``-country code, or a leading trunk ``0``."""
-    s = original.lstrip("(")
+    """Leading digits kept in a phone surrogate: the country code or the trunk ``0``.
+
+    "+92 300 ..." -> 2; "+923001234567" -> 2 (no separator: assume a 2-digit code);
+    "0092 300 ..." -> 4; "0300-..." / "(042) ..." -> 1.
+    """
+    s = original.lstrip("( ")
+    if m := re.match(r"\+(\d{1,3})(?=\D)", s):
+        return len(m.group(1))
     if s.startswith("+"):
-        m = re.match(r"\+(\d{1,3})", s)
-        return len(m.group(1)) if m else 0
+        return 2
+    if m := re.match(r"00(\d{1,3})(?=\D)", s):
+        return 2 + len(m.group(1))
+    if s.startswith("00"):
+        return 4
     return 1 if s.startswith("0") else 0
 
 

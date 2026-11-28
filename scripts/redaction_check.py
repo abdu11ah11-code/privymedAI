@@ -9,6 +9,9 @@ For every dev document and every mode, redact with the *gold* spans and check:
   as a whole word (case-insensitive). With gold spans this should be 0 in every mode; a
   non-zero count means a surrogate re-created a real value or a value also occurs
   unannotated;
+* residual words: a distinctive word (3+ letters, not a title or generic place word) of a
+  real name, hospital or address inside any replacement text (month and label names
+  excluded);
 * surrogate fallbacks (spans where no safe surrogate existed and a label was used).
 
 Isolates the redaction step from detection errors: end-to-end leak with a detector is
@@ -26,8 +29,21 @@ from collections import Counter
 from privymed.config import find_repo_root
 from privymed.io import read_documents
 from privymed.redaction import Mode, Redactor
+from privymed.redaction.surrogates import GENERIC_PLACE_WORDS, MONTHS, TITLES
+from privymed.schema import EntityType
 
 MIN_VALUE_LEN = 4
+WORD = re.compile(r"[^\W\d_]{3,}")
+WORD_LABELS = {"PATIENT", "STAFF", "HOSPITAL", "ADDRESS"}
+# Month names and label names are excluded: word-names such as "May", "June" or "Date"
+# (ambiguous-name hard cases) legitimately reappear as a shifted month or in "[DATE_1]".
+GENERIC = (
+    GENERIC_PLACE_WORDS
+    | TITLES
+    | {m.casefold() for m in MONTHS}
+    | {m[:3].casefold() for m in MONTHS}
+    | {t.value.casefold() for t in EntityType}
+)
 
 
 def main() -> None:
@@ -42,6 +58,7 @@ def main() -> None:
         methods: Counter[str] = Counter()
         fallbacks: Counter[str] = Counter()
         residual: Counter[str] = Counter()
+        residual_words: Counter[str] = Counter()
         contract_failures = 0
         elapsed = 0.0
         for i, doc in enumerate(docs):
@@ -62,18 +79,32 @@ def main() -> None:
                     rf"(?<!\w){re.escape(value.casefold())}(?!\w)", low
                 ):
                     residual[s.label.value] += 1
+            # Word level (review M7-I2): a distinctive word of a real name/hospital/address
+            # inside any *replacement* text (gaps may legitimately repeat words).
+            new_words = {
+                w.casefold()
+                for r in result.replacements
+                for w in WORD.findall(result.text[r.new_start : r.new_end])
+            }
+            for s in doc.spans:
+                if s.label.value in WORD_LABELS:
+                    for w in WORD.findall(doc.text[s.start : s.end]):
+                        if w.casefold() in new_words and w.casefold() not in GENERIC:
+                            residual_words[s.label.value] += 1
         ms = elapsed * 1000 / len(docs)  # redaction only (single run, order of magnitude)
         report[mode.value] = {
             "replacements": sum(methods.values()),
             "by_method": dict(methods),
             "fallbacks_by_label": dict(fallbacks),
             "residual_values_by_label": dict(residual),
+            "residual_words_by_label": dict(residual_words),
             "contract_failures": contract_failures,
             "ms_per_doc": round(ms, 3),
         }
         print(
             f"{mode.value:<10} replaced {sum(methods.values()):>5}  fallbacks {dict(fallbacks)}  "
-            f"residual {dict(residual)}  failures {contract_failures}  {ms:.2f} ms/doc"
+            f"residual {dict(residual)} words {dict(residual_words)}  "
+            f"failures {contract_failures}  {ms:.2f} ms/doc"
         )
     out = root / "reports/analysis/redaction_dev.json"
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
