@@ -11,7 +11,7 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 | 3 | Baselines + span evaluator | DONE | Regex + Presidio implement `Detector`; evaluator matches hand-computed cases; seqeval cross-check |
 | 4 | Transformer training | DONE | 3 candidates × 3 seeds on dev; checkpoint reload reproduces dev score; experiments logged |
 | 5 | Qwen LLM baseline | DONE | Prompt + schema documented; parse/hallucination failures counted; same docs and evaluator |
-| 6 | Error analysis → hybrid | NOT STARTED | Error taxonomy on dev; each fusion rule justified by a dev finding; ablations |
+| 6 | Error analysis → hybrid | IN PROGRESS (review pending) | Error taxonomy on dev; each fusion rule justified by a dev finding; ablations |
 | 7 | Redaction engine | NOT STARTED | Mask / label / surrogate modes; non-PII text preserved byte-for-byte (property tests) |
 | 8 | Frozen final test evaluation | NOT STARTED | One-shot run, test hash logged, bootstrap CIs, all systems same data |
 | 9 | ONNX optimisation | NOT STARTED | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
@@ -85,3 +85,11 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 - [x] 5.3 String-to-offset mapping with parse-failure / hallucination / invalid-type accounting
 - [x] 5.4 LLMDetector + dev evaluation (E-006): prompt v2 official — strict F1 0.959, leak 2.49% (comparable to regex), 0 parse failures, 18/6,550 hallucinated
 - [x] Independent review: 0 critical, 4 important (unsupported leak claim, prompt missing guide rules, near-duplicate few-shot examples, unscripted figures), 7 minor - all addressed; prompt v2 re-run
+
+## Milestone 6 tasks
+
+- [x] 6.1 Saved per-run predictions (git-ignored); LLM predictions rebuilt from raw outputs
+- [x] 6.2 `privymed-errors`: error taxonomy, breakdowns, complementarity (dev)
+- [x] 6.3 Evidence: RoBERTa misses nothing on dev; 129/146 false positives = "Reply Y"; oracle gain from regex ≤ 6 spans
+- [x] 6.4 Hybrid (rules A/B/C) with ablations: dev strict F1 0.994, 8 leaked chars (RoBERTa 0.984, 13)
+- [ ] Independent review -> fixes -> commit -> push

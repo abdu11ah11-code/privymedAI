@@ -30,7 +30,7 @@
     "min_name_letters": 2
   },
   "git": {
-    "commit": "825363f",
+    "commit": "2389259",
     "dirty": false
   },
   "packages": {
@@ -52,16 +52,16 @@
   },
   "latency_mode": "per_document_sample_100",
   "latency_ms_per_doc": {
-    "mean": 35.689,
-    "p50": 32.292,
-    "p95": 59.168
+    "mean": 18.433,
+    "p50": 16.019,
+    "p95": 32.108
   },
   "throughput_mode": "whole_split_batched",
   "throughput": {
-    "docs_per_s": 36.3,
-    "chars_per_s": 17049
+    "docs_per_s": 45.9,
+    "chars_per_s": 21575
   },
-  "first_call_ms": 27563.3,
+  "first_call_ms": 6800.7,
   "metrics": {
     "n_docs": 600,
     "leak_rate": 0.0001,

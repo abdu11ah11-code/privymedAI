@@ -184,3 +184,51 @@ Report: `reports/eval/transformer_v1_dev_roberta_s7.json` (commit `50bf43e`).
 - A 4B instruction-tuned model with 3 examples and no fine-tuning reaches strict F1 0.959 on dev. Its leak (2.49%) is **comparable** to tuned regex (2.30%, CI [1.66%, 3.08%]; the intervals overlap heavily, no paired test), while regex has the higher strict F1 (0.980).
 - The fine-tuned transformer leaks far less: RoBERTa 13 characters (0.012%), DeBERTa 4 characters (0.004%), against Qwen's 2,619 — and is ~200× faster per document (22 ms vs 4.5 s).
 - Structured output + string mapping made the LLM pipeline mechanically reliable (no malformed output); its errors are boundary conventions and missed entities, which prompts can shift but did not remove.
+
+## E-007 — Error analysis and hybrid system (`hybrid`), dataset v1 / dev
+
+- **Date:** 2026-11-29 · **Commit:** `2389259` (clean) · **Reports:** `reports/eval/hybrid_v1_dev*.json` (full + ablations), `reports/analysis/dev_errors.json`
+- **Commands:** `uv run privymed-errors`; `uv run privymed-eval --system hybrid --split dev [--param <rule>=0]`
+
+### Error analysis (dev, `privymed-errors`)
+
+| System | Correct | Boundary | Type | Boundary+type | Missed | Spurious |
+|---|---:|---:|---:|---:|---:|---:|
+| regex | 6,579 | 5 | 10 | 0 | 241 | 0 |
+| presidio | 5,191 | 978 | 130 | 113 | 423 | 346 |
+| roberta (`roberta_s7`) | 6,806 | 16 | 13 | 0 | 0 | 146 |
+| deberta (`deberta_s42`) | 6,815 | 3 | 15 | 0 | 2 | 36 |
+| qwen (prompt v2, from raw outputs) | 6,520 | 92 | 19 | 0 | 204 | 66 |
+
+- No dev gold span is missed by all systems; RoBERTa misses none. The oracle gain of adding regex to RoBERTa is at most 6 exactly-correct spans (6,812 vs 6,806), so on dev a hybrid can mainly improve **precision**.
+- 129 of RoBERTa's 146 spurious predictions are the "Y" in "Reply Y to confirm" (dev family `appt_sms`, unseen in training) tagged STAFF; 5 of its boundary errors are EMAIL.
+
+### Hybrid rules (each motivated by the analysis above)
+
+- **A — standalone single-letter names removed:** a PATIENT/STAFF span with fewer than 2 letters and no letter on either side. No gold name in train (17,741) or dev has fewer than 2 letters.
+- **B — regex boundaries for structured types:** EMAIL / PHONE / CNIC / ID / DATE model spans take the regex boundaries when a same-type regex span overlaps.
+- **C — regex additions for structured types:** regex spans no model span overlaps are added (safety net for unseen formats).
+- Not used: Qwen (oracle gain ≤ 22 spans, 4.5 s/doc); regex role cues for PATIENT/STAFF (the model is stronger there).
+
+### Results (dev)
+
+| Configuration | Strict F1 [95% CI] | Precision | Recall | Leaked chars / 105,050 |
+|---|---|---:|---:|---:|
+| RoBERTa alone | 0.984 [0.981, 0.987] | 0.972 | 0.996 | 13 |
+| **Hybrid (A+B+C)** | **0.994 [0.992, 0.996]** | **0.992** | 0.997 | **8** |
+| − A | 0.985 | 0.974 | 0.997 | 8 |
+| − B | 0.993 | 0.991 | 0.996 | 13 |
+| − C | 0.994 | 0.992 | 0.997 | 8 |
+
+Latency: ~27 ms/doc p50 (GPU model + CPU regex, single-document calls).
+
+### Development history (disclosed)
+
+- Rule A was revised once on dev. Version 1 removed *every* name span with fewer than 2 letters: strict F1 0.995 but 17 leaked characters (vs 8 without it), because RoBERTa sometimes emits single-letter fragments of real names inside a word ("K" of "Kiani", pieces of an upper-cased "BHATTI"). Version 2 removes only standalone letters.
+- Rules were designed and tuned on dev only; the configuration is pre-registered in `configs/selected_models.yaml` before any test evaluation.
+
+### Interpretation
+
+- The hybrid gain on dev is precision, not recall: one cheap plausibility rule removes a systematic false-positive pattern from an unseen template, and regex boundary snapping removes the remaining structured-type leaks.
+- Rule C has no measurable effect on dev; whether the safety net matters is a test-OOD question.
+- Dev-tuned rules are optimistic on dev by construction. The test-ID and test-OOD evaluations in M8 are the real estimates.
