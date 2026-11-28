@@ -74,7 +74,23 @@ def _llm(**params: float | str) -> Detector:
     )
 
 
+def _hybrid(**params: float | str) -> Detector:
+    from privymed.detectors.transformer import DEFAULT_CHECKPOINT
+    from privymed.hybrid.fusion import HybridDetector
+
+    unknown = set(params) - {"checkpoint", "name_filter", "regex_snap", "regex_add"}
+    if unknown:
+        raise ValueError(f"unknown hybrid params: {sorted(unknown)}")
+    return HybridDetector(
+        checkpoint=str(params.get("checkpoint", DEFAULT_CHECKPOINT)),
+        name_filter=bool(params.get("name_filter", 1)),
+        regex_snap=bool(params.get("regex_snap", 1)),
+        regex_add=bool(params.get("regex_add", 1)),
+    )
+
+
 SYSTEMS: dict[str, Callable[..., Detector]] = {
+    "hybrid": _hybrid,
     "regex": _regex,
     "presidio": _presidio,
     "transformer": _transformer,
