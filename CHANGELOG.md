@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed — Milestone 6 independent review
+- Rule B snaps only to a containing regex span; rule A keeps split-off initials; strict boolean flags in `privymed-eval`; transformer/hybrid checkpoints come from `configs/selected_models.yaml` and reports record the weights SHA-256; `scripts/ablate_hybrid_offline.py` reproduces every ablation and superseded rule version; error-taxonomy semantics in `docs/EVALUATION.md`.
+
 ### Added — Milestone 6
 - Saved predictions per run; `privymed-errors` (error taxonomy, complementarity); hybrid detector (RoBERTa + standalone-letter name filter + regex boundary snap + regex additions) with ablations; experiment E-007; hybrid configuration pre-registered in `configs/selected_models.yaml`.
 

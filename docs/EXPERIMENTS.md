@@ -187,8 +187,9 @@ Report: `reports/eval/transformer_v1_dev_roberta_s7.json` (commit `50bf43e`).
 
 ## E-007 — Error analysis and hybrid system (`hybrid`), dataset v1 / dev
 
-- **Date:** 2026-11-29 · **Commit:** `2389259` (clean) · **Reports:** `reports/eval/hybrid_v1_dev*.json` (full + ablations), `reports/analysis/dev_errors.json`
-- **Commands:** `uv run privymed-errors`; `uv run privymed-eval --system hybrid --split dev [--param <rule>=0]`
+- **Date:** 2026-11-29 · **Commit:** `b8d2c9d` (clean, after the M6 review fixes) · **Checkpoint:** `models/roberta_s7` from `configs/selected_models.yaml`, weights SHA-256 `cb65674d71b9…` (recorded in every report)
+- **Reports:** `reports/eval/transformer_v1_dev.json`, `reports/eval/hybrid_v1_dev*.json` (full + ablations), `reports/analysis/dev_errors.json`, `reports/analysis/hybrid_ablation_dev.json`
+- **Commands:** `uv run privymed-errors`; `uv run privymed-eval --system hybrid --split dev [--param <rule>=0]`; `uv run python scripts/ablate_hybrid_offline.py` (all variants and superseded rule versions from saved dev predictions, no GPU)
 
 ### Error analysis (dev, `privymed-errors`)
 
@@ -205,8 +206,8 @@ Report: `reports/eval/transformer_v1_dev_roberta_s7.json` (commit `50bf43e`).
 
 ### Hybrid rules (each motivated by the analysis above)
 
-- **A — standalone single-letter names removed:** a PATIENT/STAFF span with fewer than 2 letters and no letter on either side. No gold name in train (17,741) or dev has fewer than 2 letters.
-- **B — regex boundaries for structured types:** EMAIL / PHONE / CNIC / ID / DATE model spans take the regex boundaries when a same-type regex span overlaps.
+- **A — standalone single-letter names removed:** a PATIENT/STAFF span with fewer than 2 letters, no letter on either side, and no other name span within 2 characters (so a split-off initial such as the "B" of "B. Brown" is kept — review M6-5). No gold name in train (17,741) or dev has fewer than 2 letters.
+- **B — regex boundaries for structured types:** EMAIL / PHONE / CNIC / ID / DATE model spans take the boundaries of the shortest same-type regex span that **contains** them (review M6-1: the first version snapped to any overlapping regex span, which could shrink or shift a correct span, e.g. "1 March" → "March 11" in "1 March 11:45 PM"; every beneficial snap on train, 686 of 687, and dev, 10 of 10, was an expansion).
 - **C — regex additions for structured types:** regex spans no model span overlaps are added (safety net for unseen formats).
 - Not used: Qwen (oracle gain ≤ 22 spans, 4.5 s/doc); regex role cues for PATIENT/STAFF (the model is stronger there).
 
@@ -220,15 +221,16 @@ Report: `reports/eval/transformer_v1_dev_roberta_s7.json` (commit `50bf43e`).
 | − B | 0.993 | 0.991 | 0.996 | 13 |
 | − C | 0.994 | 0.992 | 0.997 | 8 |
 
-Latency: ~27 ms/doc p50 (GPU model + CPU regex, single-document calls).
+Latency: ~21 ms/doc p50 (GPU model + CPU regex, single run, 100-document sample; order of magnitude only, see EVALUATION.md). Leak is identical (0.010%) in all configurations except − B (13 characters).
 
 ### Development history (disclosed)
 
-- Rule A was revised once on dev. Version 1 removed *every* name span with fewer than 2 letters: strict F1 0.995 but 17 leaked characters (vs 8 without it), because RoBERTa sometimes emits single-letter fragments of real names inside a word ("K" of "Kiani", pieces of an upper-cased "BHATTI"). Version 2 removes only standalone letters.
+- Rule A was revised once on dev. Version 1 removed *every* name span with fewer than 2 letters: strict F1 0.9949 but 17 leaked characters (`scripts/ablate_hybrid_offline.py`, row `superseded_A_v1_with_B_C`) (vs 8 without it), because RoBERTa sometimes emits single-letter fragments of real names inside a word ("K" of "Kiani", pieces of an upper-cased "BHATTI"). Version 2 removes only standalone letters.
+- Rule B was revised after the independent review (containing spans only). On dev both versions score identically (strict F1 0.9942, 8 leaked characters; row `superseded_B_v1_with_A_C`): the fix removes a failure mode, not a measured dev error.
 - Rules were designed and tuned on dev only; the configuration is pre-registered in `configs/selected_models.yaml` before any test evaluation.
 
 ### Interpretation
 
 - The hybrid gain on dev is precision, not recall: one cheap plausibility rule removes a systematic false-positive pattern from an unseen template, and regex boundary snapping removes the remaining structured-type leaks.
-- Rule C has no measurable effect on dev; whether the safety net matters is a test-OOD question.
+- Rule C has no measurable effect on dev; whether the safety net matters is a test-OOD question, so M8 will report the hybrid with rule C both on and off.
 - Dev-tuned rules are optimistic on dev by construction. The test-ID and test-OOD evaluations in M8 are the real estimates.

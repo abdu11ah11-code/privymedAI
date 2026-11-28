@@ -39,6 +39,20 @@ Per-document wall-clock time of `Detector.detect`, single process, after a warm-
 - Edge cases: one prediction covering two gold spans, two predictions on one gold span, entity-free documents, missing documents, macro with absent labels.
 - **Cross-check:** strict micro precision/recall/F1 equal `seqeval` (IOB2, strict mode) on 435 generated documents with realistic perturbations (misses, relabels, shrunk spans, spurious predictions).
 
+## Error taxonomy (`privymed-errors`, dev only)
+
+Each **gold span** gets one category per system, from the predictions that overlap it, taking the best available in this order:
+
+1. **correct** — some overlapping prediction has the same `(start, end, label)`;
+2. **type** — some overlapping prediction has the same offsets but another label;
+3. **boundary** — some overlapping prediction has the same label but other offsets;
+4. **boundary+type** — overlapping predictions exist, none with the right offsets or label;
+5. **missed** — no prediction overlaps it (its characters leak).
+
+A prediction that overlaps no gold span is **spurious** (over-redaction). Unlike the metrics, this is not a one-to-one matching: one long prediction covering two gold spans counts as "boundary" for both. The five gold categories therefore add up to the gold count, but predictions are not partitioned.
+
+*Complementarity* compares systems per gold span. `oracle_union_found` is the number of gold spans that at least one system in a set overlaps (a bound on leak for any union of those systems); `oracle_union_correct` is the number at least one gets exactly right (a bound on strict TP for any fusion that picks among their spans).
+
 ## Data usage
 
 - Development and tuning: `train` and `dev` only.
