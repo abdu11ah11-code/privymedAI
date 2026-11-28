@@ -5,7 +5,7 @@
   "params": {},
   "detector_config": {},
   "git": {
-    "commit": "0d0c640",
+    "commit": "3430f05",
     "dirty": false
   },
   "packages": {
@@ -27,14 +27,14 @@
   },
   "latency_mode": "per_document",
   "latency_ms_per_doc": {
-    "mean": 0.46,
-    "p50": 0.349,
-    "p95": 1.002
+    "mean": 0.428,
+    "p50": 0.326,
+    "p95": 0.88
   },
   "throughput_mode": "per_document",
   "throughput": {
-    "docs_per_s": 2174.4,
-    "chars_per_s": 1022452
+    "docs_per_s": 2338.8,
+    "chars_per_s": 1099735
   },
   "first_call_ms": 0.0,
   "metrics": {

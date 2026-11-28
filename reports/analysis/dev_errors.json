@@ -1,0 +1,1102 @@
+{
+  "split": "dev",
+  "systems": {
+    "regex": {
+      "categories": {
+        "correct": 6579,
+        "missed": 241,
+        "type": 10,
+        "boundary": 5
+      },
+      "by_type": {
+        "ADDRESS": {
+          "correct": 421,
+          "missed": 1
+        },
+        "CNIC": {
+          "correct": 534
+        },
+        "DATE": {
+          "correct": 1384,
+          "missed": 2
+        },
+        "EMAIL": {
+          "correct": 203
+        },
+        "HOSPITAL": {
+          "correct": 826,
+          "missed": 118,
+          "boundary": 4
+        },
+        "ID": {
+          "correct": 199,
+          "missed": 4
+        },
+        "PATIENT": {
+          "correct": 1225,
+          "missed": 31,
+          "type": 3,
+          "boundary": 1
+        },
+        "PHONE": {
+          "correct": 1041
+        },
+        "STAFF": {
+          "correct": 746,
+          "missed": 85,
+          "type": 7
+        }
+      },
+      "worst_formats": [
+        {
+          "format": "HOSPITAL:acronym",
+          "n": 76,
+          "correct_share": 0.0,
+          "errors": {
+            "missed": 76
+          }
+        },
+        {
+          "format": "STAFF:last_only",
+          "n": 180,
+          "correct_share": 0.761,
+          "errors": {
+            "type": 3,
+            "missed": 40
+          }
+        },
+        {
+          "format": "STAFF:first_only",
+          "n": 56,
+          "correct_share": 0.893,
+          "errors": {
+            "missed": 6
+          }
+        },
+        {
+          "format": "STAFF:full",
+          "n": 554,
+          "correct_share": 0.928,
+          "errors": {
+            "missed": 37,
+            "type": 3
+          }
+        },
+        {
+          "format": "PATIENT:last_only",
+          "n": 140,
+          "correct_share": 0.929,
+          "errors": {
+            "missed": 7,
+            "type": 3
+          }
+        },
+        {
+          "format": "STAFF:initial_last",
+          "n": 48,
+          "correct_share": 0.938,
+          "errors": {
+            "missed": 2,
+            "type": 1
+          }
+        },
+        {
+          "format": "HOSPITAL:full",
+          "n": 872,
+          "correct_share": 0.947,
+          "errors": {
+            "missed": 42,
+            "boundary": 4
+          }
+        },
+        {
+          "format": "ID:lab",
+          "n": 20,
+          "correct_share": 0.95,
+          "errors": {
+            "missed": 1
+          }
+        },
+        {
+          "format": "ID:adm",
+          "n": 21,
+          "correct_share": 0.952,
+          "errors": {
+            "missed": 1
+          }
+        },
+        {
+          "format": "ID:hosp_slash",
+          "n": 23,
+          "correct_share": 0.957,
+          "errors": {
+            "missed": 1
+          }
+        },
+        {
+          "format": "PATIENT:initial_last",
+          "n": 49,
+          "correct_share": 0.959,
+          "errors": {
+            "missed": 2
+          }
+        },
+        {
+          "format": "PATIENT:full",
+          "n": 483,
+          "correct_share": 0.969,
+          "errors": {
+            "missed": 15
+          }
+        }
+      ],
+      "by_family": {
+        "adm_form": {
+          "correct": 1089,
+          "missed": 15
+        },
+        "appt_sms": {
+          "correct": 423,
+          "missed": 38,
+          "type": 6
+        },
+        "bundle": {
+          "correct": 3491,
+          "missed": 141,
+          "boundary": 5,
+          "type": 4
+        },
+        "opd_bullets": {
+          "correct": 694,
+          "missed": 11
+        },
+        "ref_form": {
+          "missed": 36,
+          "correct": 882
+        }
+      },
+      "by_noise": {
+        "clean": {
+          "correct": 4672,
+          "missed": 86,
+          "boundary": 4,
+          "type": 5
+        },
+        "heavy": {
+          "correct": 513,
+          "missed": 10,
+          "type": 2
+        },
+        "light": {
+          "correct": 1181,
+          "type": 3,
+          "missed": 25
+        },
+        "lower": {
+          "correct": 101,
+          "missed": 62,
+          "boundary": 1
+        },
+        "upper": {
+          "missed": 58,
+          "correct": 112
+        }
+      },
+      "spurious_by_type": {}
+    },
+    "presidio": {
+      "categories": {
+        "correct": 5191,
+        "boundary": 978,
+        "missed": 423,
+        "type": 130,
+        "boundary+type": 113
+      },
+      "by_type": {
+        "ADDRESS": {
+          "boundary": 333,
+          "boundary+type": 76,
+          "missed": 13
+        },
+        "CNIC": {
+          "correct": 534
+        },
+        "DATE": {
+          "correct": 1281,
+          "boundary": 87,
+          "missed": 16,
+          "type": 2
+        },
+        "EMAIL": {
+          "correct": 203
+        },
+        "HOSPITAL": {
+          "correct": 701,
+          "boundary": 80,
+          "missed": 147,
+          "type": 19,
+          "boundary+type": 1
+        },
+        "ID": {
+          "correct": 199,
+          "missed": 3,
+          "boundary+type": 1
+        },
+        "PATIENT": {
+          "correct": 731,
+          "boundary": 299,
+          "type": 21,
+          "missed": 184,
+          "boundary+type": 25
+        },
+        "PHONE": {
+          "correct": 1001,
+          "missed": 40
+        },
+        "STAFF": {
+          "boundary": 179,
+          "correct": 541,
+          "missed": 20,
+          "type": 88,
+          "boundary+type": 10
+        }
+      },
+      "worst_formats": [
+        {
+          "format": "ADDRESS:intl",
+          "n": 182,
+          "correct_share": 0.0,
+          "errors": {
+            "boundary+type": 62,
+            "boundary": 116,
+            "missed": 4
+          }
+        },
+        {
+          "format": "PATIENT:last_first",
+          "n": 112,
+          "correct_share": 0.0,
+          "errors": {
+            "boundary": 107,
+            "boundary+type": 3,
+            "missed": 2
+          }
+        },
+        {
+          "format": "ADDRESS:pk_locality",
+          "n": 44,
+          "correct_share": 0.0,
+          "errors": {
+            "boundary": 40,
+            "missed": 4
+          }
+        },
+        {
+          "format": "ADDRESS:pk_mohallah",
+          "n": 42,
+          "correct_share": 0.0,
+          "errors": {
+            "boundary": 32,
+            "boundary+type": 10
+          }
+        },
+        {
+          "format": "ADDRESS:pk_house_street",
+          "n": 35,
+          "correct_share": 0.0,
+          "errors": {
+            "boundary": 33,
+            "boundary+type": 1,
+            "missed": 1
+          }
+        },
+        {
+          "format": "ADDRESS:pk_flat",
+          "n": 35,
+          "correct_share": 0.0,
+          "errors": {
+            "boundary": 35
+          }
+        },
+        {
+          "format": "ADDRESS:pk_house_short",
+          "n": 35,
+          "correct_share": 0.0,
+          "errors": {
+            "boundary": 34,
+            "boundary+type": 1
+          }
+        },
+        {
+          "format": "ADDRESS:pk_plot_letter",
+          "n": 29,
+          "correct_share": 0.0,
+          "errors": {
+            "boundary": 26,
+            "missed": 2,
+            "boundary+type": 1
+          }
+        },
+        {
+          "format": "ADDRESS:pk_plot_block",
+          "n": 20,
+          "correct_share": 0.0,
+          "errors": {
+            "boundary": 17,
+            "missed": 2,
+            "boundary+type": 1
+          }
+        },
+        {
+          "format": "PATIENT:first_only",
+          "n": 38,
+          "correct_share": 0.263,
+          "errors": {
+            "missed": 9,
+            "boundary": 18,
+            "type": 1
+          }
+        },
+        {
+          "format": "HOSPITAL:acronym",
+          "n": 76,
+          "correct_share": 0.316,
+          "errors": {
+            "missed": 42,
+            "type": 8,
+            "boundary": 2
+          }
+        },
+        {
+          "format": "STAFF:first_only",
+          "n": 56,
+          "correct_share": 0.393,
+          "errors": {
+            "type": 5,
+            "boundary": 26,
+            "missed": 2,
+            "boundary+type": 1
+          }
+        }
+      ],
+      "by_family": {
+        "adm_form": {
+          "correct": 890,
+          "boundary": 132,
+          "missed": 47,
+          "type": 12,
+          "boundary+type": 23
+        },
+        "appt_sms": {
+          "correct": 411,
+          "type": 30,
+          "boundary": 12,
+          "missed": 14
+        },
+        "bundle": {
+          "correct": 2700,
+          "boundary": 567,
+          "missed": 251,
+          "type": 65,
+          "boundary+type": 58
+        },
+        "opd_bullets": {
+          "boundary": 98,
+          "correct": 562,
+          "missed": 33,
+          "boundary+type": 3,
+          "type": 9
+        },
+        "ref_form": {
+          "correct": 628,
+          "boundary": 169,
+          "missed": 78,
+          "boundary+type": 29,
+          "type": 14
+        }
+      },
+      "by_noise": {
+        "clean": {
+          "correct": 3648,
+          "boundary": 696,
+          "missed": 268,
+          "type": 90,
+          "boundary+type": 65
+        },
+        "heavy": {
+          "correct": 398,
+          "boundary": 73,
+          "missed": 30,
+          "boundary+type": 15,
+          "type": 9
+        },
+        "light": {
+          "correct": 918,
+          "boundary+type": 21,
+          "boundary": 169,
+          "type": 22,
+          "missed": 79
+        },
+        "lower": {
+          "correct": 109,
+          "boundary": 27,
+          "missed": 19,
+          "type": 4,
+          "boundary+type": 5
+        },
+        "upper": {
+          "missed": 27,
+          "correct": 118,
+          "boundary": 13,
+          "type": 5,
+          "boundary+type": 7
+        }
+      },
+      "spurious_by_type": {
+        "HOSPITAL": 216,
+        "DATE": 74,
+        "PATIENT": 53,
+        "ADDRESS": 3
+      }
+    },
+    "roberta": {
+      "categories": {
+        "correct": 6806,
+        "boundary": 16,
+        "type": 13
+      },
+      "by_type": {
+        "ADDRESS": {
+          "correct": 422
+        },
+        "CNIC": {
+          "correct": 534
+        },
+        "DATE": {
+          "correct": 1386
+        },
+        "EMAIL": {
+          "correct": 198,
+          "boundary": 5
+        },
+        "HOSPITAL": {
+          "correct": 939,
+          "type": 6,
+          "boundary": 3
+        },
+        "ID": {
+          "correct": 203
+        },
+        "PATIENT": {
+          "correct": 1260
+        },
+        "PHONE": {
+          "correct": 1041
+        },
+        "STAFF": {
+          "correct": 823,
+          "boundary": 8,
+          "type": 7
+        }
+      },
+      "worst_formats": [
+        {
+          "format": "HOSPITAL:acronym",
+          "n": 76,
+          "correct_share": 0.882,
+          "errors": {
+            "type": 6,
+            "boundary": 3
+          }
+        },
+        {
+          "format": "EMAIL:org_name",
+          "n": 47,
+          "correct_share": 0.894,
+          "errors": {
+            "boundary": 5
+          }
+        },
+        {
+          "format": "STAFF:last_only",
+          "n": 180,
+          "correct_share": 0.95,
+          "errors": {
+            "boundary": 4,
+            "type": 5
+          }
+        },
+        {
+          "format": "STAFF:full",
+          "n": 554,
+          "correct_share": 0.989,
+          "errors": {
+            "type": 2,
+            "boundary": 4
+          }
+        },
+        {
+          "format": "HOSPITAL:full",
+          "n": 872,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "PATIENT:full",
+          "n": 483,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "CNIC:dashed",
+          "n": 447,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "PATIENT:upper",
+          "n": 438,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "ADDRESS:intl",
+          "n": 182,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "DATE:dmy_dash",
+          "n": 161,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "EMAIL:freemail_name",
+          "n": 156,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "DATE:dmy_dot",
+          "n": 148,
+          "correct_share": 1.0,
+          "errors": {}
+        }
+      ],
+      "by_family": {
+        "adm_form": {
+          "correct": 1104
+        },
+        "appt_sms": {
+          "correct": 460,
+          "boundary": 4,
+          "type": 3
+        },
+        "bundle": {
+          "correct": 3627,
+          "boundary": 9,
+          "type": 5
+        },
+        "opd_bullets": {
+          "correct": 703,
+          "type": 1,
+          "boundary": 1
+        },
+        "ref_form": {
+          "correct": 912,
+          "type": 4,
+          "boundary": 2
+        }
+      },
+      "by_noise": {
+        "clean": {
+          "correct": 4752,
+          "type": 7,
+          "boundary": 8
+        },
+        "heavy": {
+          "correct": 523,
+          "boundary": 1,
+          "type": 1
+        },
+        "light": {
+          "correct": 1205,
+          "boundary": 2,
+          "type": 2
+        },
+        "lower": {
+          "correct": 162,
+          "type": 2
+        },
+        "upper": {
+          "correct": 164,
+          "boundary": 5,
+          "type": 1
+        }
+      },
+      "spurious_by_type": {
+        "STAFF": 130,
+        "HOSPITAL": 6,
+        "ADDRESS": 4,
+        "PATIENT": 3,
+        "ID": 3
+      }
+    },
+    "deberta": {
+      "categories": {
+        "correct": 6815,
+        "type": 15,
+        "missed": 2,
+        "boundary": 3
+      },
+      "by_type": {
+        "ADDRESS": {
+          "correct": 422
+        },
+        "CNIC": {
+          "correct": 534
+        },
+        "DATE": {
+          "correct": 1386
+        },
+        "EMAIL": {
+          "correct": 203
+        },
+        "HOSPITAL": {
+          "correct": 933,
+          "type": 13,
+          "missed": 2
+        },
+        "ID": {
+          "correct": 203
+        },
+        "PATIENT": {
+          "correct": 1256,
+          "type": 2,
+          "boundary": 2
+        },
+        "PHONE": {
+          "correct": 1041
+        },
+        "STAFF": {
+          "correct": 837,
+          "boundary": 1
+        }
+      },
+      "worst_formats": [
+        {
+          "format": "HOSPITAL:acronym",
+          "n": 76,
+          "correct_share": 0.803,
+          "errors": {
+            "type": 13,
+            "missed": 2
+          }
+        },
+        {
+          "format": "PATIENT:last_only",
+          "n": 140,
+          "correct_share": 0.979,
+          "errors": {
+            "type": 2,
+            "boundary": 1
+          }
+        },
+        {
+          "format": "STAFF:last_only",
+          "n": 180,
+          "correct_share": 0.994,
+          "errors": {
+            "boundary": 1
+          }
+        },
+        {
+          "format": "PATIENT:upper",
+          "n": 438,
+          "correct_share": 0.998,
+          "errors": {
+            "boundary": 1
+          }
+        },
+        {
+          "format": "HOSPITAL:full",
+          "n": 872,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "STAFF:full",
+          "n": 554,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "PATIENT:full",
+          "n": 483,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "CNIC:dashed",
+          "n": 447,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "ADDRESS:intl",
+          "n": 182,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "DATE:dmy_dash",
+          "n": 161,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "EMAIL:freemail_name",
+          "n": 156,
+          "correct_share": 1.0,
+          "errors": {}
+        },
+        {
+          "format": "DATE:dmy_dot",
+          "n": 148,
+          "correct_share": 1.0,
+          "errors": {}
+        }
+      ],
+      "by_family": {
+        "adm_form": {
+          "correct": 1104
+        },
+        "appt_sms": {
+          "correct": 462,
+          "missed": 2,
+          "type": 1,
+          "boundary": 2
+        },
+        "bundle": {
+          "correct": 3632,
+          "type": 8,
+          "boundary": 1
+        },
+        "opd_bullets": {
+          "correct": 705
+        },
+        "ref_form": {
+          "correct": 912,
+          "type": 6
+        }
+      },
+      "by_noise": {
+        "clean": {
+          "correct": 4757,
+          "type": 8,
+          "missed": 2
+        },
+        "heavy": {
+          "correct": 525
+        },
+        "light": {
+          "correct": 1205,
+          "type": 3,
+          "boundary": 1
+        },
+        "lower": {
+          "correct": 161,
+          "type": 3
+        },
+        "upper": {
+          "correct": 167,
+          "boundary": 2,
+          "type": 1
+        }
+      },
+      "spurious_by_type": {
+        "STAFF": 27,
+        "PATIENT": 5,
+        "ID": 2,
+        "HOSPITAL": 1,
+        "ADDRESS": 1
+      }
+    },
+    "qwen": {
+      "categories": {
+        "correct": 6520,
+        "missed": 204,
+        "type": 19,
+        "boundary": 92
+      },
+      "by_type": {
+        "ADDRESS": {
+          "correct": 418,
+          "missed": 3,
+          "boundary": 1
+        },
+        "CNIC": {
+          "correct": 532,
+          "missed": 2
+        },
+        "DATE": {
+          "correct": 1354,
+          "missed": 24,
+          "boundary": 8
+        },
+        "EMAIL": {
+          "correct": 200,
+          "missed": 3
+        },
+        "HOSPITAL": {
+          "correct": 881,
+          "missed": 62,
+          "type": 1,
+          "boundary": 4
+        },
+        "ID": {
+          "correct": 202,
+          "missed": 1
+        },
+        "PATIENT": {
+          "correct": 1113,
+          "missed": 65,
+          "boundary": 78,
+          "type": 4
+        },
+        "PHONE": {
+          "correct": 1029,
+          "missed": 12
+        },
+        "STAFF": {
+          "correct": 791,
+          "missed": 32,
+          "type": 14,
+          "boundary": 1
+        }
+      },
+      "worst_formats": [
+        {
+          "format": "PATIENT:last_first",
+          "n": 112,
+          "correct_share": 0.25,
+          "errors": {
+            "boundary": 73,
+            "missed": 11
+          }
+        },
+        {
+          "format": "HOSPITAL:acronym",
+          "n": 76,
+          "correct_share": 0.645,
+          "errors": {
+            "type": 1,
+            "missed": 25,
+            "boundary": 1
+          }
+        },
+        {
+          "format": "PATIENT:first_only",
+          "n": 38,
+          "correct_share": 0.763,
+          "errors": {
+            "missed": 9
+          }
+        },
+        {
+          "format": "STAFF:last_only",
+          "n": 180,
+          "correct_share": 0.806,
+          "errors": {
+            "missed": 23,
+            "type": 12
+          }
+        },
+        {
+          "format": "PATIENT:last_only",
+          "n": 140,
+          "correct_share": 0.807,
+          "errors": {
+            "missed": 23,
+            "type": 4
+          }
+        },
+        {
+          "format": "PATIENT:initial_last",
+          "n": 49,
+          "correct_share": 0.816,
+          "errors": {
+            "boundary": 4,
+            "missed": 5
+          }
+        },
+        {
+          "format": "STAFF:initial_last",
+          "n": 48,
+          "correct_share": 0.917,
+          "errors": {
+            "missed": 3,
+            "boundary": 1
+          }
+        },
+        {
+          "format": "DATE:month_y",
+          "n": 25,
+          "correct_share": 0.92,
+          "errors": {
+            "missed": 1,
+            "boundary": 1
+          }
+        },
+        {
+          "format": "ADDRESS:pk_plot_letter",
+          "n": 29,
+          "correct_share": 0.931,
+          "errors": {
+            "missed": 2
+          }
+        },
+        {
+          "format": "DATE:month_d_y",
+          "n": 130,
+          "correct_share": 0.938,
+          "errors": {
+            "boundary": 7,
+            "missed": 1
+          }
+        },
+        {
+          "format": "ADDRESS:pk_flat",
+          "n": 35,
+          "correct_share": 0.943,
+          "errors": {
+            "missed": 1,
+            "boundary": 1
+          }
+        },
+        {
+          "format": "STAFF:first_only",
+          "n": 56,
+          "correct_share": 0.946,
+          "errors": {
+            "missed": 3
+          }
+        }
+      ],
+      "by_family": {
+        "adm_form": {
+          "correct": 1079,
+          "missed": 24,
+          "boundary": 1
+        },
+        "appt_sms": {
+          "correct": 434,
+          "type": 9,
+          "missed": 24
+        },
+        "bundle": {
+          "correct": 3457,
+          "missed": 137,
+          "boundary": 38,
+          "type": 9
+        },
+        "opd_bullets": {
+          "boundary": 53,
+          "correct": 643,
+          "missed": 9
+        },
+        "ref_form": {
+          "correct": 907,
+          "type": 1,
+          "missed": 10
+        }
+      },
+      "by_noise": {
+        "clean": {
+          "correct": 4569,
+          "missed": 115,
+          "type": 14,
+          "boundary": 69
+        },
+        "heavy": {
+          "correct": 497,
+          "boundary": 9,
+          "missed": 15,
+          "type": 4
+        },
+        "light": {
+          "correct": 1165,
+          "boundary": 13,
+          "type": 1,
+          "missed": 30
+        },
+        "lower": {
+          "correct": 126,
+          "missed": 38
+        },
+        "upper": {
+          "correct": 163,
+          "missed": 6,
+          "boundary": 1
+        }
+      },
+      "spurious_by_type": {
+        "DATE": 25,
+        "HOSPITAL": 16,
+        "ID": 9,
+        "PHONE": 7,
+        "ADDRESS": 6,
+        "PATIENT": 3
+      }
+    }
+  },
+  "complementarity": {
+    "gold_spans": 6835,
+    "missed_by_all": 0,
+    "missed_by_all_by_type": {},
+    "oracle_union_found": {
+      "regex": 6594,
+      "presidio": 6412,
+      "roberta": 6835,
+      "deberta": 6833,
+      "qwen": 6631,
+      "regex+presidio": 6761,
+      "regex+roberta": 6835,
+      "regex+deberta": 6833,
+      "regex+qwen": 6783,
+      "presidio+roberta": 6835,
+      "presidio+deberta": 6833,
+      "presidio+qwen": 6811,
+      "roberta+deberta": 6835,
+      "roberta+qwen": 6835,
+      "deberta+qwen": 6833,
+      "regex+presidio+roberta+deberta+qwen": 6835
+    },
+    "oracle_union_correct": {
+      "regex": 6579,
+      "presidio": 5191,
+      "roberta": 6806,
+      "deberta": 6815,
+      "qwen": 6520,
+      "regex+presidio": 6670,
+      "regex+roberta": 6812,
+      "regex+deberta": 6816,
+      "regex+qwen": 6771,
+      "presidio+roberta": 6815,
+      "presidio+deberta": 6822,
+      "presidio+qwen": 6678,
+      "roberta+deberta": 6827,
+      "roberta+qwen": 6828,
+      "deberta+qwen": 6826,
+      "regex+presidio+roberta+deberta+qwen": 6832
+    },
+    "only_this_system_correct": {
+      "regex": 0,
+      "presidio": 1,
+      "roberta": 3,
+      "deberta": 3,
+      "qwen": 4
+    }
+  }
+}
