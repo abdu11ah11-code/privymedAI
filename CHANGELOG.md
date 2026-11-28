@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — Milestone 7
+- `privymed.redaction`: mask / label / surrogate redaction with overlap merging and offset records; surrogate generator (consistent per document, format-preserving, date shifting, avoid list, 256-bit default seed); `privymed-redact` CLI (bytes in/out, counts-only logging); `hypothesis` property tests; `scripts/redaction_check.py`; experiment E-008; `docs/REDACTION.md`.
+
+### Fixed — Milestone 7 independent review
+- No leak through merged or over-extended spans in surrogate mode; byte-exact CLI (CRLF, UTF-8 stdin); unguessable seed and date shift; place-word avoid list; date overflow fallback; ten minor surrogate-quality fixes.
+
 ### Fixed — Milestone 6 independent review
 - Rule B snaps only to a containing regex span; rule A keeps split-off initials; strict boolean flags in `privymed-eval`; transformer/hybrid checkpoints come from `configs/selected_models.yaml` and reports record the weights SHA-256; `scripts/ablate_hybrid_offline.py` reproduces every ablation and superseded rule version; error-taxonomy semantics in `docs/EVALUATION.md`.
 
