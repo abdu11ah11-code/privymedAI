@@ -4,15 +4,22 @@ Long documents are split into overlapping windows (``max_length`` / ``stride``).
 A token that appears in several windows keeps the prediction from the window in
 which it sits farthest from a window edge, i.e. with the most context on both
 sides. Merged per-token predictions are then decoded into spans.
+
+``WindowedTokenClassifier`` holds everything except the model's forward pass, so the
+PyTorch runner and the ONNX Runtime runner (Milestone 9) share identical tokenisation,
+windowing and decoding; a difference in their outputs can only come from the model
+itself. This module does not import torch at module level, so the ONNX path can run in
+an environment without PyTorch.
 """
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-import torch
+import numpy as np
 
 from privymed.schema import Span
 from privymed.training.alignment import IGNORE, Offset, clean_offsets, labels_to_spans
@@ -37,28 +44,29 @@ def merge_windows(windows: Sequence[Sequence[TokenPrediction]]) -> list[TokenPre
     return [best[o] for o in sorted(best)]
 
 
-class TokenClassifierRunner:
-    """Batched, windowed inference for a Hugging Face token-classification model."""
+class WindowedTokenClassifier(ABC):
+    """Tokenise, window, batch, call ``_scores``, merge windows, decode spans."""
 
     def __init__(
         self,
-        model: Any,
         tokenizer: Any,
-        device: torch.device,
         max_length: int = 512,
         stride: int = 64,
         batch_size: int = 32,
         source: str = "transformer",
     ) -> None:
-        self.model = model
         self.tokenizer = tokenizer
-        self.device = device
         self.max_length = max_length
         self.stride = stride
         self.batch_size = batch_size
         self.source = source
 
-    @torch.inference_mode()
+    @abstractmethod
+    def _scores(
+        self, input_ids: np.ndarray, attention_mask: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Per-token (max softmax probability, argmax label id), both shaped [batch, seq]."""
+
     def predict(self, texts: Sequence[str]) -> list[list[Span]]:
         enc = self.tokenizer(
             list(texts),
@@ -71,20 +79,16 @@ class TokenClassifierRunner:
         owners: list[int] = list(enc["overflow_to_sample_mapping"])
         per_doc: list[list[list[TokenPrediction]]] = [[] for _ in texts]
         n = len(owners)
-        self.model.eval()
         for b in range(0, n, self.batch_size):
             idx = list(range(b, min(n, b + self.batch_size)))
             batch = self.tokenizer.pad(
                 {"input_ids": [enc["input_ids"][i] for i in idx],
                  "attention_mask": [enc["attention_mask"][i] for i in idx]},
-                return_tensors="pt",
+                return_tensors="np",
             )  # fmt: skip
-            batch = {k: v.to(self.device) for k, v in batch.items()}
-            # fp32 inference: under bf16, batch packing changed predictions with document order
-            # and batch size (review M4-2: 2 dev docs differ); fp32 gave 0 differences.
-            logits = self.model(**batch).logits
-            probs = torch.softmax(logits.float(), dim=-1)
-            conf, label_ids = probs.max(dim=-1)
+            conf, label_ids = self._scores(
+                batch["input_ids"].astype(np.int64), batch["attention_mask"].astype(np.int64)
+            )
             for row, i in enumerate(idx):
                 doc = owners[i]
                 offsets = clean_offsets(texts[doc], [tuple(o) for o in enc["offset_mapping"][i]])
@@ -115,4 +119,46 @@ class TokenClassifierRunner:
         return out
 
 
-__all__ = ["IGNORE", "TokenClassifierRunner", "TokenPrediction", "merge_windows"]
+class TokenClassifierRunner(WindowedTokenClassifier):
+    """Batched, windowed inference for a Hugging Face (PyTorch) token-classification model."""
+
+    def __init__(
+        self,
+        model: Any,
+        tokenizer: Any,
+        device: Any,
+        max_length: int = 512,
+        stride: int = 64,
+        batch_size: int = 32,
+        source: str = "transformer",
+    ) -> None:
+        super().__init__(tokenizer, max_length, stride, batch_size, source)
+        self.model = model
+        self.device = device
+
+    def _scores(
+        self, input_ids: np.ndarray, attention_mask: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
+        import torch
+
+        self.model.eval()
+        with torch.inference_mode():
+            batch = {
+                "input_ids": torch.from_numpy(input_ids).to(self.device),
+                "attention_mask": torch.from_numpy(attention_mask).to(self.device),
+            }
+            # fp32 inference: under bf16, batch packing changed predictions with document order
+            # and batch size (review M4-2: 2 dev docs differ); fp32 gave 0 differences.
+            logits = self.model(**batch).logits
+            probs = torch.softmax(logits.float(), dim=-1)
+            conf, label_ids = probs.max(dim=-1)
+        return conf.cpu().numpy(), label_ids.cpu().numpy()
+
+
+__all__ = [
+    "IGNORE",
+    "TokenClassifierRunner",
+    "TokenPrediction",
+    "WindowedTokenClassifier",
+    "merge_windows",
+]

@@ -92,6 +92,20 @@ def _hybrid(**params: float | str) -> Detector:
     )
 
 
+def _onnx(**params: float | str) -> Detector:
+    from privymed.onnx.runtime import DEFAULT_DIR, OnnxDetector
+
+    unknown = set(params) - {"model_dir", "variant", "threads"}
+    if unknown:
+        raise ValueError(f"unknown onnx params: {sorted(unknown)}")
+    threads = params.get("threads")
+    return OnnxDetector(
+        model_dir=str(params.get("model_dir", DEFAULT_DIR)),
+        variant=str(params.get("variant", "int8")),
+        threads=int(threads) if threads is not None else None,
+    )
+
+
 def _flag(value: float | str) -> bool:
     """Strict boolean parameter (review M6-2: bool("false") is True)."""
     if value in (1, 1.0, "1", "true", "True"):
@@ -107,6 +121,7 @@ SYSTEMS: dict[str, Callable[..., Detector]] = {
     "presidio": _presidio,
     "transformer": _transformer,
     "llm": _llm,
+    "onnx": _onnx,
 }
 
 
