@@ -1,0 +1,37 @@
+{
+  "split": "dev",
+  "documents": 600,
+  "mask": {
+    "replacements": 6835,
+    "by_method": {
+      "mask": 6835
+    },
+    "fallbacks_by_label": {},
+    "residual_values_by_label": {},
+    "contract_failures": 0,
+    "ms_per_doc": 0.232
+  },
+  "label": {
+    "replacements": 6835,
+    "by_method": {
+      "label": 6835
+    },
+    "fallbacks_by_label": {},
+    "residual_values_by_label": {},
+    "contract_failures": 0,
+    "ms_per_doc": 0.223
+  },
+  "surrogate": {
+    "replacements": 6835,
+    "by_method": {
+      "surrogate": 6833,
+      "label_fallback": 2
+    },
+    "fallbacks_by_label": {
+      "DATE": 2
+    },
+    "residual_values_by_label": {},
+    "contract_failures": 0,
+    "ms_per_doc": 3.46
+  }
+}
