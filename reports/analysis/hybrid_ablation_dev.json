@@ -1,0 +1,65 @@
+{
+  "roberta_only": {
+    "f1": 0.9838,
+    "precision": 0.9721,
+    "recall": 0.9958,
+    "tp": 6806,
+    "fp": 195,
+    "fn": 29,
+    "leaked_chars": 13
+  },
+  "full": {
+    "f1": 0.9942,
+    "precision": 0.992,
+    "recall": 0.9965,
+    "tp": 6811,
+    "fp": 55,
+    "fn": 24,
+    "leaked_chars": 8
+  },
+  "minus_A": {
+    "f1": 0.9849,
+    "precision": 0.9736,
+    "recall": 0.9965,
+    "tp": 6811,
+    "fp": 185,
+    "fn": 24,
+    "leaked_chars": 8
+  },
+  "minus_B": {
+    "f1": 0.9931,
+    "precision": 0.9905,
+    "recall": 0.9958,
+    "tp": 6806,
+    "fp": 65,
+    "fn": 29,
+    "leaked_chars": 13
+  },
+  "minus_C": {
+    "f1": 0.9942,
+    "precision": 0.992,
+    "recall": 0.9965,
+    "tp": 6811,
+    "fp": 55,
+    "fn": 24,
+    "leaked_chars": 8
+  },
+  "superseded_A_v1_with_B_C": {
+    "f1": 0.9949,
+    "precision": 0.9933,
+    "recall": 0.9965,
+    "tp": 6811,
+    "fp": 46,
+    "fn": 24,
+    "leaked_chars": 17
+  },
+  "superseded_B_v1_with_A_C": {
+    "f1": 0.9942,
+    "precision": 0.992,
+    "recall": 0.9965,
+    "tp": 6811,
+    "fp": 55,
+    "fn": 24,
+    "leaked_chars": 8
+  }
+}
