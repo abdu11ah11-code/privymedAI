@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — Milestone 6
+- Saved predictions per run; `privymed-errors` (error taxonomy, complementarity); hybrid detector (RoBERTa + standalone-letter name filter + regex boundary snap + regex additions) with ablations; experiment E-007; hybrid configuration pre-registered in `configs/selected_models.yaml`.
+
 ### Fixed — Milestone 5 independent review
 - Prompt v2 (guide boundary rules, convention- and family-diverse few-shot examples); shared `strip_leading_title`; raw outputs and prompt text saved per run; near-miss and truncation counters; output-length cap; LLM params forwarded and unknown keys rejected; reports store exact `leaked_chars` / `gold_chars`; `scripts/analyze_llm_misses.py`.
 

@@ -9,3 +9,9 @@ variants:
   - name: deberta-v3-base  # accuracy variant
     run: deberta_s42       # median dev seed (0.9945) of 0.9856 / 0.9945 / 0.9991
     checkpoint: models/deberta_s42
+
+# Hybrid (Milestone 6, E-007): RoBERTa primary checkpoint + rules A, B, C, all enabled.
+# Pre-registered on dev before any test evaluation.
+hybrid:
+  checkpoint: models/roberta_s7
+  rules: {name_filter: true, regex_snap: true, regex_add: true}
