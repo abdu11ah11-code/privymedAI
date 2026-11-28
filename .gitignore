@@ -58,6 +58,7 @@ checkpoints/
 
 # Raw model outputs (regenerable; may be large)
 reports/eval/raw/
+reports/eval/preds/
 
 # Experiment tracker run directories (summaries go in reports/ deliberately)
 runs/

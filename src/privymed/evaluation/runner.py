@@ -24,6 +24,7 @@ from privymed.config import find_repo_root
 from privymed.data_generation.dataset import verify_manifest
 from privymed.detectors.base import Detector
 from privymed.evaluation.metrics import MODES, evaluate
+from privymed.evaluation.predictions import PREDS_DIR, run_name, write_predictions
 from privymed.io import read_documents
 from privymed.logging_utils import get_logger, setup_logging
 from privymed.schema import Document, Span
@@ -236,7 +237,9 @@ def evaluate_system(
     load_ms = (time.perf_counter() - load_t0) * 1000
     preds, latency = run_detector(detector, docs)
     result = evaluate(docs, preds)
-    _write_raw_outputs(detector, docs, root, f"{system}_{manifest['version']}_{split}")
+    name = run_name(system, manifest["version"], split, params)
+    _write_raw_outputs(detector, docs, root, name)
+    write_predictions(root / PREDS_DIR / f"{name}.jsonl", preds)
     batched = getattr(detector, "prefers_batch", False)
     total_s = latency.sum() / 1000  # throughput comes from the scored run
     if batched:
@@ -374,11 +377,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         args.system, args.split, root / args.manifest, root, args.final, params
     )
     # Non-default params get their own file, so they never overwrite the canonical report.
-    suffix = "".join(
-        f"_{k}{v:g}" if isinstance(v, float) else f"_{Path(str(v)).name}"
-        for k, v in sorted(params.items())
-    )
-    name = f"{args.system}_{report['dataset_version']}_{args.split}{suffix}.json"
+    name = run_name(args.system, str(report["dataset_version"]), args.split, params) + ".json"
     out = (root / args.report_dir / name).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
