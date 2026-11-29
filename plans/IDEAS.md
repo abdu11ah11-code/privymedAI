@@ -6,7 +6,7 @@ Add new ideas at the top of "Owner's ideas". Status: NEW · PLANNED · IN PROGRE
 
 | # | Idea | Status | Notes |
 |---|---|---|---|
-| O1 | Login for users and institutes: institutes upload their data, users get data | IN PROGRESS: Option A built (server app), review pending → [`001-institute-policies.md`](001-institute-policies.md) | 2026-11-29 |
+| O1 | Login for users and institutes: institutes upload their data, users get data | DONE: Option A (server app), security-reviewed → [`001-institute-policies.md`](001-institute-policies.md) | 2026-11-29 |
 
 ### O1 assessment (2026-11-29)
 

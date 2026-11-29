@@ -1,17 +1,18 @@
 """Institute accounts, sessions, redaction policies and the audit log (plan 001).
 
-Storage is SQLite (standard library). By design **no column can hold document text**: the
-audit log stores who, when, which system/mode, the number of characters and the number of
-entities per type — nothing else (acceptance test: the database file never contains
-submitted text).
+Storage is SQLite (standard library, parameterised queries only). By design **no column can
+hold document text**: the redaction audit stores who, when, which system/mode, the number of
+characters and the number of entities per type; the admin log stores fixed action names.
 
-Security choices:
-* passwords hashed with Argon2id (argon2-cffi defaults); unknown usernames still run a hash
-  verification so response time does not reveal which usernames exist;
-* sessions are random 256-bit tokens; only their SHA-256 is stored, so a copied database
-  cannot be used to log in; sessions expire (``SESSION_HOURS``);
+Security choices (see docs/THREAT_MODEL.md):
+* passwords hashed with Argon2id at explicit OWASP parameters (19 MiB, t=2, p=1 — the library
+  default of 64 MiB let unauthenticated sign-in attempts exhaust memory: review P001-I2);
+  credentials of the wrong shape are refused before any hashing; unknown usernames still run
+  a hash verification so timing does not reveal which usernames exist;
+* sessions are random 256-bit tokens stored only as SHA-256; absolute lifetime
+  ``SESSION_HOURS`` and idle timeout ``IDLE_MINUTES``; expired rows are purged;
 * every session has its own CSRF token, required on state-changing requests;
-* failed logins are rate-limited per username and client address.
+* failed sign-ins are rate-limited per username+address and per address, in a bounded table.
 
 Policy: an institute admin chooses which entity types are redacted, the mode and the system.
 PATIENT and STAFF can never be switched off (owner decision, plan 001).
@@ -28,7 +29,7 @@ import secrets
 import sqlite3
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -44,10 +45,12 @@ SYSTEMS = ("hybrid", "onnx", "regex")
 ALL_LABELS = tuple(t.value for t in EntityType)
 LOCKED_LABELS = frozenset({"PATIENT", "STAFF"})  # always redacted (owner decision)
 SESSION_HOURS = 8
+IDLE_MINUTES = 60
 MIN_PASSWORD = 10
+MAX_PASSWORD = 256  # bounds hashing work per request
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,31}$")
-MAX_FAILURES = 5
-FAILURE_WINDOW_S = 15 * 60
+ADMIN_ACTIONS = ("policy_updated", "user_created", "user_deleted")
+ARGON2 = {"time_cost": 2, "memory_cost": 19_456, "parallelism": 1}  # OWASP: 19 MiB, t=2, p=1
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS institutes (
@@ -67,7 +70,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     token_sha256 TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     csrf TEXT NOT NULL,
-    expires REAL NOT NULL
+    expires REAL NOT NULL,
+    last_seen REAL NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS policies (
     institute_id INTEGER PRIMARY KEY REFERENCES institutes(id) ON DELETE CASCADE,
@@ -88,7 +92,19 @@ CREATE TABLE IF NOT EXISTS audit (
     chars INTEGER NOT NULL,
     counts TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS admin_events (
+    id INTEGER PRIMARY KEY,
+    at TEXT NOT NULL,
+    institute_id INTEGER NOT NULL REFERENCES institutes(id) ON DELETE CASCADE,
+    actor_id INTEGER,
+    action TEXT NOT NULL,
+    target_id INTEGER
+);
 """
+
+
+class AccountError(ValueError):
+    """A validation error whose message is safe to show (never echoes input)."""
 
 
 @dataclass(frozen=True)
@@ -120,6 +136,17 @@ def _sha(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def plausible_credentials(username: str, password: str) -> bool:
+    """Shape check before any hashing (review P001-I2/I3/M3)."""
+    if not USERNAME.match(username) or len(password) > MAX_PASSWORD:
+        return False
+    try:
+        password.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 class AccountStore:
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path)
@@ -129,8 +156,15 @@ class AccountStore:
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.execute("PRAGMA journal_mode = WAL")
         self._db.executescript(SCHEMA)
+        columns = {r["name"] for r in self._db.execute("PRAGMA table_info(sessions)")}
+        if "last_seen" not in columns:  # databases created before the idle timeout
+            self._db.execute("ALTER TABLE sessions ADD COLUMN last_seen REAL NOT NULL DEFAULT 0")
         self._lock = threading.Lock()
-        self._hasher = PasswordHasher()
+        self._hasher = PasswordHasher(
+            time_cost=ARGON2["time_cost"],
+            memory_cost=ARGON2["memory_cost"],
+            parallelism=ARGON2["parallelism"],
+        )
         self._dummy_hash = self._hasher.hash(secrets.token_urlsafe(16))
 
     def close(self) -> None:
@@ -149,20 +183,28 @@ class AccountStore:
     def create_institute(self, name: str) -> int:
         name = " ".join(name.split())
         if not 2 <= len(name) <= 80:
-            raise ValueError("institute name must be 2-80 characters")
+            raise AccountError("institute name must be 2-80 characters")
         iid = self._x("INSERT INTO institutes (name, created) VALUES (?, ?)", (name, _now()))
         self.set_policy(iid, Policy())
         return iid
 
+    def institute_id(self, name: str) -> int | None:
+        rows = self._q("SELECT id FROM institutes WHERE name = ?", (" ".join(name.split()),))
+        return int(rows[0]["id"]) if rows else None
+
     def create_user(self, institute_id: int, username: str, password: str, role: str) -> int:
         if role not in ROLES:
-            raise ValueError("role must be admin or user")
+            raise AccountError("role must be admin or user")
         if not USERNAME.match(username):
-            raise ValueError("username: 3-32 lowercase letters, digits, . _ -")
-        if len(password) < MIN_PASSWORD:
-            raise ValueError(f"password must be at least {MIN_PASSWORD} characters")
+            raise AccountError("username: 3-32 lowercase letters, digits, . _ -")
+        if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
+            raise AccountError(f"password must be {MIN_PASSWORD}-{MAX_PASSWORD} characters")
+        try:
+            password.encode("utf-8")
+        except UnicodeEncodeError:
+            raise AccountError("password contains invalid characters") from None
         if not self._q("SELECT 1 FROM institutes WHERE id = ?", (institute_id,)):
-            raise ValueError("unknown institute")
+            raise AccountError("unknown institute")
         try:
             return self._x(
                 "INSERT INTO users (institute_id, username, password_hash, role, created) "
@@ -170,13 +212,15 @@ class AccountStore:
                 (institute_id, username, self._hasher.hash(password), role, _now()),
             )
         except sqlite3.IntegrityError:
-            raise ValueError("username already exists") from None
+            # Usernames are global, so this reveals that the name exists somewhere; the
+            # message stays generic (review P001-M1; accepted, see docs/THREAT_MODEL.md).
+            raise AccountError("username unavailable") from None
 
-    def _user(self, where: str, arg: Any) -> User | None:
+    def user_by_id(self, user_id: int) -> User | None:
         rows = self._q(
             "SELECT u.id, u.username, u.role, u.institute_id, i.name AS institute "
-            f"FROM users u JOIN institutes i ON i.id = u.institute_id WHERE {where}",
-            (arg,),
+            "FROM users u JOIN institutes i ON i.id = u.institute_id WHERE u.id = ?",
+            (user_id,),
         )
         if not rows:
             return None
@@ -192,7 +236,7 @@ class AccountStore:
         return [dict(r) for r in rows]
 
     def delete_user(self, institute_id: int, user_id: int) -> bool:
-        """Deletes only within the given institute (tenant isolation)."""
+        """Deletes only within the given institute (tenant isolation); sessions cascade."""
         with self._lock:
             cur = self._db.execute(
                 "DELETE FROM users WHERE id = ? AND institute_id = ?", (user_id, institute_id)
@@ -201,37 +245,56 @@ class AccountStore:
 
     # ---------------------------------------------------------------- authentication
     def authenticate(self, username: str, password: str) -> User | None:
+        if not plausible_credentials(username, password):
+            self._verify(self._dummy_hash, "x")  # same cost as a real attempt
+            return None
         rows = self._q("SELECT id, password_hash FROM users WHERE username = ?", (username,))
         stored = rows[0]["password_hash"] if rows else self._dummy_hash
-        try:
-            self._hasher.verify(stored, password)
-        except (VerifyMismatchError, VerificationError, InvalidHashError):
+        if not self._verify(stored, password) or not rows:
             return None
-        if not rows:
-            return None
-        if self._hasher.check_needs_rehash(stored):
+        if self._hasher.check_needs_rehash(stored):  # e.g. hashes made with older parameters
             self._x("UPDATE users SET password_hash = ? WHERE id = ?",
                     (self._hasher.hash(password), rows[0]["id"]))  # fmt: skip
-        return self._user("u.id = ?", rows[0]["id"])
+        return self.user_by_id(rows[0]["id"])
+
+    def _verify(self, stored: str, password: str) -> bool:
+        try:
+            return bool(self._hasher.verify(stored, password))
+        except (VerifyMismatchError, VerificationError, InvalidHashError):
+            return False
 
     def create_session(self, user: User) -> tuple[str, str]:
         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-        self._x("DELETE FROM sessions WHERE expires < ?", (time.time(),))
-        self._x("INSERT INTO sessions (token_sha256, user_id, csrf, expires) VALUES (?, ?, ?, ?)",
-                (_sha(token), user.id, csrf, time.time() + SESSION_HOURS * 3600))  # fmt: skip
+        now = time.time()
+        self.purge_sessions()
+        self._x(
+            "INSERT INTO sessions (token_sha256, user_id, csrf, expires, last_seen) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (_sha(token), user.id, csrf, now + SESSION_HOURS * 3600, now),
+        )
         return token, csrf
+
+    def purge_sessions(self) -> None:
+        now = time.time()
+        self._x("DELETE FROM sessions WHERE expires < ? OR last_seen < ?",
+                (now, now - IDLE_MINUTES * 60))  # fmt: skip
 
     def session(self, token: str | None) -> tuple[User, str] | None:
         if not token:
             return None
-        rows = self._q("SELECT user_id, csrf, expires FROM sessions WHERE token_sha256 = ?",
-                       (_sha(token),))  # fmt: skip
+        rows = self._q(
+            "SELECT user_id, csrf, expires, last_seen FROM sessions WHERE token_sha256 = ?",
+            (_sha(token),),
+        )
         if not rows:
             return None
-        if rows[0]["expires"] < time.time():
+        now = time.time()
+        if rows[0]["expires"] < now or rows[0]["last_seen"] < now - IDLE_MINUTES * 60:
             self.end_session(token)
             return None
-        user = self._user("u.id = ?", rows[0]["user_id"])
+        if now - rows[0]["last_seen"] > 30:  # sliding idle timeout, at most one write per 30 s
+            self._x("UPDATE sessions SET last_seen = ? WHERE token_sha256 = ?", (now, _sha(token)))
+        user = self.user_by_id(rows[0]["user_id"])
         return (user, rows[0]["csrf"]) if user else None
 
     def end_session(self, token: str) -> None:
@@ -248,11 +311,11 @@ class AccountStore:
     def set_policy(self, institute_id: int, policy: Policy, by: int | None = None) -> Policy:
         labels = tuple(lab for lab in ALL_LABELS if lab in set(policy.labels))
         if set(policy.labels) - set(ALL_LABELS):
-            raise ValueError("unknown entity type in policy")
+            raise AccountError("unknown entity type in policy")
         if not set(labels) >= LOCKED_LABELS:
-            raise ValueError("PATIENT and STAFF are always redacted and cannot be switched off")
+            raise AccountError("PATIENT and STAFF are always redacted and cannot be switched off")
         if policy.mode not in MODES or policy.system not in SYSTEMS:
-            raise ValueError("unknown mode or system")
+            raise AccountError("unknown mode or system")
         self._x(
             "INSERT INTO policies "
             "(institute_id, labels, mode, system, indexed, updated, updated_by) "
@@ -265,7 +328,7 @@ class AccountStore:
         )  # fmt: skip
         return self.get_policy(institute_id)
 
-    # ---------------------------------------------------------------- audit (counts only)
+    # ---------------------------------------------------------------- logs (no free text)
     def record(
         self, user: User, system: str, mode: str, chars: int, counts: dict[str, int]
     ) -> None:
@@ -275,6 +338,15 @@ class AccountStore:
             "INSERT INTO audit (at, institute_id, user_id, system, mode, chars, counts) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             row,
+        )
+
+    def admin_event(self, actor: User, action: str, target_id: int | None = None) -> None:
+        if action not in ADMIN_ACTIONS:
+            raise AccountError("unknown admin action")
+        self._x(
+            "INSERT INTO admin_events (at, institute_id, actor_id, action, target_id) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (_now(), actor.institute_id, actor.id, action, target_id),
         )
 
     def audit(
@@ -289,28 +361,58 @@ class AccountStore:
         rows = self._q(sql + " ORDER BY a.id DESC LIMIT ?", (*args, limit))
         return [{**dict(r), "counts": json.loads(r["counts"])} for r in rows]
 
+    def admin_events(self, institute_id: int, limit: int = 200) -> list[dict[str, Any]]:
+        rows = self._q(
+            "SELECT e.at, e.action, e.target_id, u.username AS actor FROM admin_events e "
+            "LEFT JOIN users u ON u.id = e.actor_id WHERE e.institute_id = ? "
+            "ORDER BY e.id DESC LIMIT ?",
+            (institute_id, limit),
+        )
+        return [dict(r) for r in rows]
+
 
 @dataclass
 class LoginLimiter:
-    """At most ``MAX_FAILURES`` failed logins per key in ``FAILURE_WINDOW_S``."""
+    """Failed sign-ins: at most ``per_key`` per username+address and ``per_address`` per
+    address in ``window_s``. The table is bounded (``max_keys``, oldest evicted) and keys with
+    no recent failures are dropped (review P001-I3)."""
 
-    failures: dict[str, deque[float]] = field(default_factory=lambda: defaultdict(deque))
+    per_key: int = 5
+    per_address: int = 30
+    window_s: float = 15 * 60
+    max_keys: int = 10_000
+    failures: OrderedDict[str, deque[float]] = field(default_factory=OrderedDict)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def blocked(self, key: str) -> bool:
-        with self.lock:
-            q = self.failures[key]
-            while q and q[0] < time.time() - FAILURE_WINDOW_S:
-                q.popleft()
-            return len(q) >= MAX_FAILURES
+    def _count(self, key: str, now: float) -> int:
+        q = self.failures.get(key)
+        if q is None:
+            return 0
+        while q and q[0] < now - self.window_s:
+            q.popleft()
+        if not q:
+            del self.failures[key]
+            return 0
+        return len(q)
 
-    def failed(self, key: str) -> None:
+    def blocked(self, username: str, address: str) -> bool:
+        now = time.time()
         with self.lock:
-            self.failures[key].append(time.time())
+            return (self._count(f"u:{username}|{address}", now) >= self.per_key
+                    or self._count(f"a:{address}", now) >= self.per_address)  # fmt: skip
 
-    def succeeded(self, key: str) -> None:
+    def failed(self, username: str, address: str) -> None:
+        now = time.time()
         with self.lock:
-            self.failures.pop(key, None)
+            for key in (f"u:{username[:64]}|{address}", f"a:{address}"):
+                self.failures.setdefault(key, deque()).append(now)
+                self.failures.move_to_end(key)
+            while len(self.failures) > self.max_keys:
+                self.failures.popitem(last=False)
+
+    def succeeded(self, username: str, address: str) -> None:
+        with self.lock:
+            self.failures.pop(f"u:{username}|{address}", None)
 
 
 def same(a: str, b: str) -> bool:

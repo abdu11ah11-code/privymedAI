@@ -49,6 +49,7 @@ export interface RedactResponse {
   replacements: ReplacementOut[];
   counts: Record<string, number>;
   timing_ms: { detect: number; redact: number };
+  policy_applied?: boolean;
 }
 
 // CSRF token of the current session: memory only (never localStorage), sent on every
@@ -146,3 +147,11 @@ export const addUser = (username: string, password: string, role: "admin" | "use
 export const deleteUser = (id: number) => request<{ ok: boolean }>(`/api/institute/users/${id}`, { method: "DELETE" });
 export const getAudit = () => request<AuditRow[]>("/api/institute/audit");
 export const getActivity = () => request<AuditRow[]>("/api/me/activity");
+
+export interface AdminEvent {
+  at: string;
+  action: string;
+  target_id: number | null;
+  actor: string | null;
+}
+export const getAdminEvents = () => request<AdminEvent[]>("/api/institute/admin-events");

@@ -19,6 +19,7 @@ import getpass
 import os
 from collections.abc import Sequence
 
+from privymed.api.accounts import AccountError
 from privymed.api.auth_routes import store
 
 
@@ -39,15 +40,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         iid = s.create_institute(args.name)
         print(f"institute {iid} created")
     elif args.command == "create-user":
-        rows = s._q("SELECT id FROM institutes WHERE name = ?", (" ".join(args.institute.split()),))
-        if not rows:
+        found = s.institute_id(args.institute)
+        if found is None:
             raise SystemExit("no such institute (create it first)")
         password = os.environ.get("PRIVYMED_NEW_PASSWORD") or getpass.getpass("Password: ")
         if not os.environ.get("PRIVYMED_NEW_PASSWORD") and password != getpass.getpass("Repeat: "):
             raise SystemExit("passwords do not match")
         try:
-            uid = s.create_user(rows[0]["id"], args.username.lower(), password, args.role)
-        except ValueError as exc:
+            uid = s.create_user(found, args.username.lower(), password, args.role)
+        except AccountError as exc:
             raise SystemExit(str(exc)) from None
         print(f"user {uid} ({args.role}) created")
     else:
