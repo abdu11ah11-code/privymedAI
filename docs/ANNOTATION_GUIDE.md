@@ -14,6 +14,8 @@ These rules define what counts as an entity and where its boundaries are. The ge
 |---|---|---|---|
 | PATIENT | Given names, surnames, initials+surname, full names of patients **and their relatives** (e.g. "mother, Saima Khan") | Titles (`Mr.`, `Mrs.`, `Ms.`), honorifics, possessive `'s` | Relatives are PATIENT because they identify the patient. |
 | STAFF | Names of doctors, nurses, technicians, other staff | Titles (`Dr.`, `Prof.`), credentials (`MBBS`, `FCPS`, `MD`), roles ("consultant") | `Dr. [STAFF], FCPS` keeps context useful for detection. Follows i2b2 practice of excluding titles. |
+
+**Initials (PATIENT and STAFF):** the full stop of an initial is part of the name, wherever the initial appears: `A. Khan`, `Ayesha K.`, `A.B. Khan`. A sentence-final full stop after a full name is not part of it. This rule was made explicit in Milestone 2b; v1 already followed it (`A. Khan`).
 | DATE | Full and partial calendar dates: `12/03/2024`, `March 2024`, `12 March`, dates of birth | Times of day (`10:30 AM`), relative expressions (`yesterday`, `2 weeks ago`), durations, bare years used as ages, **bare month names** (`in June`; `May` as a word) | In `12/03/2024 10:30`, only the date is annotated. Relative dates do not identify on their own. |
 | PHONE | Phone and fax numbers incl. country code, parentheses, separators | Extension words (`ext.`) | |
 | EMAIL | The whole address | Surrounding `mailto:` or angle brackets | |
