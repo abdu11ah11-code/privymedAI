@@ -6,7 +6,19 @@ Add new ideas at the top of "Owner's ideas". Status: NEW · PLANNED · IN PROGRE
 
 | # | Idea | Status | Notes |
 |---|---|---|---|
-| | *(your ideas go here)* | | |
+| O1 | Login for users and institutes: institutes upload their data, users get data | NEW — **reshaped** (see below) | 2026-11-29 |
+
+### O1 assessment (2026-11-29)
+
+- **As stated: not recommended.** Institutes would upload *real* patient data, which breaks the project's synthetic-only rule and brings legal duties (consent, data protection, sharing agreements, breach liability). Our best system still misses 8 of 105,050 PII characters on in-format synthetic dev data, and more is expected on unseen formats (test-OOD), so it is not safe for releasing data. De-identification also does not equal anonymisation: quasi-identifiers such as rare diagnosis, age and town remain.
+- **Recommended reshape (Option A):** accounts with **redaction policies**.
+  - An *institute admin* sets which entity types, which mode and which system apply.
+  - A *user* of that institute redacts documents under that policy.
+  - Documents are never stored; only an audit log of counts is kept.
+  - Demo accounts and synthetic data only.
+  - This shows authentication, roles, multi-tenancy and audit logging. Effort is about 3–4 sessions.
+- **Smaller alternative (Option B):** single-user file upload with batch redaction and download (overlaps R8).
+- **Timing:** after M2b → M8 → M11 → M12, as a v2 upgrade.
 
 ## Collected during the build (from experiments and reviews)
 
