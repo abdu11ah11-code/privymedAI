@@ -402,3 +402,47 @@ Latency: ~21 ms/doc p50 (GPU model + CPU regex, single run, 100-document sample;
 - **The result is expected:** ONNX fp32 matches PyTorch span for span (E-009), and the rules are deterministic.
 - **Why it matters:** the web app (`docs/WEB.md`) serves the evaluated hybrid without PyTorch.
 
+## E-011 — In-browser pipeline (static Space), dataset v1 / dev
+
+- **Date:** 2026-11-30.
+- **Commits (all clean):**
+  - Python references and int8 parity: `504d774`;
+  - fp32 parity: `02c3737` (parity code unchanged since `504d774`).
+- **Reports:**
+  - `reports/eval/hybrid_v1_dev_backendonnx-int8_regex_add0_regex_snap0.json`;
+  - `reports/eval/hybrid_v1_dev_backendonnx_regex_add0_regex_snap0.json`;
+  - `reports/eval/browser_parity_dev_{int8,fp32}.json`.
+- **Commands:**
+  - `uv run privymed-eval --system hybrid --param backend=onnx-int8 --param regex_snap=0 --param regex_add=0 --split dev` (and `backend=onnx`);
+  - `uv run python scripts/browser_parity.py --variant int8|fp32`.
+- **Why:** Hugging Face now requires a paid plan for Docker Spaces, so the public demo is a free **static** Space. Inference runs in the visitor's browser with ONNX Runtime Web (WebAssembly), and no text leaves the device.
+- **Browser system:** RoBERTa int8 plus hybrid rule A (the standalone-letter name filter). Rules B and C need the full regex detector, which was not ported. It uses Label and Mask modes; Surrogate needs the Python entity factory.
+
+### Parity of the JavaScript port with Python
+
+| Check | Result |
+|---|---|
+| Tokenizer (JS byte-level BPE vs Python `tokenizers`): 600 dev notes + 4 edge cases (emoji, accents, whitespace, a 3-window note, empty text) | 607 windows, 97,716 tokens: **0** id, offset or window mismatches |
+| Pipeline, **fp32** model (WASM vs Python ONNX Runtime) | **600 / 600** documents identical, 0 differing spans |
+| Pipeline, **int8** model (WASM vs Python ONNX Runtime) | 564 / 600 identical; 46 spans only in the browser, 46 only in Python |
+
+The fp32 result shows the port itself is exact: tokenizer, windowing, decoding, `trim_boundaries` and rule A. The int8 differences come from int8 arithmetic that differs between ONNX Runtime's WebAssembly and CPU kernels. E-009 measured the same effect at the token level (26 of 16,793 tokens).
+
+### Accuracy on dev (600 documents, 105,050 gold PII characters)
+
+| Configuration | Runtime | Strict F1 | Leaked chars |
+|---|---|---:|---:|
+| RoBERTa fp32 + rule A | Python ONNX Runtime | 0.9931 | 13 |
+| RoBERTa fp32 + rule A | Browser (WASM) | 0.9931 | 13 |
+| RoBERTa int8 + rule A | Python ONNX Runtime | 0.992 | 18 |
+| **RoBERTa int8 + rule A (deployed demo)** | **Browser (WASM)** | **0.9918** | **22** |
+| *Full hybrid, rules A+B+C (server app, E-007)* | *Python* | *0.994* | *8* |
+
+- **Speed under Node, single-threaded WASM, one window per call:** 600 documents in 349 s for int8 (about 0.58 s per document) and 639 s for fp32 (about 1.07 s per document).
+- **Model downloads:** 125 MB (int8) vs 497 MB (fp32). The demo uses int8 for download size and speed. It misses 9 more characters than the full server hybrid; the Space card and the UI state this.
+
+### Deployment
+
+- **Public model repo:** `faceabdu11aahh/privymed-roberta-onnx`. It holds fp32 and int8 ONNX, the tokenizer, the label map, the export and train records with SHA-256 hashes, and the model card.
+- **Static Space:** `faceabdu11aahh/privymed`, a static build of commit `504d774`. The page, JS, CSS and WebAssembly are served from the Space; the WASM file redirects to `*.hf.co` with CORS allowed and `application/wasm`. Hugging Face allows the Space's origin on model downloads. A strict CSP meta tag allows network access only to Hugging Face.
+- **NOT VERIFIED:** the full in-browser run (download, inference, redaction) in a real browser. It was tested under Node only; the owner's browser check is pending.

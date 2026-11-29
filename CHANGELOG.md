@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — Milestone 11 and plan 001, plus the web redesign
+- Public model repo and static Space with in-browser inference: JS tokenizer and pipeline, parity on dev (E-011); Dockerfile and a SHA-checked model fetch for server hosting.
+- Institute accounts (plan 001), security-reviewed: roles, policies, audit, admin log, `PRIVYMED_REQUIRE_LOGIN`; `docs/THREAT_MODEL.md`.
+- Web redesign: design system, router, public site with Implemented/Planned labels and only measured results, and a workspace shell.
+
 ### Added — Milestone 10
 - Web application: `privymed.api` (FastAPI, `privymed-serve`) and `web/` (React + TypeScript, Vite); `HybridDetector(backend="onnx")` and a shared model session; `scripts/compare_predictions.py`; experiment E-010; `docs/WEB.md`; `api` dependency group.
 

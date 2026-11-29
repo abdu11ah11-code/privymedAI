@@ -17,7 +17,7 @@ A `roberta-base` token classifier fine-tuned on a **fully synthetic** corpus of 
 
 - **Training and evaluation code, data generator, experiments:** https://github.com/abdu11ah11-code/privymedAI (`docs/EXPERIMENTS.md`, E-003…E-010)
 - **Files:**
-  - `model.fp32.onnx`;
+  - `model.fp32.onnx`, plus `model.int8.onnx` (dynamic int8 for in-browser use; run one window per call, because its output depends on the batch);
   - `tokenizer.json` and `tokenizer_config.json`;
   - `config.json` (label map);
   - `privymed_train_record.json` (training configuration, data hashes);
@@ -33,7 +33,8 @@ Only development-split numbers exist at the time of writing. The held-out test s
 
 | Split | Strict F1 | Leaked PII characters | Source |
 |---|---:|---:|---|
-| dev (600 synthetic documents) | 0.984 | 13 of 105,050 | E-009 (`reports/eval/onnx_v1_dev_variantfp32.json`) |
+| dev (600 synthetic documents), fp32 | 0.984 | 13 of 105,050 | E-009 (`reports/eval/onnx_v1_dev_variantfp32.json`) |
+| dev, int8 + name filter, in the browser (WASM) | 0.9918 | 22 of 105,050 | E-011 (`reports/eval/browser_parity_dev_int8.json`) |
 
 The ONNX fp32 model reproduces the PyTorch checkpoint span for span on all 600 dev documents (E-009).
 
