@@ -23,12 +23,15 @@ Name/role decisions (PATIENT vs STAFF) are left to the model: regex is weaker th
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from privymed.detectors.base import Detector
 from privymed.detectors.regex import RegexDetector
 from privymed.detectors.transformer import TransformerDetector, selected_checkpoint
 from privymed.schema import EntityType, Span
+
+if TYPE_CHECKING:
+    from privymed.onnx.runtime import OnnxDetector
 
 E = EntityType
 STRUCTURED = frozenset({E.EMAIL, E.PHONE, E.CNIC, E.ID, E.DATE})
@@ -115,8 +118,15 @@ def fuse(
     return sorted(kept, key=lambda s: s.start)
 
 
+BACKENDS = ("torch", "onnx")
+
+
 class HybridDetector(Detector):
-    """Transformer + regex fusion. Batch-capable (the transformer dominates the cost)."""
+    """Transformer + regex fusion. Batch-capable (the transformer dominates the cost).
+
+    ``backend="onnx"`` runs the same checkpoint's ONNX fp32 export (Milestone 9: identical
+    predictions to PyTorch, no PyTorch needed) — used by the web app (Milestone 10).
+    """
 
     name = "hybrid"
     prefers_batch = True
@@ -128,9 +138,23 @@ class HybridDetector(Detector):
         regex_snap: bool = True,
         regex_add: bool = True,
         batch_size: int = 32,
+        backend: str = "torch",
+        threads: int | None = None,
     ) -> None:
+        if backend not in BACKENDS:
+            raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
         ckpt = checkpoint if checkpoint is not None else str(selected_checkpoint("hybrid"))
-        self.model = TransformerDetector(ckpt, batch_size=batch_size)
+        self.backend = backend
+        self.model: TransformerDetector | OnnxDetector
+        if backend == "onnx":
+            from pathlib import Path
+
+            from privymed.onnx.runtime import OnnxDetector
+
+            onnx_dir = Path("models/onnx") / Path(ckpt).name
+            self.model = OnnxDetector(onnx_dir, "fp32", threads=threads, batch_size=batch_size)
+        else:
+            self.model = TransformerDetector(ckpt, batch_size=batch_size)
         self.batch_size = batch_size
         self.regex = RegexDetector()
         self.rules = {"name_filter": name_filter, "regex_snap": regex_snap, "regex_add": regex_add}
@@ -158,6 +182,7 @@ class HybridDetector(Detector):
     def config(self) -> dict[str, Any]:
         return {
             "rules": self.rules,
+            "backend": self.backend,
             "model": self.model.config(),
             "min_name_letters": MIN_NAME_LETTERS,
         }
