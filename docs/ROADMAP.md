@@ -7,7 +7,7 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 | 0 | Feasibility & architecture | DONE | Architecture approved by owner (2026-11-26) |
 | 1 | Foundation | DONE | git + GitHub remote, uv env, schema + Detector interface, tests/ruff/mypy pass, docs skeleton |
 | 2 | Synthetic dataset engine | DONE (v1 frozen) | ≥15 template families, ≥8 doc types, validator 0 errors, family-level splits, leakage check passes, stats report |
-| 2b | OOD test set | NOT STARTED | 150–300 LLM-written notes, every annotation manually verified |
+| 2b | OOD test set | IN PROGRESS (199 drafts generated; awaiting owner review) | 150–300 LLM-written notes, every annotation manually verified |
 | 3 | Baselines + span evaluator | DONE | Regex + Presidio implement `Detector`; evaluator matches hand-computed cases; seqeval cross-check |
 | 4 | Transformer training | DONE | 3 candidates × 3 seeds on dev; checkpoint reload reproduces dev score; experiments logged |
 | 5 | Qwen LLM baseline | DONE | Prompt + schema documented; parse/hallucination failures counted; same docs and evaluator |
