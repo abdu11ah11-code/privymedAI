@@ -1,145 +1,457 @@
 {
   "split": "dev",
   "git": {
-    "commit": "3caa9ec",
+    "commit": "7e568f0",
     "dirty": false
   },
   "latency_docs": 100,
-  "repeats": 3,
+  "rounds": 5,
+  "round_orders": [
+    [
+      "torch_cpu_fp32_t4",
+      "onnx_int8_t2",
+      "torch_cuda_fp32",
+      "onnx_int8_t4",
+      "torch_cpu_fp32_t2",
+      "onnx_fp32_t2",
+      "onnx_fp32_t4"
+    ],
+    [
+      "onnx_fp32_t2",
+      "torch_cpu_fp32_t4",
+      "onnx_fp32_t4",
+      "torch_cpu_fp32_t2",
+      "torch_cuda_fp32",
+      "onnx_int8_t4",
+      "onnx_int8_t2"
+    ],
+    [
+      "onnx_fp32_t4",
+      "torch_cpu_fp32_t4",
+      "onnx_int8_t2",
+      "onnx_int8_t4",
+      "torch_cpu_fp32_t2",
+      "torch_cuda_fp32",
+      "onnx_fp32_t2"
+    ],
+    [
+      "onnx_int8_t2",
+      "torch_cpu_fp32_t2",
+      "torch_cuda_fp32",
+      "onnx_fp32_t2",
+      "onnx_fp32_t4",
+      "onnx_int8_t4",
+      "torch_cpu_fp32_t4"
+    ],
+    [
+      "onnx_fp32_t4",
+      "onnx_fp32_t2",
+      "torch_cpu_fp32_t2",
+      "onnx_int8_t2",
+      "onnx_int8_t4",
+      "torch_cuda_fp32",
+      "torch_cpu_fp32_t4"
+    ]
+  ],
   "sizes_mb": {
     "pytorch_safetensors_fp32": 496.3,
     "model.fp32.onnx": 496.6,
     "model.int8.onnx": 124.8
   },
   "parity": {
-    "windows": 64,
-    "tokens": 10612,
+    "windows": 66,
+    "tokens": 11424,
     "model.fp32.onnx": {
       "max_abs_logit_diff": 0.00010085105895996094,
-      "mean_abs_logit_diff": 6.297077561612241e-07,
+      "mean_abs_logit_diff": 6.300348331933492e-07,
       "argmax_agreement": 1.0,
       "argmax_disagreements": 0
     },
     "model.int8.onnx": {
-      "max_abs_logit_diff": 7.679703712463379,
-      "mean_abs_logit_diff": 0.1003502607345581,
-      "argmax_agreement": 0.9978326422917452,
-      "argmax_disagreements": 23
+      "max_abs_logit_diff": 8.781018257141113,
+      "mean_abs_logit_diff": 0.10486478358507156,
+      "argmax_agreement": 0.9973739495798319,
+      "argmax_disagreements": 30
     }
   },
   "configs": {
     "torch_cuda_fp32": {
-      "load_s": 7.3,
-      "latency_ms": {
-        "p50": 14.4,
-        "p95": 21.5,
-        "p50_range": [
-          14.2,
-          14.5
+      "import_s": {
+        "median": 1.84,
+        "range": [
+          1.69,
+          2.0
         ]
       },
-      "memory_mb": {
-        "rss_before_load": 43,
-        "rss_after_load": 805,
-        "peak_working_set": 1301,
-        "cuda_peak_allocated": 525
+      "load_s": {
+        "median": 5.43,
+        "range": [
+          5.33,
+          5.49
+        ]
+      },
+      "p50_ms": {
+        "median": 14.72,
+        "range": [
+          13.73,
+          16.31
+        ]
+      },
+      "p95_ms": {
+        "median": 21.74,
+        "range": [
+          19.84,
+          24.47
+        ]
+      },
+      "rss_before_mb": {
+        "median": 52.37,
+        "range": [
+          52.23,
+          52.49
+        ]
+      },
+      "rss_after_load_mb": {
+        "median": 803.73,
+        "range": [
+          802.87,
+          804.61
+        ]
+      },
+      "peak_mb": {
+        "median": 1299.62,
+        "range": [
+          1298.81,
+          1300.59
+        ]
+      },
+      "torch_imported": true,
+      "transformers_imported": true,
+      "cuda_peak_allocated_mb": {
+        "median": 524.88,
+        "range": [
+          524.88,
+          524.88
+        ]
       }
     },
     "torch_cpu_fp32_t4": {
-      "load_s": 6.79,
-      "latency_ms": {
-        "p50": 203.4,
-        "p95": 491.8,
-        "p50_range": [
-          198.3,
-          207.9
+      "import_s": {
+        "median": 1.84,
+        "range": [
+          1.69,
+          2.3
         ]
       },
-      "memory_mb": {
-        "rss_before_load": 43,
-        "rss_after_load": 1184,
-        "peak_working_set": 1248
-      }
+      "load_s": {
+        "median": 5.17,
+        "range": [
+          5.13,
+          5.74
+        ]
+      },
+      "p50_ms": {
+        "median": 207.45,
+        "range": [
+          204.26,
+          215.35
+        ]
+      },
+      "p95_ms": {
+        "median": 509.83,
+        "range": [
+          470.25,
+          527.32
+        ]
+      },
+      "rss_before_mb": {
+        "median": 52.32,
+        "range": [
+          52.24,
+          52.62
+        ]
+      },
+      "rss_after_load_mb": {
+        "median": 1183.55,
+        "range": [
+          1182.86,
+          1184.05
+        ]
+      },
+      "peak_mb": {
+        "median": 1247.17,
+        "range": [
+          1246.79,
+          1247.67
+        ]
+      },
+      "torch_imported": true,
+      "transformers_imported": true
     },
     "torch_cpu_fp32_t2": {
-      "load_s": 7.95,
-      "latency_ms": {
-        "p50": 312.3,
-        "p95": 685.0,
-        "p50_range": [
-          292.1,
-          313.4
+      "import_s": {
+        "median": 1.92,
+        "range": [
+          1.62,
+          2.18
         ]
       },
-      "memory_mb": {
-        "rss_before_load": 43,
-        "rss_after_load": 1183,
-        "peak_working_set": 1262
-      }
+      "load_s": {
+        "median": 5.23,
+        "range": [
+          4.48,
+          5.85
+        ]
+      },
+      "p50_ms": {
+        "median": 304.28,
+        "range": [
+          297.89,
+          308.58
+        ]
+      },
+      "p95_ms": {
+        "median": 721.62,
+        "range": [
+          686.57,
+          752.78
+        ]
+      },
+      "rss_before_mb": {
+        "median": 52.34,
+        "range": [
+          52.22,
+          52.46
+        ]
+      },
+      "rss_after_load_mb": {
+        "median": 1182.96,
+        "range": [
+          1182.43,
+          1183.55
+        ]
+      },
+      "peak_mb": {
+        "median": 1262.08,
+        "range": [
+          1260.48,
+          1262.67
+        ]
+      },
+      "torch_imported": true,
+      "transformers_imported": true
     },
     "onnx_fp32_t4": {
-      "load_s": 28.46,
-      "latency_ms": {
-        "p50": 154.7,
-        "p95": 465.9,
-        "p50_range": [
-          150.7,
-          161.8
+      "import_s": {
+        "median": 0.13,
+        "range": [
+          0.12,
+          0.13
         ]
       },
-      "memory_mb": {
-        "rss_before_load": 43,
-        "rss_after_load": 1104,
-        "peak_working_set": 1220
-      }
+      "load_s": {
+        "median": 1.03,
+        "range": [
+          1.0,
+          1.1
+        ]
+      },
+      "p50_ms": {
+        "median": 152.83,
+        "range": [
+          147.38,
+          156.7
+        ]
+      },
+      "p95_ms": {
+        "median": 470.63,
+        "range": [
+          465.09,
+          486.49
+        ]
+      },
+      "rss_before_mb": {
+        "median": 52.41,
+        "range": [
+          52.24,
+          52.52
+        ]
+      },
+      "rss_after_load_mb": {
+        "median": 595.38,
+        "range": [
+          594.71,
+          597.95
+        ]
+      },
+      "peak_mb": {
+        "median": 737.05,
+        "range": [
+          736.69,
+          737.21
+        ]
+      },
+      "torch_imported": false,
+      "transformers_imported": false
     },
     "onnx_fp32_t2": {
-      "load_s": 4.89,
-      "latency_ms": {
-        "p50": 234.5,
-        "p95": 694.4,
-        "p50_range": [
-          234.4,
-          248.0
+      "import_s": {
+        "median": 0.13,
+        "range": [
+          0.12,
+          0.13
         ]
       },
-      "memory_mb": {
-        "rss_before_load": 43,
-        "rss_after_load": 1101,
-        "peak_working_set": 1219
-      }
+      "load_s": {
+        "median": 1.1,
+        "range": [
+          0.99,
+          1.11
+        ]
+      },
+      "p50_ms": {
+        "median": 237.74,
+        "range": [
+          219.12,
+          243.57
+        ]
+      },
+      "p95_ms": {
+        "median": 680.97,
+        "range": [
+          672.08,
+          697.71
+        ]
+      },
+      "rss_before_mb": {
+        "median": 52.35,
+        "range": [
+          52.25,
+          52.69
+        ]
+      },
+      "rss_after_load_mb": {
+        "median": 594.75,
+        "range": [
+          594.22,
+          597.23
+        ]
+      },
+      "peak_mb": {
+        "median": 736.67,
+        "range": [
+          736.54,
+          736.79
+        ]
+      },
+      "torch_imported": false,
+      "transformers_imported": false
     },
     "onnx_int8_t4": {
-      "load_s": 4.38,
-      "latency_ms": {
-        "p50": 96.7,
-        "p95": 323.9,
-        "p50_range": [
-          95.9,
-          97.8
+      "import_s": {
+        "median": 0.13,
+        "range": [
+          0.12,
+          0.14
         ]
       },
-      "memory_mb": {
-        "rss_before_load": 43,
-        "rss_after_load": 736,
-        "peak_working_set": 841
-      }
+      "load_s": {
+        "median": 0.69,
+        "range": [
+          0.64,
+          0.7
+        ]
+      },
+      "p50_ms": {
+        "median": 93.83,
+        "range": [
+          92.13,
+          97.12
+        ]
+      },
+      "p95_ms": {
+        "median": 321.2,
+        "range": [
+          310.86,
+          324.75
+        ]
+      },
+      "rss_before_mb": {
+        "median": 52.38,
+        "range": [
+          52.24,
+          52.49
+        ]
+      },
+      "rss_after_load_mb": {
+        "median": 226.32,
+        "range": [
+          225.4,
+          226.98
+        ]
+      },
+      "peak_mb": {
+        "median": 332.13,
+        "range": [
+          331.63,
+          332.92
+        ]
+      },
+      "torch_imported": false,
+      "transformers_imported": false
     },
     "onnx_int8_t2": {
-      "load_s": 4.54,
-      "latency_ms": {
-        "p50": 152.7,
-        "p95": 457.7,
-        "p50_range": [
-          148.5,
-          153.5
+      "import_s": {
+        "median": 0.13,
+        "range": [
+          0.13,
+          0.15
         ]
       },
-      "memory_mb": {
-        "rss_before_load": 43,
-        "rss_after_load": 735,
-        "peak_working_set": 843
-      }
+      "load_s": {
+        "median": 0.7,
+        "range": [
+          0.65,
+          0.71
+        ]
+      },
+      "p50_ms": {
+        "median": 145.37,
+        "range": [
+          139.92,
+          145.92
+        ]
+      },
+      "p95_ms": {
+        "median": 474.22,
+        "range": [
+          451.97,
+          478.91
+        ]
+      },
+      "rss_before_mb": {
+        "median": 52.4,
+        "range": [
+          52.37,
+          52.56
+        ]
+      },
+      "rss_after_load_mb": {
+        "median": 225.83,
+        "range": [
+          225.76,
+          226.51
+        ]
+      },
+      "peak_mb": {
+        "median": 331.48,
+        "range": [
+          331.25,
+          332.09
+        ]
+      },
+      "torch_imported": false,
+      "transformers_imported": false
     }
   },
   "accuracy": {
@@ -149,9 +461,46 @@
       "strict_recall": 0.9958,
       "leaked_chars": 13,
       "gold_chars": 105050,
+      "leaked_chars_by_label": {
+        "EMAIL": 5,
+        "HOSPITAL": 1,
+        "STAFF": 7
+      },
+      "gold_spans_fully_missed": {},
+      "gold_spans_partly_exposed": {
+        "EMAIL": 5,
+        "HOSPITAL": 1,
+        "STAFF": 3
+      },
+      "strict_fp_by_label": {
+        "PATIENT": 19,
+        "STAFF": 150,
+        "DATE": 0,
+        "PHONE": 0,
+        "EMAIL": 10,
+        "CNIC": 0,
+        "ID": 3,
+        "ADDRESS": 4,
+        "HOSPITAL": 9
+      },
+      "strict_fn_by_label": {
+        "PATIENT": 0,
+        "STAFF": 15,
+        "DATE": 0,
+        "PHONE": 0,
+        "EMAIL": 5,
+        "CNIC": 0,
+        "ID": 0,
+        "ADDRESS": 0,
+        "HOSPITAL": 9
+      },
       "report_git": {
-        "commit": "57002f4",
+        "commit": "7e568f0",
         "dirty": false
+      },
+      "detector_config": {
+        "variant": null,
+        "batch_size": null
       }
     },
     "onnx_fp32": {
@@ -160,9 +509,46 @@
       "strict_recall": 0.9958,
       "leaked_chars": 13,
       "gold_chars": 105050,
+      "leaked_chars_by_label": {
+        "EMAIL": 5,
+        "HOSPITAL": 1,
+        "STAFF": 7
+      },
+      "gold_spans_fully_missed": {},
+      "gold_spans_partly_exposed": {
+        "EMAIL": 5,
+        "HOSPITAL": 1,
+        "STAFF": 3
+      },
+      "strict_fp_by_label": {
+        "PATIENT": 19,
+        "STAFF": 150,
+        "DATE": 0,
+        "PHONE": 0,
+        "EMAIL": 10,
+        "CNIC": 0,
+        "ID": 3,
+        "ADDRESS": 4,
+        "HOSPITAL": 9
+      },
+      "strict_fn_by_label": {
+        "PATIENT": 0,
+        "STAFF": 15,
+        "DATE": 0,
+        "PHONE": 0,
+        "EMAIL": 5,
+        "CNIC": 0,
+        "ID": 0,
+        "ADDRESS": 0,
+        "HOSPITAL": 9
+      },
       "report_git": {
-        "commit": "57002f4",
+        "commit": "7e568f0",
         "dirty": false
+      },
+      "detector_config": {
+        "variant": "fp32",
+        "batch_size": 32
       },
       "vs_torch": {
         "identical_docs": 600,
@@ -172,20 +558,61 @@
       }
     },
     "onnx_int8": {
-      "strict_f1": 0.9881,
-      "strict_precision": 0.981,
-      "strict_recall": 0.9953,
-      "leaked_chars": 20,
+      "strict_f1": 0.9858,
+      "strict_precision": 0.9769,
+      "strict_recall": 0.9949,
+      "leaked_chars": 18,
       "gold_chars": 105050,
+      "leaked_chars_by_label": {
+        "EMAIL": 3,
+        "HOSPITAL": 3,
+        "PATIENT": 6,
+        "STAFF": 6
+      },
+      "gold_spans_fully_missed": {
+        "HOSPITAL": 1
+      },
+      "gold_spans_partly_exposed": {
+        "EMAIL": 3,
+        "HOSPITAL": 1,
+        "PATIENT": 3,
+        "STAFF": 2
+      },
+      "strict_fp_by_label": {
+        "PATIENT": 28,
+        "STAFF": 98,
+        "DATE": 0,
+        "PHONE": 0,
+        "EMAIL": 6,
+        "CNIC": 0,
+        "ID": 6,
+        "ADDRESS": 11,
+        "HOSPITAL": 12
+      },
+      "strict_fn_by_label": {
+        "PATIENT": 7,
+        "STAFF": 15,
+        "DATE": 0,
+        "PHONE": 0,
+        "EMAIL": 3,
+        "CNIC": 0,
+        "ID": 0,
+        "ADDRESS": 0,
+        "HOSPITAL": 10
+      },
       "report_git": {
-        "commit": "57002f4",
+        "commit": "7e568f0",
         "dirty": false
       },
+      "detector_config": {
+        "variant": "int8",
+        "batch_size": 1
+      },
       "vs_torch": {
-        "identical_docs": 479,
+        "identical_docs": 502,
         "docs": 600,
-        "spans_only_onnx": 56,
-        "spans_only_torch": 122
+        "spans_only_onnx": 64,
+        "spans_only_torch": 104
       }
     }
   },

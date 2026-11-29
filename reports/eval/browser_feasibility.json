@@ -1,6 +1,15 @@
 {
   "split": "dev",
+  "git": {
+    "commit": "7e568f0",
+    "dirty": false
+  },
   "variant": "int8",
+  "windowing": {
+    "max_length": 512,
+    "stride": 64
+  },
+  "python_onnxruntime": "1.32.0",
   "model_mb": 124.8,
   "latency_docs": 100,
   "windows": 100,
@@ -8,15 +17,15 @@
   "runs": {
     "wasm_t1": {
       "threads": 1,
-      "load_ms": 559,
+      "load_ms": 485,
       "latency_ms": {
-        "p50": 512.3,
-        "p95": 1407.1,
-        "mean": 612.2
+        "p50": 470.0,
+        "p95": 1423.8,
+        "mean": 618.8
       },
       "memory_mb": {
-        "rss_after_load": 548,
-        "rss_after_run": 530
+        "rss_after_load": 537,
+        "rss_after_run": 527
       },
       "node": "26.13.1",
       "argmax_agreement_vs_python_ort": {
@@ -26,15 +35,15 @@
     },
     "wasm_t4": {
       "threads": 4,
-      "load_ms": 603,
+      "load_ms": 477,
       "latency_ms": {
-        "p50": 223.4,
-        "p95": 660.9,
-        "mean": 289.1
+        "p50": 224.0,
+        "p95": 682.3,
+        "mean": 288.5
       },
       "memory_mb": {
-        "rss_after_load": 576,
-        "rss_after_run": 565
+        "rss_after_load": 578,
+        "rss_after_run": 564
       },
       "node": "26.13.1",
       "argmax_agreement_vs_python_ort": {
@@ -47,6 +56,11 @@
     "network download time",
     "JavaScript tokenisation",
     "WebGPU / GPU backends",
-    "a specific browser (engine measured under Node)"
+    "a specific browser (engine measured under Node)",
+    "browser tab memory (Node RSS includes Node itself and the model buffer)"
+  ],
+  "notes": [
+    "p95 is a percentile (linear interpolation), not the maximum",
+    "token disagreements compare onnxruntime-web with Python onnxruntime of a different version: kernels and version are confounded"
   ]
 }
