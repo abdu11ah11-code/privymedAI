@@ -172,7 +172,10 @@ def main() -> None:
         env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
         cmd = [sys.executable, __file__, "--worker", cfg["name"],
                "--docs", str(args.docs), "--repeats", str(args.repeats)]  # fmt: skip
-        proc = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=ROOT, check=True)
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env=env, cwd=ROOT, check=True,
+        )  # fmt: skip
         results[cfg["name"]] = json.loads(proc.stdout.strip().splitlines()[-1])
         r = results[cfg["name"]]
         print(f"{cfg['name']:<20} p50 {r['latency_ms']['p50']:>7} ms  p95 "

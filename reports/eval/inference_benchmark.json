@@ -1,5 +1,9 @@
 {
   "split": "dev",
+  "git": {
+    "commit": "3caa9ec",
+    "dirty": false
+  },
   "latency_docs": 100,
   "repeats": 3,
   "sizes_mb": {
@@ -25,116 +29,116 @@
   },
   "configs": {
     "torch_cuda_fp32": {
-      "load_s": 7.01,
+      "load_s": 7.3,
       "latency_ms": {
-        "p50": 13.3,
-        "p95": 18.7,
+        "p50": 14.4,
+        "p95": 21.5,
         "p50_range": [
-          13.2,
-          13.6
+          14.2,
+          14.5
         ]
       },
       "memory_mb": {
         "rss_before_load": 43,
-        "rss_after_load": 804,
-        "peak_working_set": 1300,
+        "rss_after_load": 805,
+        "peak_working_set": 1301,
         "cuda_peak_allocated": 525
       }
     },
     "torch_cpu_fp32_t4": {
-      "load_s": 6.23,
+      "load_s": 6.79,
       "latency_ms": {
-        "p50": 201.5,
-        "p95": 483.3,
+        "p50": 203.4,
+        "p95": 491.8,
         "p50_range": [
           198.3,
-          201.6
+          207.9
         ]
       },
       "memory_mb": {
         "rss_before_load": 43,
         "rss_after_load": 1184,
-        "peak_working_set": 1249
+        "peak_working_set": 1248
       }
     },
     "torch_cpu_fp32_t2": {
-      "load_s": 6.28,
+      "load_s": 7.95,
       "latency_ms": {
-        "p50": 270.3,
-        "p95": 660.2,
+        "p50": 312.3,
+        "p95": 685.0,
         "p50_range": [
-          264.0,
-          277.9
+          292.1,
+          313.4
         ]
       },
       "memory_mb": {
         "rss_before_load": 43,
-        "rss_after_load": 1184,
-        "peak_working_set": 1263
+        "rss_after_load": 1183,
+        "peak_working_set": 1262
       }
     },
     "onnx_fp32_t4": {
-      "load_s": 4.65,
+      "load_s": 28.46,
       "latency_ms": {
-        "p50": 152.8,
-        "p95": 471.9,
+        "p50": 154.7,
+        "p95": 465.9,
         "p50_range": [
-          151.8,
-          154.3
+          150.7,
+          161.8
         ]
       },
       "memory_mb": {
         "rss_before_load": 43,
-        "rss_after_load": 1102,
-        "peak_working_set": 1219
+        "rss_after_load": 1104,
+        "peak_working_set": 1220
       }
     },
     "onnx_fp32_t2": {
-      "load_s": 4.22,
+      "load_s": 4.89,
       "latency_ms": {
-        "p50": 211.2,
-        "p95": 600.7,
+        "p50": 234.5,
+        "p95": 694.4,
         "p50_range": [
-          195.1,
-          215.7
+          234.4,
+          248.0
         ]
       },
       "memory_mb": {
         "rss_before_load": 43,
-        "rss_after_load": 1102,
+        "rss_after_load": 1101,
         "peak_working_set": 1219
       }
     },
     "onnx_int8_t4": {
-      "load_s": 3.79,
+      "load_s": 4.38,
       "latency_ms": {
-        "p50": 95.4,
-        "p95": 319.9,
+        "p50": 96.7,
+        "p95": 323.9,
         "p50_range": [
-          94.0,
-          100.3
+          95.9,
+          97.8
+        ]
+      },
+      "memory_mb": {
+        "rss_before_load": 43,
+        "rss_after_load": 736,
+        "peak_working_set": 841
+      }
+    },
+    "onnx_int8_t2": {
+      "load_s": 4.54,
+      "latency_ms": {
+        "p50": 152.7,
+        "p95": 457.7,
+        "p50_range": [
+          148.5,
+          153.5
         ]
       },
       "memory_mb": {
         "rss_before_load": 43,
         "rss_after_load": 735,
-        "peak_working_set": 841
-      }
-    },
-    "onnx_int8_t2": {
-      "load_s": 3.95,
-      "latency_ms": {
-        "p50": 145.4,
-        "p95": 480.4,
-        "p50_range": [
-          143.9,
-          153.4
-        ]
-      },
-      "memory_mb": {
-        "rss_before_load": 43,
-        "rss_after_load": 734,
-        "peak_working_set": 841
+        "peak_working_set": 843
       }
     }
   },
@@ -146,7 +150,7 @@
       "leaked_chars": 13,
       "gold_chars": 105050,
       "report_git": {
-        "commit": "3430f05",
+        "commit": "57002f4",
         "dirty": false
       }
     },

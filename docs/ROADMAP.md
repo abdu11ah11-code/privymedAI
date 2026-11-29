@@ -14,7 +14,7 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 | 6 | Error analysis → hybrid | DONE | Error taxonomy on dev; each fusion rule justified by a dev finding; ablations |
 | 7 | Redaction engine | DONE | Mask / label / surrogate modes; non-PII text preserved byte-for-byte (property tests) |
 | 8 | Frozen final test evaluation | NOT STARTED | One-shot run, test hash logged, bootstrap CIs, all systems same data |
-| 9 | ONNX optimisation | NOT STARTED | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
+| 9 | ONNX optimisation | DONE (review pending) | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
 | 10 | Web application | NOT STARTED | FastAPI + React features working; API tests; no input logging |
 | 11 | Deployment | NOT STARTED | Live HF Space verified; model on HF Hub; health check; disclaimer |
 | 12 | Portfolio completion | NOT STARTED | README, report, screenshots, resume bullets, interview prep — every number traceable to a results file |
@@ -100,3 +100,11 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 - [x] 7.2 Surrogates: per-document consistency, format-preserving numbers, date shifting, label fallback, per-document avoid list, unguessable default seed
 - [x] 7.3 Property tests (`hypothesis`): text outside spans byte-for-byte in every mode; `privymed-redact` CLI; dev gold check (E-008: 0 contract failures, 0 residual values or words)
 - [x] Independent review: 3 critical (leak through merged/over-extended spans, CLI CRLF translation, cp1252 stdin), 4 important (enumerable seed, reused place words, undocumented avoid exception, date overflow), 10 minor - all fixed with regression tests (`280ac65`)
+
+## Milestone 9 tasks
+
+- [x] 9.1 `WindowedTokenClassifier`: one tokenise/window/decode path for PyTorch and ONNX Runtime (dev predictions byte-identical after the refactor)
+- [x] 9.2 `privymed-onnx-export`: fp32 export (opset 17) + dynamic int8 quantisation, logit parity on dev; `OnnxDetector` (`--system onnx`)
+- [x] 9.3 Benchmark (E-009): size, p50/p95 latency (3 repeats, 2/4 threads), peak memory per process, dev F1/leak deltas and span agreement - fp32 exact, int8 2x faster on CPU but 20 vs 13 leaked characters
+- [x] 9.4 Browser feasibility: onnxruntime-web WASM under Node, int8 ~0.5 s/doc on 1 thread, 125 MB
+- [ ] Independent review -> fixes -> commit -> push
