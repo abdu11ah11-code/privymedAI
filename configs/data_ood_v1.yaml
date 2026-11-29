@@ -1,0 +1,10 @@
+# Test-OOD v1 (Milestone 2b): LLM-written notes with planted values, reviewed by the owner.
+# Changing ANY value requires a new version name once the reviewed set is frozen.
+version: ood_v1
+size: 216              # 12 notes per style x 18 styles; notes failing checks are dropped
+seed: 2026
+split_seed: 7          # same as v1: hospital names come from the test-only core pool
+pk_ratio: 0.6
+ood_format_share: 0.5  # share of values in formats the v1 generator never produces
+model: qwen3.5:4b
+temperature: 0.9
