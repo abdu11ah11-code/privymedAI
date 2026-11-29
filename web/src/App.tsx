@@ -18,6 +18,25 @@ const MODE_HELP: Record<Mode, string> = {
 };
 
 type View = "highlighted" | "redacted";
+const VIEWS: View[] = ["highlighted", "redacted"];
+
+interface RunKey {
+  text: string;
+  system: string;
+  mode: Mode;
+  indexed: boolean;
+}
+
+/** Arrow-key navigation for a radio group or tab list (WAI-ARIA pattern). */
+function arrowNav<T>(items: T[], current: T, select: (v: T) => void) {
+  return (e: React.KeyboardEvent) => {
+    const i = items.indexOf(current);
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") select(items[(i + 1) % items.length]);
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") select(items[(i - 1 + items.length) % items.length]);
+    else return;
+    e.preventDefault();
+  };
+}
 
 export default function App() {
   const [meta, setMeta] = useState<SystemsResponse | null>(null);
@@ -27,11 +46,11 @@ export default function App() {
   const [mode, setMode] = useState<Mode>("label");
   const [indexed, setIndexed] = useState(true);
   const [result, setResult] = useState<RedactResponse | null>(null);
-  const [resultText, setResultText] = useState(""); // the text the result belongs to
+  const [ran, setRan] = useState<RunKey | null>(null); // the inputs the result belongs to
   const [view, setView] = useState<View>("highlighted");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyMsg, setCopyMsg] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([getSystems(), getExamples()])
@@ -49,9 +68,10 @@ export default function App() {
     setBusy(true);
     setError(null);
     try {
-      const r = await redact({ text, system, mode, indexed });
+      const key = { text, system, mode, indexed };
+      const r = await redact(key);
       setResult(r);
-      setResultText(text);
+      setRan(key);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -66,20 +86,24 @@ export default function App() {
   const clearAll = () => {
     setText("");
     setResult(null);
-    setResultText("");
+    setRan(null);
     setError(null);
   };
 
   const copy = async () => {
     if (!result) return;
-    await navigator.clipboard.writeText(result.redacted_text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(result.redacted_text);
+      setCopyMsg("Copied");
+    } catch {
+      setCopyMsg("Copy failed — select the text and copy it manually");
+    }
+    setTimeout(() => setCopyMsg(null), 2500);
   };
 
   const highlighted = useMemo(
-    () => (result ? segments(resultText, result.spans) : []),
-    [result, resultText],
+    () => (result && ran ? segments(ran.text, result.spans) : []),
+    [result, ran],
   );
   const redactedSegs = useMemo(
     () =>
@@ -91,7 +115,10 @@ export default function App() {
         : [],
     [result],
   );
-  const stale = result !== null && resultText !== text;
+  const stale =
+    ran !== null &&
+    (ran.text !== text || ran.system !== system || ran.mode !== mode || ran.indexed !== indexed);
+  const codePoints = useMemo(() => [...text].length, [text]); // the server counts code points
   const maxChars = meta?.max_chars ?? 20000;
   const current = meta?.systems.find((s) => s.name === system);
 
@@ -102,7 +129,7 @@ export default function App() {
           <h1>PrivyMed</h1>
           <p className="tagline">Find and redact personal information in clinical-style text.</p>
         </div>
-        <a className="source" href="https://github.com/abdu11ah11-code/privymedAI" target="_blank" rel="noreferrer">
+        <a className="source" href="https://github.com/abdu11ah11-code/privymedAI" target="_blank" rel="noreferrer noopener">
           Source &amp; evaluation ↗
         </a>
       </header>
@@ -137,7 +164,7 @@ export default function App() {
             aria-label="Input text"
           />
           <div className="counter">
-            {text.length.toLocaleString()} / {maxChars.toLocaleString()} characters
+            {codePoints.toLocaleString()} / {maxChars.toLocaleString()} characters
           </div>
 
           <div className="controls">
@@ -156,13 +183,19 @@ export default function App() {
 
             <div className="field">
               <span>Redaction</span>
-              <div className="segmented" role="radiogroup" aria-label="Redaction mode">
+              <div
+                className="segmented"
+                role="radiogroup"
+                aria-label="Redaction mode"
+                onKeyDown={arrowNav(meta?.modes ?? (["label", "mask", "surrogate"] as Mode[]), mode, setMode)}
+              >
                 {(meta?.modes ?? (["label", "mask", "surrogate"] as Mode[])).map((m) => (
                   <button
                     key={m}
                     type="button"
                     role="radio"
                     aria-checked={mode === m}
+                    tabIndex={mode === m ? 0 : -1}
                     className={mode === m ? "on" : ""}
                     onClick={() => setMode(m)}
                   >
@@ -196,12 +229,15 @@ export default function App() {
           <div className="card-head">
             <h2>Result</h2>
             {result && (
-              <div className="tabs" role="tablist">
-                {(["highlighted", "redacted"] as View[]).map((v) => (
+              <div className="tabs" role="tablist" aria-label="Result view" onKeyDown={arrowNav(VIEWS, view, setView)}>
+                {VIEWS.map((v) => (
                   <button
                     key={v}
+                    id={`tab-${v}`}
                     role="tab"
                     aria-selected={view === v}
+                    aria-controls="result-panel"
+                    tabIndex={view === v ? 0 : -1}
                     className={view === v ? "on" : ""}
                     onClick={() => setView(v)}
                     type="button"
@@ -217,12 +253,22 @@ export default function App() {
 
           {result && (
             <>
-              {stale && <div className="stale">The input changed — press Redact to update.</div>}
-              <pre className="output" aria-live="polite">
+              <div className="run-info">
+                {meta?.systems.find((s) => s.name === result.system)?.label ?? result.system} ·{" "}
+                {result.mode}
+                {result.mode === "label" && result.indexed ? " (numbered)" : ""}
+              </div>
+              {stale && <div className="stale">Input or settings changed — press Redact to update.</div>}
+              <p className="sr-only" role="status">
+                {result.replacements.length} entities redacted.
+              </p>
+              <pre className="output" id="result-panel" role="tabpanel" aria-labelledby={`tab-${view}`} tabIndex={0}>
                 {(view === "highlighted" ? highlighted : redactedSegs).map((s, i) =>
                   s.label ? (
                     <mark key={i} className={`ent ent-${s.label}`} title={s.label}>
+                      <span className="sr-only">[{s.label}: </span>
                       {s.text}
+                      <span className="sr-only">]</span>
                     </mark>
                   ) : (
                     <span key={i}>{s.text}</span>
@@ -236,15 +282,15 @@ export default function App() {
                       {l} <b>{result.counts[l]}</b>
                     </span>
                   ))}
-                  {result.spans.length === 0 && <span className="muted">No entities detected.</span>}
+                  {result.replacements.length === 0 && <span className="muted">No entities detected.</span>}
                 </div>
                 <div className="meta">
                   <span>
-                    {result.spans.length} entities · detect {result.timing_ms.detect.toFixed(0)} ms
+                    {result.replacements.length} entities · detect {result.timing_ms.detect.toFixed(0)} ms
                   </span>
                   {view === "redacted" && (
                     <button className="ghost small" onClick={() => void copy()} type="button">
-                      {copied ? "Copied" : "Copy redacted text"}
+                      {copyMsg ?? "Copy redacted text"}
                     </button>
                   )}
                 </div>

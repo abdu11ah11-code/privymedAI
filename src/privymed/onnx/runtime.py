@@ -58,6 +58,12 @@ class WindowTokenizer:
         self._tok.no_padding()
         self._settings: tuple[int, int] | None = None
 
+    def configure(self, max_length: int, stride: int) -> None:
+        """Set windowing once, before concurrent use (review M10-M6: changing truncation
+        while another thread is encoding is a race in the Rust tokenizer)."""
+        self._tok.enable_truncation(max_length=max_length, stride=stride)
+        self._settings = (max_length, stride)
+
     def __call__(
         self,
         texts: list[str],
@@ -71,8 +77,7 @@ class WindowTokenizer:
         if not (truncation and return_overflowing_tokens and return_offsets_mapping):
             raise ValueError("WindowTokenizer supports only the windowed call")
         if self._settings != (max_length, stride):
-            self._tok.enable_truncation(max_length=max_length, stride=stride)
-            self._settings = (max_length, stride)
+            self.configure(max_length, stride)
         out: dict[str, list[Any]] = {
             "input_ids": [], "attention_mask": [], "offset_mapping": [],
             "overflow_to_sample_mapping": [],
@@ -173,9 +178,11 @@ class OnnxDetector(Detector):
             str(self.model_path), opts, providers=["CPUExecutionProvider"]
         )
         window = self.windowing()
+        tokenizer = WindowTokenizer(self.model_dir)
+        tokenizer.configure(window["max_length"], window["stride"])
         return OnnxTokenClassifier(
             session,
-            WindowTokenizer(self.model_dir),
+            tokenizer,
             max_length=window["max_length"],
             stride=window["stride"],
             batch_size=self.batch_size,
