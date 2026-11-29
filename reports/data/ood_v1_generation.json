@@ -1,0 +1,46 @@
+{
+  "prompt_version": "ood-gen-v1",
+  "model": "qwen3.5:4b",
+  "model_digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+  "config": {
+    "version": "ood_v1",
+    "size": 216,
+    "seed": 2026,
+    "split_seed": 7,
+    "pk_ratio": 0.6,
+    "ood_format_share": 0.5,
+    "model": "qwen3.5:4b",
+    "temperature": 0.9
+  },
+  "requested": 216,
+  "kept": 199,
+  "stats": {
+    "attempts": 336,
+    "dropped": 17,
+    "missing_value_retries": 129,
+    "format_retries": 8
+  },
+  "seconds": 1998.5,
+  "styles": {
+    "ambulance": 12,
+    "complaint": 12,
+    "consent_record": 12,
+    "death_review": 11,
+    "ed_triage": 12,
+    "fitness_cert": 11,
+    "home_visit": 12,
+    "labour_record": 12,
+    "medicolegal": 11,
+    "operation": 12,
+    "pharmacy_log": 12,
+    "physio_diary": 12,
+    "psychiatry": 11,
+    "roman_urdu": 12,
+    "telemedicine": 12,
+    "vaccination": 12,
+    "voice_memo": 1,
+    "whatsapp": 10
+  },
+  "ood_format_spans": 1011,
+  "gold_spans": 2424
+}

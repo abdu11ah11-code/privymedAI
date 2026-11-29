@@ -62,5 +62,6 @@ _Last updated: 2026-11-29 (end of Milestone 10)_
 - NOT IMPLEMENTED.
 
 ## Next task
+- **Milestone 2b — owner review (in progress):** 199 test-OOD drafts and 315 flags are ready. Run `uv run privymed-review serve` (http://127.0.0.1:8765): 20 blind notes first, then every note. Instructions: `docs/OOD.md`. Then `uv run privymed-review freeze`.
 - **Milestone 2b:** test-OOD set — Qwen-written notes in unseen styles, pre-labelled by regex/Presidio/RoBERTa, corrected by the owner (~1–2 h of hand-checking; show disagreements, measure agreement on a from-scratch sample).
 - Or **Milestone 11:** deployment to a Hugging Face Space (needs the owner's HF account).

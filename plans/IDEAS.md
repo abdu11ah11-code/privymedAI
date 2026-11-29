@@ -34,3 +34,4 @@ Add new ideas at the top of "Owner's ideas". Status: NEW · PLANNED · IN PROGRE
 | R8 | Upload a .txt/.docx file and download the redacted version | NEW | — |
 | R9 | Side-by-side comparison view: what each system detects on the same note | NEW | — |
 | R10 | Accessibility audit with a real screen reader / axe | NEW | `docs/WEB.md` not-verified list |
+| R11 | Voice-memo (all-lowercase dictation) OOD notes: only 1 of 12 survived generation; needs a prompt that lowercases the note but not the planted values, as a later ood_v2 | NEW | M2b generation |
