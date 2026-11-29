@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-29 (end of Milestone 9)_
+_Last updated: 2026-11-29 (end of Milestone 10)_
 
 ## Environment
 - Windows 11 Pro · Ryzen 7 170 (8C/16T) · 15.3 GB RAM · RTX 4050 Laptop 6 GB (driver 591.62, CUDA 13.1 capable) · 145 GB free
@@ -31,6 +31,7 @@ _Last updated: 2026-11-29 (end of Milestone 9)_
 - **Milestone 6** — error analysis and hybrid (dev only, E-007): RoBERTa misses no dev span; 129/146 of its false positives are the "Y" in "Reply Y". Hybrid (RoBERTa + standalone-letter name filter + containing regex snap + regex additions): strict F1 0.994 [0.992, 0.996], 8 leaked characters (RoBERTa alone 0.984, 13). Pre-registered in `configs/selected_models.yaml`. Independent review: 0 critical, 3 important, minors — all fixed.
 - **Milestone 7** — redaction engine (`docs/REDACTION.md`, E-008): mask / label / surrogate modes; text outside spans preserved byte-for-byte (property-tested); on dev gold spans 0 contract failures, 0 residual values or words in every mode, 2 surrogate date fallbacks. Independent review: 3 critical, 4 important, 10 minor — all fixed.
 - **Milestone 9** — ONNX (`docs/ONNX.md`, E-009, dev, clean commit `7e568f0`): ONNX fp32 identical to PyTorch on all 600 dev documents, ~1.3x faster on CPU, 737 vs 1,262 MB peak memory without PyTorch; int8 4x smaller (125 MB), ~2.1x faster, 331 MB, but 18 vs 13 leaked characters (one hospital missed) despite higher F1, and batch-dependent (runs one window per call); browser WASM int8 p50 0.47 s/doc (1 thread). Independent review: 1 critical, 7 important, 11 minor — all fixed.
+- **Milestone 10** — web application (`docs/WEB.md`): FastAPI + React, hybrid on ONNX (600/600 dev documents identical to the PyTorch hybrid, E-010), mask / label / surrogate modes; no request text in logs, errors or caches (exception firewall tested with a real uvicorn server). Independent review: 1 critical, 4 important, 10 minor — all fixed.
 
 ## Dataset status — v1 (frozen)
 | Split | Docs | Spans | Families | SHA-256 (prefix) |
@@ -52,7 +53,7 @@ _Last updated: 2026-11-29 (end of Milestone 9)_
 - Ages > 89 are not annotated (out of schema).
 
 ## Tests
-- 704 passed, 3 skipped (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
+- 727 passed, 3 skipped (Python); 6 passed (frontend, vitest) (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
 
 ## Model status
 - Regex, Presidio, 9 transformer checkpoints and the Qwen LLM and the hybrid evaluated on dev only. Checkpoints in `models/` (git-ignored; reproducible with `bash scripts/run_m4_grid.sh`). Test splits untouched.
@@ -62,4 +63,4 @@ _Last updated: 2026-11-29 (end of Milestone 9)_
 
 ## Next task
 - **Milestone 2b:** test-OOD set — Qwen-written notes in unseen styles, pre-labelled by regex/Presidio/RoBERTa, corrected by the owner (~1–2 h of hand-checking; show disagreements, measure agreement on a from-scratch sample).
-- Or **Milestone 10:** web application (FastAPI + React; ONNX fp32 CPU backend, server-side).
+- Or **Milestone 11:** deployment to a Hugging Face Space (needs the owner's HF account).

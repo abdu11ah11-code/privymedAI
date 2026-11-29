@@ -15,7 +15,7 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 | 7 | Redaction engine | DONE | Mask / label / surrogate modes; non-PII text preserved byte-for-byte (property tests) |
 | 8 | Frozen final test evaluation | NOT STARTED | One-shot run, test hash logged, bootstrap CIs, all systems same data |
 | 9 | ONNX optimisation | DONE | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
-| 10 | Web application | NOT STARTED | FastAPI + React features working; API tests; no input logging |
+| 10 | Web application | DONE | FastAPI + React features working; API tests; no input logging |
 | 11 | Deployment | NOT STARTED | Live HF Space verified; model on HF Hub; health check; disclaimer |
 | 12 | Portfolio completion | NOT STARTED | README, report, screenshots, resume bullets, interview prep — every number traceable to a results file |
 
@@ -108,3 +108,10 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 - [x] 9.3 Benchmark (E-009): size, p50/p95 latency (5 shuffled rounds, 2/4 threads), peak memory per process, dev F1/leak deltas and span agreement - fp32 exact and ~1.3x faster without PyTorch, int8 ~2.1x faster but 18 vs 13 leaked characters
 - [x] 9.4 Browser feasibility: onnxruntime-web WASM under Node, int8 p50 0.47 s/doc on 1 thread, 125 MB
 - [x] Independent review: 1 critical (int8 batch-dependent), 7 important (truncations reported as misses, two unsupported claims, PyTorch still imported via transformers, dirty check missed scripts/, slept-run throughput, over-precise ratios), 11 minor - all fixed; every E-009 number re-measured from clean commit `7e568f0`
+
+## Milestone 10 tasks
+
+- [x] 10.1 FastAPI backend (`privymed-serve`): health, systems, examples, redact; hybrid on an ONNX fp32 backbone (E-010: 600/600 dev documents identical to the PyTorch hybrid); one shared model session
+- [x] 10.2 React + TypeScript UI (Vite): examples, system / mode controls, detected and redacted views, legend, copy; code-point -> UTF-16 offsets (vitest)
+- [x] 10.3 Privacy: exception firewall middleware, streaming body limit, no text in logs / errors / access log, bounded concurrency, security headers on every response; API tests incl. a real-uvicorn log-capture test (mutation-checked)
+- [x] Independent review: 1 critical (exception tracebacks with request text reached uvicorn's log), 4 important (chunked body bypassed the size limit, unbounded CPU, a validation test that could not fail, "best dev result" wording), 10 minor - all fixed (`8dca46d`)

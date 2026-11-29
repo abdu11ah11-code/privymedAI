@@ -381,3 +381,24 @@ Latency: ~21 ms/doc p50 (GPU model + CPU regex, single run, 100-document sample;
 - **int8 is a size, memory and speed option, not a free win.** It is 4× smaller, uses a quarter of PyTorch's memory and runs about 2× faster. On dev it leaks 5 more characters and misses one hospital name entirely. It must also run one window per call.
 - **Browser inference is possible but not attractive here:** a 125 MB download, about 0.5 s per document, and output that differs slightly from the server's. Server-side inference is the plan.
 - **These are dev-split numbers.** Any backend used for reported results must be pre-registered before M8.
+
+## E-010 — Hybrid on an ONNX backbone (web-app system), dataset v1 / dev
+
+- **Date:** 2026-11-29 · **Commit:** `8dca46d` (clean)
+- **Reports:**
+  - `reports/eval/hybrid_v1_dev.json` (PyTorch backbone, GPU)
+  - `reports/eval/hybrid_v1_dev_backendonnx.json` (ONNX fp32 backbone, CPU)
+  - `reports/eval/compare_hybrid_v1_dev__hybrid_v1_dev_backendonnx.json`
+- **Commands:**
+  - `uv run privymed-eval --system hybrid --split dev`
+  - `uv run privymed-eval --system hybrid --param backend=onnx --split dev`
+  - `uv run python scripts/compare_predictions.py hybrid_v1_dev hybrid_v1_dev_backendonnx`
+
+| Backbone | Strict F1 [95% CI] | P | R | Leak | Docs identical to PyTorch hybrid |
+|---|---|---:|---:|---:|---:|
+| PyTorch fp32 | 0.994 [0.992, 0.996] | 0.992 | 0.997 | 0.010% | — |
+| ONNX fp32 | 0.994 [0.992, 0.996] | 0.992 | 0.997 | 0.010% | 600 / 600 (0 spans differ) |
+
+- **The result is expected:** ONNX fp32 matches PyTorch span for span (E-009), and the rules are deterministic.
+- **Why it matters:** the web app (`docs/WEB.md`) serves the evaluated hybrid without PyTorch.
+

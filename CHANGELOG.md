@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — Milestone 10
+- Web application: `privymed.api` (FastAPI, `privymed-serve`) and `web/` (React + TypeScript, Vite); `HybridDetector(backend="onnx")` and a shared model session; `scripts/compare_predictions.py`; experiment E-010; `docs/WEB.md`; `api` dependency group.
+
+### Fixed — Milestone 10 independent review
+- `PrivacyGuard` middleware (exception firewall, streaming body limit, own query-free access log, headers on every response); bounded concurrency and a 10,000-character limit; lone surrogates rejected; stronger validation, firewall, chunked-body, 503 and warm-up tests; stricter CSP and Swagger UI disabled; frontend stale-state, error boundary, accessibility and error-message fixes.
+
 ### Added — Milestone 9
 - `WindowedTokenClassifier` shared by PyTorch and ONNX Runtime; `privymed-onnx-export` (fp32 + dynamic int8, parity record); `OnnxDetector` (`--system onnx`); `scripts/benchmark_inference.py`; browser probe (`tools/browser_bench`, `scripts/browser_feasibility.py`); `onnx` dependency group; experiment E-009; `docs/ONNX.md`.
 
