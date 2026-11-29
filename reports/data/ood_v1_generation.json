@@ -1,5 +1,11 @@
 {
-  "prompt_version": "ood-gen-v1",
+  "git": {
+    "commit": "9336ae1",
+    "dirty": false
+  },
+  "draft_path": "data/synthetic/ood_v1/draft.jsonl",
+  "draft_sha256": "c84c0dc056f7c90808f8f4cfff69c44a95ca7ff6360f3edf196a5bcc71e7b60d",
+  "prompt_version": "ood-gen-v1.1",
   "model": "qwen3.5:4b",
   "model_digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
   "config": {
@@ -13,34 +19,34 @@
     "temperature": 0.9
   },
   "requested": 216,
-  "kept": 199,
+  "kept": 201,
   "stats": {
-    "attempts": 336,
-    "dropped": 17,
-    "missing_value_retries": 129,
-    "format_retries": 8
+    "attempts": 317,
+    "dropped": 15,
+    "missing_value_retries": 110,
+    "format_retries": 6
   },
-  "seconds": 1998.5,
+  "seconds": 1993.0,
   "styles": {
-    "ambulance": 12,
+    "ambulance": 11,
     "complaint": 12,
     "consent_record": 12,
-    "death_review": 11,
+    "death_review": 12,
     "ed_triage": 12,
-    "fitness_cert": 11,
+    "fitness_cert": 12,
     "home_visit": 12,
     "labour_record": 12,
-    "medicolegal": 11,
+    "medicolegal": 12,
     "operation": 12,
     "pharmacy_log": 12,
     "physio_diary": 12,
     "psychiatry": 11,
     "roman_urdu": 12,
-    "telemedicine": 12,
+    "telemedicine": 11,
     "vaccination": 12,
     "voice_memo": 1,
-    "whatsapp": 10
+    "whatsapp": 11
   },
-  "ood_format_spans": 1011,
-  "gold_spans": 2424
+  "ood_format_spans": 1210,
+  "gold_spans": 2451
 }

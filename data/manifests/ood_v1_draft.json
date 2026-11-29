@@ -1,0 +1,10 @@
+{
+  "version": "ood_v1_draft",
+  "files": {
+    "ood_draft": {
+      "path": "data/synthetic/ood_v1/draft.jsonl",
+      "sha256": "c84c0dc056f7c90808f8f4cfff69c44a95ca7ff6360f3edf196a5bcc71e7b60d"
+    }
+  },
+  "note": "unreviewed test-OOD drafts; guarded like a test split"
+}
