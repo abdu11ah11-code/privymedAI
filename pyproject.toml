@@ -23,12 +23,17 @@ privymed-train = "privymed.training.train:main"
 privymed-errors = "privymed.evaluation.errors:main"
 privymed-redact = "privymed.redaction.cli:main"
 privymed-onnx-export = "privymed.onnx.export:main"
+privymed-serve = "privymed.api.app:main"
 
 # Heavy, milestone-specific dependencies are added as groups when their
 # milestone starts (data, baselines, train, llm, onnx, api) so the base
 # install stays small and each addition is deliberate.
 
 [dependency-groups]
+api = [
+    "fastapi>=0.165.0",
+    "uvicorn>=0.30",
+]
 baselines = [
     "en-core-web-lg",
     "presidio-analyzer>=2.2.362",
@@ -41,6 +46,7 @@ dev = [
     "types-PyYAML",
     "seqeval>=1.2.2",
     "hypothesis>=6.170.23",
+    "httpx>=0.29.0",
 ]
 onnx = [
     "tokenizers>=0.23.3",
@@ -58,7 +64,7 @@ train = [
 
 [tool.uv]
 # Plain `uv sync` installs everything needed to run the baselines and their tests.
-default-groups = ["dev", "baselines", "train", "onnx"]
+default-groups = ["dev", "baselines", "train", "onnx", "api"]
 
 # PyTorch CUDA 12.8 wheels (driver 591.62 supports CUDA <= 13.1). Explicit index: only torch uses it.
 [[tool.uv.index]]
