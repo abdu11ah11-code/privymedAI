@@ -39,6 +39,30 @@ Two kinds of flag:
 
 Candidates with different labels are never merged.
 
+## Current draft (prompt ood-gen-v1.1)
+
+Generated at clean commit `9336ae1` (`reports/data/ood_v1_generation.json`):
+
+- **Notes:** 201 of 216 requested were kept, after 317 attempts (110 retries for a missing value, 6 for format); 15 were dropped.
+- **Gold spans:** 2,451 planted, of which 1,210 (49%) are in OOD formats.
+- **Styles:** 17 styles have 11–12 notes each. **Voice memo has 1**: the revised prompt did not fix it, so it stays a documented coverage gap.
+
+`privymed-review flags` produced **1,013 flags**, about 5 per note: 773 *add* and 240 *boundary*. Proposal sources (one flag can have several):
+
+| Source | Flags |
+|---|---:|
+| Presidio | 597 |
+| RoBERTa | 341 |
+| hybrid | 337 |
+| DeBERTa | 238 |
+| patterns | 193 |
+| LLM | 189 |
+| regex | 166 |
+| planted name words | 76 |
+| extension checks | 64 |
+
+Presidio is the noisiest proposer (its dev precision is the lowest of the six), so many of its flags are quick dismissals.
+
 ## How to review (owner)
 
 ```powershell
@@ -64,7 +88,7 @@ uv run privymed-review serve   # opens the review UI on http://127.0.0.1:8765
    - Roles ("the nurse") are not PII.
    - Times and durations are not dates.
 
-**Effort (an estimate, not measured):** about 1–2 hours, assuming around 20 s per note and about 1 min per blind note. The UI records the actual time per note, and the review report sums it.
+**Effort (an estimate, not measured):** about 2–3 hours with ~5 flags per note, assuming around 30–45 s per note and about 1 min per blind note. The UI records the actual time per note, and the review report sums it.
 
 ## Freezing
 
