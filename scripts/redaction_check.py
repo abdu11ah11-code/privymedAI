@@ -122,7 +122,7 @@ def _contract_holds(text: str, result) -> bool:  # type: ignore[no-untyped-def]
         ):
             return False
         prev, prev_new = r.end, r.new_end
-    return result.text[prev_new:] == text[prev:]
+    return bool(result.text[prev_new:] == text[prev:])
 
 
 if __name__ == "__main__":

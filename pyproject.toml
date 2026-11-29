@@ -43,6 +43,7 @@ dev = [
     "hypothesis>=6.170.23",
 ]
 onnx = [
+    "tokenizers>=0.23.3",
     "onnx>=1.23.2",
     "onnxruntime>=1.32.0",
     "onnxscript>=0.7.2",
@@ -93,11 +94,11 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["datasketch", "datasketch.*", "seqeval", "seqeval.*", "scipy", "scipy.*", "onnxruntime", "onnxruntime.*"]
+module = ["datasketch", "datasketch.*", "seqeval", "seqeval.*", "scipy", "scipy.*", "onnxruntime", "onnxruntime.*", "psutil", "psutil.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
