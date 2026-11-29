@@ -43,6 +43,7 @@ export interface ReplacementOut {
 export interface RedactResponse {
   system: string;
   mode: Mode;
+  indexed: boolean;
   spans: SpanOut[];
   redacted_text: string;
   replacements: ReplacementOut[];
@@ -57,6 +58,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       const body = await res.json();
       if (typeof body.detail === "string") detail = body.detail;
+      else if (Array.isArray(body.detail))
+        detail = body.detail.map((d: { msg?: string; loc?: unknown[] }) => `${(d.loc ?? []).slice(1).join(".")}: ${d.msg}`).join("; ");
     } catch {
       /* keep the status line */
     }

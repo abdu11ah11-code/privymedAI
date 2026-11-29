@@ -55,7 +55,12 @@ body {
 .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .top h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
 .tagline { margin: 2px 0 0; color: var(--muted); }
-.source { color: var(--accent); text-decoration: none; font-size: 14px; white-space: nowrap; }
+.source { color: var(--accent); text-decoration: none; font-size: 14px; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.run-info { font-size: 13px; color: var(--muted); margin-bottom: 6px; text-transform: none; }
 
 .disclaimer {
   margin: 16px 0 20px;

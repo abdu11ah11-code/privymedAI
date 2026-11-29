@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": { "node": ">=20" },
   "description": "PrivyMed web UI (Milestone 10): detect and redact PII in synthetic clinical text.",
   "scripts": {
     "dev": "vite",

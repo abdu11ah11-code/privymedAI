@@ -1,6 +1,8 @@
 """PrivyMed web API (Milestone 10).
 
-Run: ``uv run privymed-serve`` (127.0.0.1:8000; ``PRIVYMED_HOST`` / ``PRIVYMED_PORT``).
+Run: ``uv run privymed-serve`` (127.0.0.1:8000). Environment: ``PRIVYMED_HOST``,
+``PRIVYMED_PORT``, ``PRIVYMED_THREADS`` (ONNX Runtime threads), ``PRIVYMED_MAX_CONCURRENT``
+(detections at once, default 2), ``PRIVYMED_WARMUP`` (default 1).
 
 Endpoints:
   GET  /api/health    liveness, which systems are available / loaded
@@ -8,27 +10,34 @@ Endpoints:
   GET  /api/examples  hand-written synthetic example notes
   POST /api/redact    detect + redact one text
 
-Privacy design (CLAUDE.md rule 4, Milestone 10 gate "no input logging"):
-* request text is never logged, stored or echoed in errors — validation errors return
-  location, type and message only (FastAPI's default handler would return the input);
-* unexpected errors log only the exception class (messages can contain span text);
-* oversized requests are rejected from ``Content-Length`` before the body is read;
-* API responses carry ``Cache-Control: no-store`` so browsers and proxies do not keep them.
+Privacy design (CLAUDE.md rule 4; Milestone 10 gate "no input logging"):
+* ``PrivacyGuard`` is the outermost layer inside Starlette's error middleware. It catches
+  every exception, logs only its class and answers a generic 500, so no traceback (whose
+  message may contain request text) ever reaches uvicorn's error log (review M10-C1);
+* it counts request-body bytes as they arrive, so chunked uploads cannot bypass the size
+  limit (review M10-I1), and it adds the security headers to every response, errors included;
+* it writes its own access log — method, path without query string, status, duration —
+  and uvicorn's access log is off;
+* validation errors return location, type and message only (FastAPI's default handler
+  would return the submitted value); lone surrogates are rejected before processing;
+* API responses carry ``Cache-Control: no-store``; the page uses no cookies or storage.
 
 Research prototype for synthetic text — not a certified de-identification tool.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, MutableMapping
 from contextlib import asynccontextmanager
 from importlib.metadata import version
+from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -42,14 +51,29 @@ from privymed.redaction import Mode, Redactor
 
 log = get_logger(__name__)
 
-MAX_CHARS = 20_000  # per request; ~50 typical notes
+MAX_CHARS = 10_000  # per request; review M10-I2: ~3-4 s of CPU for the hybrid at this size
 MAX_BODY_BYTES = 4 * MAX_CHARS + 4_096  # UTF-8 worst case + JSON overhead
 DISCLAIMER = (
     "Research prototype for SYNTHETIC clinical-style text. Do not enter real patient "
     "data. Not a certified de-identification tool; no regulatory compliance is claimed."
 )
+SECURITY_HEADERS = [
+    (b"x-content-type-options", b"nosniff"),
+    (b"referrer-policy", b"no-referrer"),
+    (
+        b"content-security-policy",
+        b"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        b"object-src 'none'; base-uri 'none'; form-action 'self'; "
+        b"frame-ancestors 'self' https://huggingface.co https://*.hf.space",
+    ),
+]
 SystemName = Literal["hybrid", "onnx", "regex"]
 DEFAULT_SYSTEM: SystemName = "hybrid"
+
+Scope = MutableMapping[str, Any]
+Message = MutableMapping[str, Any]
+Receive = Callable[[], Awaitable[Message]]
+Send = Callable[[Message], Awaitable[None]]
 
 
 # ------------------------------------------------------------------ detectors
@@ -58,16 +82,35 @@ def _threads() -> int | None:
     return int(value) if value else None
 
 
+def _onnx_dir(kind: str) -> Path:
+    """ONNX export used by a system: hybrid -> the hybrid checkpoint's, onnx -> primary's."""
+    from privymed.detectors.transformer import selected_checkpoint
+
+    return Path("models/onnx") / selected_checkpoint(kind).name
+
+
+_onnx_sessions: dict[Path, Any] = {}
+
+
+def _shared_onnx(model_dir: Path) -> Any:
+    """One fp32 session per export, shared by hybrid and onnx (review M10-M6: ~0.5 GB each)."""
+    from privymed.onnx.runtime import OnnxDetector
+
+    if model_dir not in _onnx_sessions:
+        _onnx_sessions[model_dir] = OnnxDetector(
+            model_dir, "fp32", threads=_threads(), batch_size=1
+        )
+    return _onnx_sessions[model_dir]
+
+
 def _make_hybrid() -> Detector:
     from privymed.hybrid.fusion import HybridDetector
 
-    return HybridDetector(backend="onnx", threads=_threads(), batch_size=1)
+    return HybridDetector(backend="onnx", model=_shared_onnx(_onnx_dir("hybrid")), batch_size=1)
 
 
 def _make_onnx() -> Detector:
-    from privymed.onnx.runtime import OnnxDetector
-
-    return OnnxDetector(variant="fp32", threads=_threads(), batch_size=1)
+    return _shared_onnx(_onnx_dir("primary"))  # type: ignore[no-any-return]
 
 
 def _make_regex() -> Detector:
@@ -76,39 +119,41 @@ def _make_regex() -> Detector:
     return RegexDetector()
 
 
-def _model_ready() -> bool:
-    from privymed.onnx.runtime import default_model_dir
-
-    return (find_repo_root() / default_model_dir() / "model.fp32.onnx").is_file()
-
-
 SYSTEMS: dict[str, dict[str, Any]] = {
     "hybrid": {
         "label": "Hybrid (RoBERTa + rules)",
-        "description": "Fine-tuned RoBERTa (ONNX) refined by three dev-validated rules. "
-        "Best dev result: strict F1 0.994, 8 of 105,050 PII characters missed.",
+        "description": "Fine-tuned RoBERTa (ONNX) refined by three rules. Dev result (E-007): "
+        "strict F1 0.994; 8 of 105,050 gold PII characters missed.",
         "factory": _make_hybrid,
-        "needs_model": True,
+        "model": "hybrid",
     },
     "onnx": {
         "label": "RoBERTa only",
-        "description": "Fine-tuned RoBERTa token classifier (ONNX fp32), no rules.",
+        "description": "Fine-tuned RoBERTa token classifier (ONNX fp32), no rules. Dev result "
+        "(E-009): strict F1 0.984; 13 of 105,050 gold PII characters missed.",
         "factory": _make_onnx,
-        "needs_model": True,
+        "model": "primary",
     },
     "regex": {
         "label": "Regex rules",
-        "description": "Hand-written patterns and cues: fast, weaker on names.",
+        "description": "Hand-written patterns and cues: fast, weaker on names. Dev result "
+        "(E-001): strict F1 0.980.",
         "factory": _make_regex,
-        "needs_model": False,
+        "model": None,
     },
 }
 _detectors: dict[str, Detector] = {}
+_failed: set[str] = set()  # systems whose model failed to load at start-up
 _lock = threading.Lock()
+_slots = threading.BoundedSemaphore(int(os.environ.get("PRIVYMED_MAX_CONCURRENT", "2")))
+QUEUE_TIMEOUT_S = float(os.environ.get("PRIVYMED_QUEUE_TIMEOUT", "20"))
 
 
 def available(name: str) -> bool:
-    return not SYSTEMS[name]["needs_model"] or _model_ready()
+    kind = SYSTEMS[name]["model"]
+    if name in _failed:
+        return False
+    return kind is None or (find_repo_root() / _onnx_dir(kind) / "model.fp32.onnx").is_file()
 
 
 def get_detector(name: str) -> Detector:
@@ -119,6 +164,81 @@ def get_detector(name: str) -> Detector:
                     raise HTTPException(503, f"system {name!r} is not available (no model)")
                 _detectors[name] = SYSTEMS[name]["factory"]()
     return _detectors[name]
+
+
+# ------------------------------------------------------------------ privacy guard
+class BodyTooLarge(HTTPException):
+    def __init__(self) -> None:
+        super().__init__(413, "request body too large")
+
+
+class PrivacyGuard:
+    """Pure ASGI middleware: body limit, security headers, exception firewall, access log."""
+
+    def __init__(self, app: Callable[[Scope, Receive, Send], Awaitable[None]]) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        t0 = time.perf_counter()
+        state = {"started": False, "status": 0}
+        path = scope.get("path", "")
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                state["started"], state["status"] = True, message["status"]
+                names = {k for k, _ in SECURITY_HEADERS}
+                if path.startswith("/api/"):
+                    names.add(b"cache-control")
+                headers = [(k, v) for k, v in message.get("headers", []) if k not in names]
+                headers += SECURITY_HEADERS
+                if path.startswith("/api/"):
+                    headers.append((b"cache-control", b"no-store"))
+                message["headers"] = headers
+            await send(message)
+
+        received = 0
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > MAX_BODY_BYTES:
+                    raise BodyTooLarge  # FastAPI re-raises HTTPException from body parsing
+            return message
+
+        try:
+            length = dict(scope.get("headers", [])).get(b"content-length")
+            if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
+                await _send_json(send_with_headers, 413, "request body too large")
+            else:
+                await self.app(scope, limited_receive, send_with_headers)
+        except BodyTooLarge:
+            if not state["started"]:
+                await _send_json(send_with_headers, 413, "request body too large")
+        except Exception as exc:  # the firewall: nothing below may reach uvicorn's logger
+            log.error("unhandled %s while serving a request", type(exc).__name__)
+            if not state["started"]:
+                await _send_json(send_with_headers, 500, "internal error")
+        finally:
+            log.info(
+                "%s %s %s %.0fms",
+                scope.get("method", "-"),
+                path,  # path only: the query string is never logged
+                state["status"] or "-",
+                (time.perf_counter() - t0) * 1000,
+            )
+
+
+async def _send_json(send: Send, status: int, detail: str) -> None:
+    body = json.dumps({"detail": detail}).encode()
+    await send({"type": "http.response.start", "status": status,
+                "headers": [(b"content-type", b"application/json"),
+                            (b"content-length", str(len(body)).encode())]})  # fmt: skip
+    await send({"type": "http.response.body", "body": body})
 
 
 # ------------------------------------------------------------------ schemas
@@ -148,6 +268,7 @@ class ReplacementOut(BaseModel):
 class RedactResponse(BaseModel):
     system: str
     mode: str
+    indexed: bool
     spans: list[SpanOut]
     redacted_text: str
     replacements: list[ReplacementOut]
@@ -158,8 +279,16 @@ class RedactResponse(BaseModel):
 # ------------------------------------------------------------------ app
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    if os.environ.get("PRIVYMED_WARMUP", "1") == "1" and available(DEFAULT_SYSTEM):
-        get_detector(DEFAULT_SYSTEM).detect("Warm-up note for Pt Test Example, 01/01/2020.")
+    if os.environ.get("PRIVYMED_WARMUP", "1") == "1":
+        for name in ("hybrid", "onnx"):  # one shared session: the second warm-up is cheap
+            if not available(name):
+                continue
+            try:
+                get_detector(name).detect("Warm-up note for Pt Test Example, 01/01/2020.")
+            except Exception as exc:  # stale/corrupt export: serve without this system
+                _failed.add(name)
+                _detectors.pop(name, None)
+                log.error("system %s unavailable: %s at start-up", name, type(exc).__name__)
     yield
 
 
@@ -167,27 +296,11 @@ app = FastAPI(
     title="PrivyMed",
     version=version("privymed"),
     lifespan=lifespan,
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    docs_url=None,  # Swagger UI loads third-party scripts; the schema stays available
     redoc_url=None,
+    openapi_url="/api/openapi.json",
 )
-
-
-@app.middleware("http")
-async def guard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-    length = request.headers.get("content-length")
-    if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
-        return JSONResponse({"detail": "request body too large"}, status_code=413)
-    response = await call_next(request)
-    if request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Referrer-Policy"] = "no-referrer"
-    response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-        "frame-ancestors 'self' https://huggingface.co https://*.hf.space"
-    )
-    return response
+app.add_middleware(PrivacyGuard)
 
 
 @app.exception_handler(RequestValidationError)
@@ -198,12 +311,6 @@ async def validation_error(_request: Request, exc: RequestValidationError) -> JS
         for e in exc.errors()
     ]
     return JSONResponse({"detail": errors}, status_code=422)
-
-
-@app.exception_handler(Exception)
-async def unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
-    log.error("unhandled %s while serving a request", type(exc).__name__)  # no message/text
-    return JSONResponse({"detail": "internal error"}, status_code=500)
 
 
 @app.get("/api/health")
@@ -243,16 +350,26 @@ def examples() -> list[dict[str, str]]:
 def redact(req: RedactRequest) -> RedactResponse:
     if len(req.text) > MAX_CHARS:
         raise HTTPException(413, f"text longer than {MAX_CHARS} characters")
+    try:
+        req.text.encode("utf-8")
+    except UnicodeEncodeError:  # lone surrogates: not valid text (review M10-C1 trigger)
+        raise HTTPException(422, "text contains invalid characters") from None
     detector = get_detector(req.system)
-    t0 = time.perf_counter()
-    spans = detector.detect(req.text)
-    t1 = time.perf_counter()
-    result = Redactor(req.mode, indexed=req.indexed).redact(req.text, spans)
-    t2 = time.perf_counter()
+    if not _slots.acquire(timeout=QUEUE_TIMEOUT_S):  # review M10-I2: bounded CPU use
+        raise HTTPException(503, "server busy, please retry")
+    try:
+        t0 = time.perf_counter()
+        spans = detector.detect(req.text)
+        t1 = time.perf_counter()
+        result = Redactor(req.mode, indexed=req.indexed).redact(req.text, spans)
+        t2 = time.perf_counter()
+    finally:
+        _slots.release()
     log.info("redact system=%s mode=%s %s", req.system, req.mode.value, result.summary())
     return RedactResponse(
         system=req.system,
         mode=req.mode.value,
+        indexed=req.indexed,
         spans=[
             SpanOut(start=s.start, end=s.end, label=s.label.value, score=round(s.score, 4))
             for s in spans
@@ -274,7 +391,7 @@ def redact(req: RedactRequest) -> RedactResponse:
     )
 
 
-# The built React app (web/dist) is served at "/" when present.
+# The built React app (web/dist) is served at "/" when present; /api/* routes come first.
 _DIST = find_repo_root() / "web" / "dist"
 if _DIST.is_dir():
     app.mount("/", StaticFiles(directory=_DIST, html=True), name="web")
@@ -290,7 +407,7 @@ def main() -> None:
         app,
         host=os.environ.get("PRIVYMED_HOST", "127.0.0.1"),
         port=int(os.environ.get("PRIVYMED_PORT", "8000")),
-        access_log=True,  # method, path and status only — bodies are never logged
+        access_log=False,  # PrivacyGuard logs method, path (no query), status, duration
     )
 
 

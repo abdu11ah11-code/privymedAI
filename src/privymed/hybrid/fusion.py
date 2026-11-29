@@ -140,13 +140,16 @@ class HybridDetector(Detector):
         batch_size: int = 32,
         backend: str = "torch",
         threads: int | None = None,
+        model: TransformerDetector | OnnxDetector | None = None,
     ) -> None:
         if backend not in BACKENDS:
             raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
         ckpt = checkpoint if checkpoint is not None else str(selected_checkpoint("hybrid"))
         self.backend = backend
         self.model: TransformerDetector | OnnxDetector
-        if backend == "onnx":
+        if model is not None:  # a shared, already-built model detector (web app)
+            self.model = model
+        elif backend == "onnx":
             from pathlib import Path
 
             from privymed.onnx.runtime import OnnxDetector
