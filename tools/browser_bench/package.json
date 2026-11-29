@@ -1,0 +1,9 @@
+{
+  "name": "privymed-browser-bench",
+  "private": true,
+  "description": "Milestone 9: run the int8 ONNX model on the onnxruntime-web WebAssembly backend (the browser engine) under Node.",
+  "type": "module",
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
+  }
+}

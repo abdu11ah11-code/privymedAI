@@ -41,7 +41,7 @@ CONFIGS = [
     {"name": "onnx_int8_t2", "backend": "onnx", "variant": "int8", "threads": 2},
 ]
 PRED_FILES = {
-    "torch_fp32": "transformer_v1_dev_roberta_s7",
+    "torch_fp32": "transformer_v1_dev",  # registry default checkpoint (roberta_s7)
     "onnx_fp32": "onnx_v1_dev_variantfp32",
     "onnx_int8": "onnx_v1_dev_variantint8",
 }
@@ -162,6 +162,8 @@ def main() -> None:
     import psutil
     import torch
 
+    from privymed.evaluation.runner import _git_state
+
     record = json.loads(
         (ROOT / "models/onnx/roberta_s7/privymed_onnx_record.json").read_text(encoding="utf-8")
     )
@@ -179,6 +181,7 @@ def main() -> None:
     ckpt = ROOT / "models/roberta_s7/model.safetensors"
     report = {
         "split": "dev",
+        "git": _git_state(ROOT),
         "latency_docs": args.docs,
         "repeats": args.repeats,
         "sizes_mb": {

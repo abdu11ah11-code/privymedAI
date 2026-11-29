@@ -38,7 +38,7 @@ CATEGORIES = ("correct", "boundary", "type", "boundary+type", "missed")
 DEFAULT_SYSTEMS: dict[str, str] = {
     "regex": "regex_v1_dev",
     "presidio": "presidio_v1_dev",
-    "roberta": "transformer_v1_dev_roberta_s7",
+    "roberta": "transformer_v1_dev",  # registry default (configs/selected_models.yaml)
     "deberta": "transformer_v1_dev_deberta_s42",
     "qwen": "raw:llm_v1_dev",
 }

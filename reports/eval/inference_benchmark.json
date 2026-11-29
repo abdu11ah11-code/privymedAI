@@ -1,0 +1,197 @@
+{
+  "split": "dev",
+  "latency_docs": 100,
+  "repeats": 3,
+  "sizes_mb": {
+    "pytorch_safetensors_fp32": 496.3,
+    "model.fp32.onnx": 496.6,
+    "model.int8.onnx": 124.8
+  },
+  "parity": {
+    "windows": 64,
+    "tokens": 10612,
+    "model.fp32.onnx": {
+      "max_abs_logit_diff": 0.00010085105895996094,
+      "mean_abs_logit_diff": 6.297077561612241e-07,
+      "argmax_agreement": 1.0,
+      "argmax_disagreements": 0
+    },
+    "model.int8.onnx": {
+      "max_abs_logit_diff": 7.679703712463379,
+      "mean_abs_logit_diff": 0.1003502607345581,
+      "argmax_agreement": 0.9978326422917452,
+      "argmax_disagreements": 23
+    }
+  },
+  "configs": {
+    "torch_cuda_fp32": {
+      "load_s": 7.01,
+      "latency_ms": {
+        "p50": 13.3,
+        "p95": 18.7,
+        "p50_range": [
+          13.2,
+          13.6
+        ]
+      },
+      "memory_mb": {
+        "rss_before_load": 43,
+        "rss_after_load": 804,
+        "peak_working_set": 1300,
+        "cuda_peak_allocated": 525
+      }
+    },
+    "torch_cpu_fp32_t4": {
+      "load_s": 6.23,
+      "latency_ms": {
+        "p50": 201.5,
+        "p95": 483.3,
+        "p50_range": [
+          198.3,
+          201.6
+        ]
+      },
+      "memory_mb": {
+        "rss_before_load": 43,
+        "rss_after_load": 1184,
+        "peak_working_set": 1249
+      }
+    },
+    "torch_cpu_fp32_t2": {
+      "load_s": 6.28,
+      "latency_ms": {
+        "p50": 270.3,
+        "p95": 660.2,
+        "p50_range": [
+          264.0,
+          277.9
+        ]
+      },
+      "memory_mb": {
+        "rss_before_load": 43,
+        "rss_after_load": 1184,
+        "peak_working_set": 1263
+      }
+    },
+    "onnx_fp32_t4": {
+      "load_s": 4.65,
+      "latency_ms": {
+        "p50": 152.8,
+        "p95": 471.9,
+        "p50_range": [
+          151.8,
+          154.3
+        ]
+      },
+      "memory_mb": {
+        "rss_before_load": 43,
+        "rss_after_load": 1102,
+        "peak_working_set": 1219
+      }
+    },
+    "onnx_fp32_t2": {
+      "load_s": 4.22,
+      "latency_ms": {
+        "p50": 211.2,
+        "p95": 600.7,
+        "p50_range": [
+          195.1,
+          215.7
+        ]
+      },
+      "memory_mb": {
+        "rss_before_load": 43,
+        "rss_after_load": 1102,
+        "peak_working_set": 1219
+      }
+    },
+    "onnx_int8_t4": {
+      "load_s": 3.79,
+      "latency_ms": {
+        "p50": 95.4,
+        "p95": 319.9,
+        "p50_range": [
+          94.0,
+          100.3
+        ]
+      },
+      "memory_mb": {
+        "rss_before_load": 43,
+        "rss_after_load": 735,
+        "peak_working_set": 841
+      }
+    },
+    "onnx_int8_t2": {
+      "load_s": 3.95,
+      "latency_ms": {
+        "p50": 145.4,
+        "p95": 480.4,
+        "p50_range": [
+          143.9,
+          153.4
+        ]
+      },
+      "memory_mb": {
+        "rss_before_load": 43,
+        "rss_after_load": 734,
+        "peak_working_set": 841
+      }
+    }
+  },
+  "accuracy": {
+    "torch_fp32": {
+      "strict_f1": 0.9838,
+      "strict_precision": 0.9721,
+      "strict_recall": 0.9958,
+      "leaked_chars": 13,
+      "gold_chars": 105050,
+      "report_git": {
+        "commit": "3430f05",
+        "dirty": false
+      }
+    },
+    "onnx_fp32": {
+      "strict_f1": 0.9838,
+      "strict_precision": 0.9721,
+      "strict_recall": 0.9958,
+      "leaked_chars": 13,
+      "gold_chars": 105050,
+      "report_git": {
+        "commit": "57002f4",
+        "dirty": false
+      },
+      "vs_torch": {
+        "identical_docs": 600,
+        "docs": 600,
+        "spans_only_onnx": 0,
+        "spans_only_torch": 0
+      }
+    },
+    "onnx_int8": {
+      "strict_f1": 0.9881,
+      "strict_precision": 0.981,
+      "strict_recall": 0.9953,
+      "leaked_chars": 20,
+      "gold_chars": 105050,
+      "report_git": {
+        "commit": "57002f4",
+        "dirty": false
+      },
+      "vs_torch": {
+        "identical_docs": 479,
+        "docs": 600,
+        "spans_only_onnx": 56,
+        "spans_only_torch": 122
+      }
+    }
+  },
+  "environment": {
+    "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "physical_cores": 8,
+    "logical_cores": 16,
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "torch": "2.11.0+cu128",
+    "onnxruntime": "1.32.0",
+    "os": "Windows-11-10.0.26300-SP0"
+  }
+}
