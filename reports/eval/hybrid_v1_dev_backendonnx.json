@@ -28,8 +28,8 @@
     "min_name_letters": 2
   },
   "git": {
-    "commit": "8945990",
-    "dirty": true
+    "commit": "8dca46d",
+    "dirty": false
   },
   "packages": {
     "privymed": "0.1.0",
@@ -50,16 +50,16 @@
   },
   "latency_mode": "per_document_sample_100",
   "latency_ms_per_doc": {
-    "mean": 144.544,
-    "p50": 111.916,
-    "p95": 362.277
+    "mean": 138.127,
+    "p50": 110.687,
+    "p95": 338.012
   },
   "throughput_mode": "whole_split_batched",
   "throughput": {
-    "docs_per_s": 2.5,
-    "chars_per_s": 1191
+    "docs_per_s": 2.7,
+    "chars_per_s": 1246
   },
-  "first_call_ms": 1525.7,
+  "first_call_ms": 1277.1,
   "metrics": {
     "n_docs": 600,
     "leak_rate": 0.0001,

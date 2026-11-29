@@ -1,0 +1,12 @@
+{
+  "a": "hybrid_v1_dev",
+  "b": "hybrid_v1_dev_backendonnx",
+  "docs": 600,
+  "identical_docs": 600,
+  "spans_only_a": 0,
+  "spans_only_b": 0,
+  "git": {
+    "commit": "8dca46d",
+    "dirty": false
+  }
+}

@@ -9,6 +9,7 @@
       "regex_snap": true,
       "regex_add": true
     },
+    "backend": "torch",
     "model": {
       "checkpoint": "C:/PrivMed AI/models/roberta_s7",
       "weights_sha256": "cb65674d71b9fdb5b2804f99dbb3e0fcc1579ac2780b85143ce8e11409cf3bb3",
@@ -29,7 +30,7 @@
     "min_name_letters": 2
   },
   "git": {
-    "commit": "b8d2c9d",
+    "commit": "8dca46d",
     "dirty": false
   },
   "packages": {
@@ -51,16 +52,16 @@
   },
   "latency_mode": "per_document_sample_100",
   "latency_ms_per_doc": {
-    "mean": 23.244,
-    "p50": 20.888,
-    "p95": 38.642
+    "mean": 15.867,
+    "p50": 14.699,
+    "p95": 20.688
   },
   "throughput_mode": "whole_split_batched",
   "throughput": {
-    "docs_per_s": 41.1,
-    "chars_per_s": 19307
+    "docs_per_s": 60.1,
+    "chars_per_s": 28267
   },
-  "first_call_ms": 7518.1,
+  "first_call_ms": 9636.7,
   "metrics": {
     "n_docs": 600,
     "leak_rate": 0.0001,
