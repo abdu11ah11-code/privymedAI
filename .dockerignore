@@ -1,0 +1,18 @@
+# Only source, configs, the lockfile and the web sources go into the image.
+.git
+.venv
+**/__pycache__
+**/*.pyc
+data/
+models/
+reports/
+tests/
+docs/
+plans/
+tools/
+web/node_modules
+web/dist
+*.tsbuildinfo
+.env
+.env.*
+*.log

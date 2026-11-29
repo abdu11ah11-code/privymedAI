@@ -32,9 +32,13 @@ privymed-review = "privymed.data_generation.ood_review:main"
 # install stays small and each addition is deliberate.
 
 [dependency-groups]
+# Everything the web app needs at run time (Milestone 11 deploys exactly this group):
+# no PyTorch, no transformers, no Presidio.
 api = [
     "fastapi>=0.165.0",
     "uvicorn>=0.30",
+    "onnxruntime>=1.32.0",
+    "tokenizers>=0.23.3",
 ]
 baselines = [
     "en-core-web-lg",
