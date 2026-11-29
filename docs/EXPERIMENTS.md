@@ -269,3 +269,82 @@ Latency: ~21 ms/doc p50 (GPU model + CPU regex, single run, 100-document sample;
 
 - With correct spans, redaction itself adds no measurable leak on dev in any mode. End-to-end leak is therefore dominated by detection (E-001…E-007; the hybrid misses 8 of 105,050 gold characters on dev).
 - These are synthetic documents with known formats. Unusual formats fall back to labels; how often that happens on unseen formats is a test-OOD question (M2b/M8).
+
+## E-009 — ONNX export and quantisation (`roberta_s7`), dataset v1 / dev
+
+- **Date:** 2026-11-29 · **Commits:** accuracy reports `57002f4`, benchmark and browser probe `3caa9ec` (both clean)
+- **Reports:** `reports/eval/onnx_v1_dev_variant{fp32,int8}.json`, `reports/eval/transformer_v1_dev.json`, `reports/eval/inference_benchmark.json`, `reports/eval/browser_feasibility.json`; export record `models/onnx/roberta_s7/privymed_onnx_record.json` (git-ignored with the model)
+- **Commands:**
+  - `uv run privymed-onnx-export`
+  - `uv run privymed-eval --system onnx --param variant=<fp32|int8> --split dev`
+  - `uv run python scripts/benchmark_inference.py`
+  - `uv run python scripts/browser_feasibility.py`
+- **Machine:** Ryzen 7 (8 cores / 16 threads), RTX 4050 Laptop, Windows 11; torch 2.11.0+cu128, onnxruntime 1.32.0, onnxruntime-web 1.31.1, Node 26.13.1.
+
+### Export
+
+- **Method:** TorchScript exporter, opset 17, dynamic batch and sequence axes.
+- **int8:** ONNX Runtime dynamic quantisation, with per-tensor QInt8 weights and activations quantised at run time. The attention MatMuls between activations stay fp32.
+- **Shared processing:** ONNX and PyTorch run the same windowing and decoding code (`WindowedTokenClassifier`). After the refactor, PyTorch's dev predictions are byte-identical to those before it.
+
+| | Size (MB) | Max logit diff vs PyTorch | Token argmax disagreements (64 dev docs, 10.6k tokens) |
+|---|---:|---:|---:|
+| PyTorch safetensors fp32 | 496.3 | — | — |
+| ONNX fp32 | 496.6 | 0.0001 | 0 |
+| ONNX int8 | 124.8 | 7.68 | 23 |
+
+### Accuracy on dev (600 documents, standard evaluator)
+
+| Backend | Strict F1 [95% CI] | P | R | Leaked chars / 105,050 | Docs identical to PyTorch |
+|---|---|---:|---:|---:|---:|
+| PyTorch fp32 | 0.9838 [0.981, 0.987] | 0.9721 | 0.9958 | 13 | — |
+| ONNX fp32 | 0.9838 | 0.9721 | 0.9958 | 13 | 600 / 600 |
+| ONNX int8 | 0.9881 [0.986, 0.990] | 0.9810 | 0.9953 | **20** | 479 / 600 |
+
+- **ONNX fp32 is exact:** every span in every document matches PyTorch.
+- **int8 scores *higher* F1 but leaks *more*.**
+  - The F1 gain comes from STAFF false positives falling from 150 to 73: quantisation noise flips many of the "Reply Y" errors that hybrid rule A already removes deliberately (E-007).
+  - The leak comes from PATIENT misses rising from 0 to 6.
+  - F1 alone would rank int8 as better; the privacy metric shows a real regression.
+
+### Speed and memory
+
+Measured per document with one document per call (the web-app pattern), over the first 100 dev documents after 5 warm-up documents. Each value is the median of 3 repeats. Each configuration runs in its own process; peak memory is the process's Windows peak working set.
+
+| Configuration | p50 ms | p95 ms | Peak memory (MB) | Load (s) |
+|---|---:|---:|---:|---:|
+| PyTorch CUDA fp32 (RTX 4050) | 14.4 | 21.5 | 1,301 (+ GPU) | 7.3 |
+| PyTorch CPU fp32, 4 threads | 203.4 | 491.8 | 1,248 | 6.8 |
+| PyTorch CPU fp32, 2 threads | 312.3 | 685.0 | 1,262 | 8.0 |
+| ONNX fp32, 4 threads | 154.7 | 465.9 | 1,220 | 28.5 (cold cache) |
+| ONNX fp32, 2 threads | 234.5 | 694.4 | 1,219 | 4.9 |
+| ONNX int8, 4 threads | 96.7 | 323.9 | 841 | 4.4 |
+| ONNX int8, 2 threads | 152.7 | 457.7 | 843 | 4.5 |
+
+- **Load times** are single runs. The 28.5 s value is a cold-cache outlier: the same file loads in 4.9 s in the next process.
+- **Speed-up on CPU at 2 threads** (the configuration closest to a free CPU host): ONNX fp32 is 1.33× faster than PyTorch, and ONNX int8 is 2.05× faster with 0.42 GB less peak memory.
+- **The GPU is still about 10× faster than any CPU configuration.**
+- **p95 is about 3× p50 everywhere:** latency follows document length, and the longest documents need two windows.
+
+### Browser feasibility (int8, onnxruntime-web WebAssembly backend under Node)
+
+| Threads | p50 ms | p95 ms | Session creation (ms) | Node RSS (MB) | Token agreement with Python ORT |
+|---|---:|---:|---:|---:|---:|
+| 1 (browser default) | 512.3 | 1,407.1 | 559 | 548 | 16,767 / 16,793 |
+| 4 (needs COOP/COEP headers) | 223.4 | 660.9 | 603 | 576 | 16,767 / 16,793 |
+
+- **Feasible, but slow:** a 125 MB download, then about 0.5 s per typical document on one thread and up to about 1.4 s for long ones.
+- **The engines differ slightly:** the WebAssembly kernels disagree with ONNX Runtime CPU on 26 of 16,793 tokens (0.15%), so browser predictions would not exactly equal the server's.
+- **Not measured:** network download time, JavaScript tokenisation, WebGPU, or any specific browser (the same engine was run under Node).
+
+### Development history (disclosed)
+
+- **Invalid first check of the refactor.** The first "byte-identical predictions" check compared a stale file with itself. Since M6, `privymed-eval` writes the registry-default RoBERTa run as `transformer_v1_dev`, not `transformer_v1_dev_roberta_s7`. The check was redone on the correct files and the predictions are byte-identical.
+- **Same stale file name elsewhere.** `privymed-errors`, `scripts/ablate_hybrid_offline.py` and the first benchmark run read that stale name. All three were fixed in `3caa9ec`; the ablation results are unchanged.
+
+### Interpretation and decision input for M10/M11
+
+- **ONNX fp32 is the safe default for a CPU server.** It gives identical predictions, is about 1.3× faster than PyTorch, and needs no PyTorch install.
+- **int8 halves latency again and is 4× smaller,** but costs 7 leaked characters (6 missed patient names) on dev. It is a size and speed option, not a free win.
+- **Browser inference is possible but not attractive here:** download size, about 0.5 s per document, and a small engine mismatch. Server-side inference is the planned default.
+- **These are dev-split numbers.** Any backend used for reported results must be pre-registered before M8.

@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — Milestone 9
+- `WindowedTokenClassifier` shared by PyTorch and ONNX Runtime; `privymed-onnx-export` (fp32 + dynamic int8, parity record); `OnnxDetector` (`--system onnx`); `scripts/benchmark_inference.py`; browser probe (`tools/browser_bench`, `scripts/browser_feasibility.py`); `onnx` dependency group; experiment E-009; `docs/ONNX.md`.
+
+### Fixed
+- Scripts that read RoBERTa dev predictions now use the registry-default run name `transformer_v1_dev` (they were reading a stale `_roberta_s7` file; same checkpoint, identical predictions).
+
 ### Added — Milestone 7
 - `privymed.redaction`: mask / label / surrogate redaction with overlap merging and offset records; surrogate generator (consistent per document, format-preserving, date shifting, avoid list, 256-bit default seed); `privymed-redact` CLI (bytes in/out, counts-only logging); `hypothesis` property tests; `scripts/redaction_check.py`; experiment E-008; `docs/REDACTION.md`.
 
