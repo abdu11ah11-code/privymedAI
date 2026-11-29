@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  type Example,
-  type Mode,
-  type RedactResponse,
-  type SystemsResponse,
-  getExamples,
-  getSystems,
-  redact,
-} from "./api";
+import type { Example, Mode, RedactResponse, SystemsResponse } from "./api";
+import { IS_STATIC, getExamples, getSystems, redact, subscribeStatus } from "./backend";
 import { segments } from "./offsets";
 
 const LABELS = ["PATIENT", "STAFF", "DATE", "PHONE", "EMAIL", "CNIC", "ID", "ADDRESS", "HOSPITAL"];
@@ -51,6 +44,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
+  const [loadStatus, setLoadStatus] = useState<string | null>(null);
+
+  useEffect(() => subscribeStatus(setLoadStatus), []);
 
   useEffect(() => {
     Promise.all([getSystems(), getExamples()])
@@ -138,7 +134,9 @@ export default function App() {
         <strong>Synthetic data only.</strong>{" "}
         {meta?.disclaimer ??
           "Research prototype. Do not enter real patient data. Not a certified de-identification tool."}{" "}
-        Text is processed in memory for this request and not stored or logged.
+        {IS_STATIC
+          ? "Everything runs in this browser tab: your text is never sent anywhere."
+          : "Text is processed in memory for this request and not stored or logged."}
       </div>
 
       <main className="grid">
@@ -249,7 +247,14 @@ export default function App() {
             )}
           </div>
 
-          {!result && <p className="empty">Results appear here. Nothing is sent until you press Redact.</p>}
+          {loadStatus && <p className="empty" role="status">{loadStatus}</p>}
+          {!result && !loadStatus && (
+            <p className="empty">
+              {IS_STATIC
+                ? "Results appear here. The first run downloads the model (~125 MB, once)."
+                : "Results appear here. Nothing is sent until you press Redact."}
+            </p>
+          )}
 
           {result && (
             <>

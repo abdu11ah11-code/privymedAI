@@ -118,7 +118,7 @@ def fuse(
     return sorted(kept, key=lambda s: s.start)
 
 
-BACKENDS = ("torch", "onnx")
+BACKENDS = ("torch", "onnx", "onnx-int8")
 
 
 class HybridDetector(Detector):
@@ -126,6 +126,8 @@ class HybridDetector(Detector):
 
     ``backend="onnx"`` runs the same checkpoint's ONNX fp32 export (Milestone 9: identical
     predictions to PyTorch, no PyTorch needed) — used by the web app (Milestone 10).
+    ``backend="onnx-int8"`` runs the dynamic-int8 export one window per call — the model the
+    in-browser demo uses (Milestone 11); it is batch-dependent, so batching is refused.
     """
 
     name = "hybrid"
@@ -149,13 +151,16 @@ class HybridDetector(Detector):
         self.model: TransformerDetector | OnnxDetector
         if model is not None:  # a shared, already-built model detector (web app)
             self.model = model
-        elif backend == "onnx":
+        elif backend in ("onnx", "onnx-int8"):
             from pathlib import Path
 
             from privymed.onnx.runtime import OnnxDetector
 
             onnx_dir = Path("models/onnx") / Path(ckpt).name
-            self.model = OnnxDetector(onnx_dir, "fp32", threads=threads, batch_size=batch_size)
+            if backend == "onnx":
+                self.model = OnnxDetector(onnx_dir, "fp32", threads=threads, batch_size=batch_size)
+            else:
+                self.model = OnnxDetector(onnx_dir, "int8", threads=threads, batch_size=1)
         else:
             self.model = TransformerDetector(ckpt, batch_size=batch_size)
         self.batch_size = batch_size

@@ -1,0 +1,129 @@
+// Static (in-browser) backend for the Hugging Face static Space (Milestone 11).
+// Implements the same functions as ../api.ts, but everything runs in the visitor's browser:
+// the model (int8 ONNX, ~125 MB) is downloaded once from the public model repo and kept in
+// the browser's Cache Storage; text never leaves the device.
+
+import type { Example, Mode, RedactResponse, SystemsResponse } from "../api";
+import { BrowserDetector, type ModelFiles } from "../infer/pipeline";
+import { redactText } from "../infer/redact";
+import examplesJson from "./examples.json";
+
+const MODEL_BASE =
+  import.meta.env.VITE_MODEL_BASE ??
+  "https://huggingface.co/faceabdu11aahh/privymed-roberta-onnx/resolve/main";
+const MODEL_FILE = "model.int8.onnx";
+const CACHE = "privymed-model-v1";
+const MAX_CHARS = 10_000;
+
+export const DISCLAIMER =
+  "Research prototype for SYNTHETIC clinical-style text. Do not enter real patient data. " +
+  "Not a certified de-identification tool; no regulatory compliance is claimed.";
+
+type Listener = (status: string | null) => void;
+const listeners = new Set<Listener>();
+export function subscribeStatus(fn: Listener): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+const status = (s: string | null) => listeners.forEach((fn) => fn(s));
+
+async function fetchCached(name: string, onProgress?: (done: number, total: number) => void): Promise<ArrayBuffer> {
+  const url = `${MODEL_BASE}/${name}`;
+  const cache = "caches" in globalThis ? await caches.open(CACHE) : null;
+  const hit = cache ? await cache.match(url) : undefined;
+  if (hit) return hit.arrayBuffer();
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error(`could not download ${name} (${res.status})`);
+  const total = Number(res.headers.get("content-length") ?? 0);
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let done = 0;
+  for (;;) {
+    const { value, done: end } = await reader.read();
+    if (end) break;
+    chunks.push(value);
+    done += value.length;
+    onProgress?.(done, total);
+  }
+  const buf = new Uint8Array(done);
+  let off = 0;
+  for (const c of chunks) {
+    buf.set(c, off);
+    off += c.length;
+  }
+  if (cache) await cache.put(url, new Response(buf.slice()));
+  return buf.buffer;
+}
+
+let detector: Promise<BrowserDetector> | null = null;
+
+function loadDetector(): Promise<BrowserDetector> {
+  detector ??= (async () => {
+    const ort = await import("onnxruntime-web/wasm");
+    // The WebAssembly runtime is bundled by Vite next to the page (self-hosted, no CDN).
+    ort.env.wasm.numThreads = 1; // static hosting is not cross-origin isolated
+    ort.env.wasm.proxy = false;
+    status("Loading tokenizer…");
+    const dec = new TextDecoder();
+    const tokenizer = JSON.parse(dec.decode(await fetchCached("tokenizer.json")));
+    const config = JSON.parse(dec.decode(await fetchCached("config.json")));
+    const model = await fetchCached(MODEL_FILE, (d, t) =>
+      status(t ? `Downloading model ${Math.round((100 * d) / t)}% (${(t / 1e6).toFixed(0)} MB, once)` : `Downloading model ${(d / 1e6).toFixed(0)} MB…`),
+    );
+    status("Starting the model…");
+    const files: ModelFiles = { model, tokenizer, config };
+    const det = await BrowserDetector.create(ort, files);
+    status(null);
+    return det;
+  })().catch((e) => {
+    detector = null;
+    status(null);
+    throw e;
+  });
+  return detector;
+}
+
+export async function getSystems(): Promise<SystemsResponse> {
+  return {
+    default: "browser",
+    systems: [
+      {
+        name: "browser",
+        label: "RoBERTa int8 + name filter (in your browser)",
+        description:
+          "Runs entirely in this browser tab: nothing is sent anywhere. Dev result " +
+          "(E-011): strict F1 0.992; 22 of 105,050 gold PII characters missed. The full " +
+          "server system is slightly better (E-007).",
+        available: true,
+      },
+    ],
+    modes: ["label", "mask"],
+    max_chars: MAX_CHARS,
+    disclaimer: DISCLAIMER,
+  };
+}
+
+export async function getExamples(): Promise<Example[]> {
+  return examplesJson as Example[];
+}
+
+export async function redact(body: { text: string; system: string; mode: Mode; indexed: boolean }): Promise<RedactResponse> {
+  if ([...body.text].length > MAX_CHARS) throw new Error(`text longer than ${MAX_CHARS} characters`);
+  if (body.mode === "surrogate") throw new Error("Surrogate mode is available in the full app only.");
+  const det = await loadDetector();
+  const t0 = performance.now();
+  const spans = await det.detect(body.text);
+  const t1 = performance.now();
+  const r = redactText(body.text, spans, body.mode, body.indexed);
+  const t2 = performance.now();
+  return {
+    system: "browser",
+    mode: body.mode,
+    indexed: body.indexed,
+    spans: spans.map((s) => ({ ...s, score: Math.round(s.score * 1e4) / 1e4 })),
+    redacted_text: r.redacted_text,
+    replacements: r.replacements,
+    counts: r.counts,
+    timing_ms: { detect: Math.round(t1 - t0), redact: Math.round(t2 - t1) },
+  };
+}
