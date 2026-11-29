@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Example, Mode, RedactResponse, SystemsResponse } from "./api";
+import { AuditPage, PolicyPage, PolicySummary, SignIn, UsersPage } from "./Account";
+import type { Example, Me, Mode, RedactResponse, SystemsResponse } from "./api";
+import { getMe, logout, setCsrf } from "./api";
 import { IS_STATIC, getExamples, getSystems, redact, subscribeStatus } from "./backend";
 import { segments } from "./offsets";
 
@@ -11,6 +13,7 @@ const MODE_HELP: Record<Mode, string> = {
 };
 
 type View = "highlighted" | "redacted";
+type Page = "redact" | "signin" | "policy" | "users" | "audit" | "activity";
 const VIEWS: View[] = ["highlighted", "redacted"];
 
 interface RunKey {
@@ -45,8 +48,39 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
   const [loadStatus, setLoadStatus] = useState<string | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [page, setPage] = useState<Page>("redact");
 
   useEffect(() => subscribeStatus(setLoadStatus), []);
+
+  useEffect(() => {
+    if (IS_STATIC) return; // accounts need the server app
+    getMe()
+      .then((m) => {
+        setMe(m);
+        setCsrf(m.csrf);
+      })
+      .catch(() => undefined); // 401: not signed in
+  }, []);
+
+  const signedIn = (m: Me) => {
+    setMe(m);
+    setCsrf(m.csrf);
+    setPage("redact");
+    setResult(null);
+    setRan(null);
+  };
+  const signOut = async () => {
+    try {
+      await logout();
+    } finally {
+      setMe(null);
+      setCsrf(null);
+      setPage("redact");
+      setResult(null);
+      setRan(null);
+    }
+  };
 
   useEffect(() => {
     Promise.all([getSystems(), getExamples()])
@@ -125,9 +159,33 @@ export default function App() {
           <h1>PrivyMed</h1>
           <p className="tagline">Find and redact personal information in clinical-style text.</p>
         </div>
-        <a className="source" href="https://github.com/abdu11ah11-code/privymedAI" target="_blank" rel="noreferrer noopener">
-          Source &amp; evaluation ↗
-        </a>
+        <nav className="account" aria-label="Account">
+          {me ? (
+            <>
+              <span className="muted">
+                {me.user.username} · {me.institute.name} ({me.user.role})
+              </span>
+              <button className="link" type="button" onClick={() => setPage("redact")}>Redact</button>
+              {me.user.role === "admin" ? (
+                <>
+                  <button className="link" type="button" onClick={() => setPage("policy")}>Policy</button>
+                  <button className="link" type="button" onClick={() => setPage("users")}>Users</button>
+                  <button className="link" type="button" onClick={() => setPage("audit")}>Audit</button>
+                </>
+              ) : (
+                <button className="link" type="button" onClick={() => setPage("activity")}>My activity</button>
+              )}
+              <button className="ghost small" type="button" onClick={() => void signOut()}>Sign out</button>
+            </>
+          ) : (
+            !IS_STATIC && page !== "signin" && (
+              <button className="ghost small" type="button" onClick={() => setPage("signin")}>Institute sign in</button>
+            )
+          )}
+          <a className="source" href="https://github.com/abdu11ah11-code/privymedAI" target="_blank" rel="noreferrer noopener">
+            Source &amp; evaluation ↗
+          </a>
+        </nav>
       </header>
 
       <div className="disclaimer" role="note">
@@ -139,6 +197,13 @@ export default function App() {
           : "Text is processed in memory for this request and not stored or logged."}
       </div>
 
+      {page === "signin" && <SignIn onSignedIn={signedIn} />}
+      {page === "policy" && me && <PolicyPage onSaved={(policy) => setMe({ ...me, policy })} />}
+      {page === "users" && me && <UsersPage me={me} />}
+      {page === "audit" && me && <AuditPage mine={false} />}
+      {page === "activity" && me && <AuditPage mine />}
+
+      {page === "redact" && (
       <main className="grid">
         <section className="card">
           <div className="card-head">
@@ -165,6 +230,9 @@ export default function App() {
             {codePoints.toLocaleString()} / {maxChars.toLocaleString()} characters
           </div>
 
+          {me ? (
+            <PolicySummary policy={me.policy} />
+          ) : (
           <div className="controls">
             <label className="field">
               <span>System</span>
@@ -210,6 +278,7 @@ export default function App() {
               )}
             </div>
           </div>
+          )}
 
           <div className="actions">
             <button className="primary" onClick={() => void run()} disabled={busy || !text.trim()} type="button">
@@ -304,6 +373,7 @@ export default function App() {
           )}
         </section>
       </main>
+      )}
 
       <footer className="foot">
         PrivyMed compares regex rules, Microsoft Presidio, a fine-tuned RoBERTa, a local Qwen LLM and
