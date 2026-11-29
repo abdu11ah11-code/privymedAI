@@ -50,7 +50,9 @@ from privymed.schema import Document, EntityType, Span
 
 log = get_logger(__name__)
 E = EntityType
-PROMPT_VERSION = "ood-gen-v1"
+DEFAULT_OUT = Path("data/synthetic/ood_v1/draft.jsonl")
+DRAFT_MANIFEST = Path("data/manifests/ood_v1_draft.json")
+PROMPT_VERSION = "ood-gen-v1.1"  # v1.1: M2b review fixes (formats, cast, voice memo)
 MAX_ATTEMPTS = 4
 
 # Document styles absent from the v1 template families (see families.py).
@@ -72,8 +74,9 @@ STYLES: dict[str, str] = {
     "pharmacy_log": "pharmacy dispensing log entry with several line items and a pharmacist's note",
     "vaccination": "vaccination record card with doses, batch remarks and next due dates",
     "physio_diary": "physiotherapy home-exercise diary with dated progress entries",
-    "voice_memo": "raw speech-to-text dictation of a clinic letter: all lowercase, "
-    "almost no punctuation, filler words like 'um' and 'full stop'",
+    "voice_memo": "raw speech-to-text dictation of a clinic letter: lowercase sentences, "
+    "almost no punctuation, filler words like 'um' and 'full stop' - but the details listed "
+    "below must still be copied exactly as written, including their capital letters",
     "roman_urdu": "ward handover written in Roman Urdu mixed with English medical terms",
     "fitness_cert": "medical fitness / sick-leave certificate for an employer",
     "consent_record": "research study enrolment and consent record",
@@ -103,7 +106,6 @@ def ood_date(d: dt.date, rng: random.Random) -> tuple[str, str]:
         ("ood_d_mon_yy_upper", f"{d.day:02d} {mon[:3].upper()} {d.year % 100:02d}"),
         ("ood_ymd_dot", f"{d.year}.{d.month:02d}.{d.day:02d}"),
         ("ood_ymd_slash", f"{d.year}/{d.month:02d}/{d.day:02d}"),
-        ("ood_month_d", f"{mon} {d.day}{_ordinal(d.day)}"),
     ]
     return rng.choice(options)
 
@@ -114,9 +116,9 @@ def ood_phone(rng: random.Random) -> tuple[str, str]:
     options = [
         ("ood_intl_paren", f"+92 ({p}) {n}"),
         ("ood_00_intl", f"0092-{p}-{n}"),
-        ("ood_dots", f"0{p}.{n[:3]}.{n[3:]}"),
-        ("ood_paren_mobile", f"(0{p}) {n}"),
-        ("ood_grouped", f"0{p} {n[:3]} {n[3:]}"),
+        ("ood_no_plus", f"92-{p}-{n}"),
+        ("ood_compact_paren", f"+92({p}){n}"),
+        ("ood_slash", f"0{p}/{n}"),
     ]
     return rng.choice(options)
 
@@ -140,7 +142,7 @@ def ood_record_id(rng: random.Random) -> tuple[str, str]:
         ("ood_letters_groups", f"{letters(2)}-{d(3)}-{d(4)}"),
         ("ood_year_letters", f"{year}/{letters(3)}/{d(5)}"),
         ("ood_spaced_groups", f"{d(3)} {d(3)} {d(3)}"),
-        ("ood_uhid", f"UHID{d(9)}"),
+        ("ood_dotted", f"{d(2)}.{d(3)}.{d(3)}"),
     ]
     return rng.choice(options)
 
@@ -164,6 +166,22 @@ def ood_name(person: Person, rng: random.Random) -> tuple[str, str]:
     return rng.choice(options)
 
 
+def ood_address(rng: random.Random) -> tuple[str, str]:
+    """Pakistani addresses in orders / abbreviations the v1 templates never use."""
+    city, _, localities = rng.choice(pools.PK_CITIES)
+    loc = rng.choice(localities)
+    n, street = rng.randint(1, 999), rng.randint(1, 60)
+    options = [
+        ("ood_addr_reversed", f"{city}, {loc}, Street {street}, House {n}"),
+        ("ood_addr_slash", f"H.{n}/{street}, {loc}, {city}"),
+    ]
+    return rng.choice(options)
+
+
+def ood_hospital(name: str) -> tuple[str, str]:
+    return "ood_hosp_upper", name.upper()
+
+
 # ------------------------------------------------------------------ planting
 @dataclass(frozen=True)
 class Planted:
@@ -174,7 +192,35 @@ class Planted:
 
 
 def draw_values(factory: EntityFactory, rng: random.Random, ood_share: float) -> list[Planted]:
-    """A cast and its details for one note: 4-9 values, about ``ood_share`` in OOD formats."""
+    """A cast and its details for one note, redrawn until unambiguous (see ``ambiguous``)."""
+    for _ in range(50):
+        values = _draw_once(factory, rng, ood_share)
+        if not ambiguous(values):
+            return values
+    raise RuntimeError("could not draw an unambiguous cast")  # pragma: no cover
+
+
+def ambiguous(values: Sequence[Planted]) -> bool:
+    """True if a gold label would be ambiguous: two different people share a name word, or
+    a value occurs as a whole token inside another value of a different type (other than an
+    email address, whose span is kept as the longer one)."""
+    people = [v for v in values if v.label in (E.PATIENT, E.STAFF)]
+    words = [{w.casefold() for w in re.findall(r"[^\W\d_]{2,}", v.text)} for v in people]
+    for i in range(len(words)):
+        for j in range(i + 1, len(words)):
+            if words[i] & words[j]:
+                return True
+    for a in values:
+        for b in values:
+            if a is b or a.label is b.label or b.label is E.EMAIL:
+                continue
+            if re.search(r"(?<![\w])" + re.escape(a.text) + r"(?![\w])", b.text, re.IGNORECASE):
+                return True
+    return False
+
+
+def _draw_once(factory: EntityFactory, rng: random.Random, ood_share: float) -> list[Planted]:
+    """4-9 values, about ``ood_share`` of them in OOD formats."""
 
     def use_ood() -> bool:
         return rng.random() < ood_share
@@ -213,9 +259,10 @@ def draw_values(factory: EntityFactory, rng: random.Random, ood_share: float) ->
         elif label is E.ID:
             fmt, text = ood_record_id(rng) if use_ood() else _v(factory.record_id())
         elif label is E.ADDRESS:
-            fmt, text = _v(factory.address())
+            fmt, text = ood_address(rng) if use_ood() else _v(factory.address())
         else:
-            fmt, text = _v(factory.hospital())
+            name = factory.hospital().text
+            fmt, text = ood_hospital(name) if use_ood() else ("full", name)
         out.append(Planted(label, text, fmt, role))
     # Distinct texts only (a repeated value would make gold occurrences ambiguous).
     seen: set[str] = set()
@@ -342,7 +389,14 @@ def generate(config_path: Path, out_path: Path, limit: int | None = None) -> dic
         if (i + 1) % 10 == 0:
             log.info("%d/%d notes, %d kept, %.0f s", i + 1, n, len(docs), time.perf_counter() - t0)
     write_documents(root / out_path, docs)
+    from privymed.data_generation.dataset import sha256_file
+    from privymed.evaluation.runner import _git_state
+
+    draft_sha = sha256_file(root / out_path)
     record = {
+        "git": _git_state(root),
+        "draft_path": Path(out_path).as_posix(),
+        "draft_sha256": draft_sha,
         "prompt_version": PROMPT_VERSION,
         "model": model,
         "model_digest": digest,
@@ -360,13 +414,23 @@ def generate(config_path: Path, out_path: Path, limit: int | None = None) -> dic
     (root / out_path).with_suffix(".record.json").write_text(
         json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
+    if Path(out_path) == DEFAULT_OUT:  # review M2b-M5: the drafts are test data too
+        manifest = {
+            "version": "ood_v1_draft",
+            "files": {"ood_draft": {"path": DEFAULT_OUT.as_posix(), "sha256": draft_sha}},
+            "note": "unreviewed test-OOD drafts; guarded like a test split",
+        }
+        (root / DRAFT_MANIFEST).parent.mkdir(parents=True, exist_ok=True)
+        (root / DRAFT_MANIFEST).write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+        )
     return record
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Generate test-OOD draft notes (Milestone 2b).")
     parser.add_argument("--config", type=Path, default=Path("configs/data_ood_v1.yaml"))
-    parser.add_argument("--out", type=Path, default=Path("data/synthetic/ood_v1/draft.jsonl"))
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--limit", type=int, help="generate only N notes (trial)")
     args = parser.parse_args(argv)
     setup_logging("INFO")

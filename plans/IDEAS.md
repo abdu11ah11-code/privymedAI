@@ -34,4 +34,5 @@ Add new ideas at the top of "Owner's ideas". Status: NEW · PLANNED · IN PROGRE
 | R8 | Upload a .txt/.docx file and download the redacted version | NEW | — |
 | R9 | Side-by-side comparison view: what each system detects on the same note | NEW | — |
 | R10 | Accessibility audit with a real screen reader / axe | NEW | `docs/WEB.md` not-verified list |
-| R11 | Voice-memo (all-lowercase dictation) OOD notes: only 1 of 12 survived generation; needs a prompt that lowercases the note but not the planted values, as a later ood_v2 | NEW | M2b generation |
+| R11 | Voice-memo (all-lowercase dictation) OOD notes: only 1 of 12 survived the first generation | DONE in ood-gen-v1.1 prompt (M2b review) — check the regenerated count | M2b generation |
+| R12 | Second test-OOD generator model (not Qwen, which is also an evaluated system) and per-generator results | NEW | M2b review I7 |
