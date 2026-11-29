@@ -89,12 +89,20 @@ def quantize_int8(fp32: Path, out: Path) -> None:
     from onnxruntime.quantization.shape_inference import quant_pre_process
 
     pre = out.with_suffix(".pre.onnx")
-    quant_pre_process(str(fp32), str(pre))  # shape inference + graph clean-up before quantising
-    quantize_dynamic(str(pre), str(out), weight_type=QuantType.QInt8)
-    pre.unlink()
+    try:
+        quant_pre_process(str(fp32), str(pre))  # shape inference + clean-up before quantising
+        quantize_dynamic(str(pre), str(out), weight_type=QuantType.QInt8)
+    finally:
+        pre.unlink(missing_ok=True)  # review M9-M11: no stray file on failure
 
 
-def parity(checkpoint: Path, onnx_files: Sequence[Path], texts: Sequence[str]) -> dict[str, Any]:
+def parity(
+    checkpoint: Path,
+    onnx_files: Sequence[Path],
+    texts: Sequence[str],
+    max_length: int = 512,
+    stride: int = 64,
+) -> dict[str, Any]:
     """Compare PyTorch fp32 logits with each ONNX file on the same padded windows."""
     import onnxruntime as ort
     import torch
@@ -106,8 +114,8 @@ def parity(checkpoint: Path, onnx_files: Sequence[Path], texts: Sequence[str]) -
     enc = tokenizer(
         list(texts),
         truncation=True,
-        max_length=512,
-        stride=64,
+        max_length=max_length,
+        stride=stride,
         return_overflowing_tokens=True,
         padding=True,
         return_tensors="np",
@@ -158,8 +166,13 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     from privymed.io import read_documents
 
-    dev = read_documents(root / "data/synthetic/v1/dev.jsonl")[:PARITY_DOCS]
-    par = parity(ckpt, [fp32, int8], [d.text for d in dev])
+    cfg = json.loads((ckpt / "privymed_train_record.json").read_text(encoding="utf-8"))
+    window = {k: int(cfg["config"][k]) for k in ("max_length", "stride")}
+    dev = read_documents(root / "data/synthetic/v1/dev.jsonl")
+    # Review M9-M2: the first 64 dev documents are all single-window, so the longest ones
+    # are added to exercise padding across windows of different documents.
+    sample = dev[:PARITY_DOCS] + sorted(dev[PARITY_DOCS:], key=lambda d: -len(d.text))[:2]
+    par = parity(ckpt, [fp32, int8], [d.text for d in sample], **window)
 
     import onnx
     import onnxruntime
@@ -172,7 +185,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         "exporter": "torch.onnx.export (TorchScript, dynamo=False)",
         "quantization": "onnxruntime quantize_dynamic, QInt8 weights, per-tensor",
         "files": {p.name: {"bytes": p.stat().st_size, "sha256": _sha256(p)} for p in (fp32, int8)},
-        "parity_dev_docs": PARITY_DOCS,
+        "parity_dev_docs": len(sample),
+        "windowing": window,
         "parity": par,
         "seconds": {"export": round(t_export, 1), "quantize": round(t_quant, 1)},
         "versions": {

@@ -1081,6 +1081,7 @@ onnx = [
     { name = "onnxruntime" },
     { name = "onnxscript" },
     { name = "psutil" },
+    { name = "tokenizers" },
 ]
 train = [
     { name = "protobuf" },
@@ -1118,6 +1119,7 @@ onnx = [
     { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "onnxscript", specifier = ">=0.7.2" },
     { name = "psutil", specifier = ">=7.2.2" },
+    { name = "tokenizers", specifier = ">=0.23.3" },
 ]
 train = [
     { name = "protobuf", specifier = ">=7.36.2" },

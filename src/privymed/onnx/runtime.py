@@ -1,8 +1,16 @@
 """ONNX Runtime token classifier as a PrivyMed detector (Milestone 9).
 
-Shares tokenisation, windowing and span decoding with the PyTorch runner
-(``WindowedTokenClassifier``); only the forward pass differs. Needs ``onnxruntime``,
-``numpy`` and a Hugging Face tokenizer — not PyTorch.
+Shares windowing and span decoding with the PyTorch runner (``WindowedTokenClassifier``);
+only the forward pass and the tokenizer wrapper differ. Dependencies: ``onnxruntime``,
+``numpy`` and ``tokenizers`` — **not** PyTorch or ``transformers`` (importing
+``transformers`` loads PyTorch when it is installed: review M9-I4). ``WindowTokenizer``
+reproduces the two Hugging Face tokenizer calls the runner makes; it is checked against
+``transformers`` on every dev document (``tests/test_onnx.py``).
+
+Batch dependence (review M9-C1): int8 dynamic quantisation computes one activation scale
+per tensor, so a window's predictions depend on what else is in its batch (padding and
+other documents). The int8 variant therefore always runs one window per call; fp32 is
+batch-invariant (600/600 dev documents identical at batch 1 and 32).
 """
 
 from __future__ import annotations
@@ -20,8 +28,73 @@ from privymed.detectors.base import Detector
 from privymed.schema import Span
 from privymed.training.inference import WindowedTokenClassifier
 
-DEFAULT_DIR = Path("models/onnx/roberta_s7")
 VARIANTS = ("fp32", "int8")
+BATCH_INVARIANT = {"fp32": True, "int8": False}
+
+
+def default_model_dir() -> Path:
+    """``models/onnx/<primary checkpoint name>`` from configs/selected_models.yaml."""
+    from privymed.detectors.transformer import selected_checkpoint
+
+    return Path("models/onnx") / selected_checkpoint("primary").name
+
+
+class WindowTokenizer:
+    """``tokenizers``-only stand-in for the two Hugging Face fast-tokenizer calls used by
+    ``WindowedTokenClassifier``: windowed encoding with overflow, and right padding."""
+
+    def __init__(self, model_dir: Path) -> None:
+        from tokenizers import Tokenizer
+
+        self._tok = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
+        cfg_path = model_dir / "tokenizer_config.json"
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.is_file() else {}
+        pad = cfg.get("pad_token", "<pad>")
+        pad = pad.get("content", "<pad>") if isinstance(pad, dict) else pad
+        pad_id = self._tok.token_to_id(pad)
+        if pad_id is None:
+            raise ValueError(f"pad token {pad!r} not in tokenizer vocabulary")
+        self.pad_token_id = int(pad_id)
+        self._tok.no_padding()
+        self._settings: tuple[int, int] | None = None
+
+    def __call__(
+        self,
+        texts: list[str],
+        *,
+        truncation: bool,
+        max_length: int,
+        stride: int,
+        return_overflowing_tokens: bool,
+        return_offsets_mapping: bool,
+    ) -> dict[str, list[Any]]:
+        if not (truncation and return_overflowing_tokens and return_offsets_mapping):
+            raise ValueError("WindowTokenizer supports only the windowed call")
+        if self._settings != (max_length, stride):
+            self._tok.enable_truncation(max_length=max_length, stride=stride)
+            self._settings = (max_length, stride)
+        out: dict[str, list[Any]] = {
+            "input_ids": [], "attention_mask": [], "offset_mapping": [],
+            "overflow_to_sample_mapping": [],
+        }  # fmt: skip
+        for i, enc in enumerate(self._tok.encode_batch(texts)):
+            for e in [enc, *enc.overflowing]:  # same flattening as transformers
+                out["input_ids"].append(list(e.ids))
+                out["attention_mask"].append(list(e.attention_mask))
+                out["offset_mapping"].append([tuple(o) for o in e.offsets])
+                out["overflow_to_sample_mapping"].append(i)
+        return out
+
+    def pad(self, batch: dict[str, list[list[int]]], return_tensors: str) -> dict[str, np.ndarray]:
+        if return_tensors != "np":
+            raise ValueError("WindowTokenizer pads to numpy only")
+        width = max(len(ids) for ids in batch["input_ids"])
+        ids = np.full((len(batch["input_ids"]), width), self.pad_token_id, dtype=np.int64)
+        mask = np.zeros_like(ids)
+        for r, (row, m) in enumerate(zip(batch["input_ids"], batch["attention_mask"], strict=True)):
+            ids[r, : len(row)] = row
+            mask[r, : len(m)] = m
+        return {"input_ids": ids, "attention_mask": mask}
 
 
 class OnnxTokenClassifier(WindowedTokenClassifier):
@@ -42,21 +115,28 @@ class OnnxTokenClassifier(WindowedTokenClassifier):
 
 
 class OnnxDetector(Detector):
-    """``variant``: "fp32" (exported graph) or "int8" (dynamic quantisation). CPU only."""
+    """``variant``: "fp32" (exported graph) or "int8" (dynamic quantisation). CPU only.
+
+    ``batch_size`` defaults to 32 for fp32 and is fixed at 1 for int8 (see module docstring).
+    """
 
     name = "onnx"
     prefers_batch = True
 
     def __init__(
         self,
-        model_dir: Path | str = DEFAULT_DIR,
-        variant: str = "int8",
+        model_dir: Path | str | None = None,
+        variant: str = "fp32",
         threads: int | None = None,
-        batch_size: int = 32,
+        batch_size: int | None = None,
     ) -> None:
         if variant not in VARIANTS:
             raise ValueError(f"variant must be one of {VARIANTS}, got {variant!r}")
-        path = Path(model_dir)
+        if batch_size is None:
+            batch_size = 32 if BATCH_INVARIANT[variant] else 1
+        if batch_size != 1 and not BATCH_INVARIANT[variant]:
+            raise ValueError(f"{variant} predictions depend on batch composition: use batch 1")
+        path = Path(model_dir) if model_dir is not None else default_model_dir()
         self.model_dir = path if path.is_absolute() else find_repo_root() / path
         self.variant = variant
         self.threads = threads
@@ -78,12 +158,12 @@ class OnnxDetector(Detector):
 
     def _load(self) -> OnnxTokenClassifier:
         import onnxruntime as ort
-        from transformers import AutoTokenizer
 
         if not self.model_path.is_file():
             raise FileNotFoundError(
                 f"no ONNX model at {self.model_path} (run privymed-onnx-export)"
             )
+        self._check_source_weights()
         opts = ort.SessionOptions()
         opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         if self.threads:
@@ -92,28 +172,42 @@ class OnnxDetector(Detector):
         session = ort.InferenceSession(
             str(self.model_path), opts, providers=["CPUExecutionProvider"]
         )
-        tokenizer = AutoTokenizer.from_pretrained(self.model_dir, use_fast=True)
-        cfg = self._train_record().get("config", {})
+        window = self.windowing()
         return OnnxTokenClassifier(
             session,
-            tokenizer,
-            max_length=int(cfg.get("max_length", 512)),
-            stride=int(cfg.get("stride", 64)),
+            WindowTokenizer(self.model_dir),
+            max_length=window["max_length"],
+            stride=window["stride"],
             batch_size=self.batch_size,
             source=self.name,
         )
 
-    def _train_record(self) -> dict[str, Any]:
-        path = self.model_dir / "privymed_train_record.json"
+    def windowing(self) -> dict[str, int]:
+        cfg = self._json("privymed_train_record.json").get("config", {})
+        return {"max_length": int(cfg.get("max_length", 512)), "stride": int(cfg.get("stride", 64))}
+
+    def _check_source_weights(self) -> None:
+        """Review M9-M1: refuse a stale export when the source checkpoint is present."""
+        from privymed.detectors.transformer import weights_sha256
+
+        record = self._json("privymed_onnx_record.json")
+        source = record.get("source_checkpoint")
+        if not source:
+            return
+        ckpt = find_repo_root() / source
+        if ckpt.is_dir():
+            current = weights_sha256(ckpt)
+            if current is not None and current != record.get("source_weights_sha256"):
+                raise RuntimeError(f"{self.model_dir} was exported from different weights")
+
+    def _json(self, name: str) -> dict[str, Any]:
+        path = self.model_dir / name
         return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
     def config(self) -> dict[str, Any]:
         import onnxruntime as ort
 
-        record_path = self.model_dir / "privymed_onnx_record.json"
-        record = (
-            json.loads(record_path.read_text(encoding="utf-8")) if record_path.is_file() else {}
-        )
+        record = self._json("privymed_onnx_record.json")
         return {
             "model": self.model_path.as_posix(),
             "variant": self.variant,
@@ -121,8 +215,10 @@ class OnnxDetector(Detector):
             "source_weights_sha256": record.get("source_weights_sha256"),
             "onnxruntime": ort.__version__,
             "provider": "CPUExecutionProvider",
-            "threads": self.threads,
-            "batch_size": self.runner.batch_size,
+            "intra_op_threads": self.threads or "onnxruntime default (physical cores)",
+            "batch_size": self.batch_size,
+            "batch_invariant": BATCH_INVARIANT[self.variant],
+            **self.windowing(),
         }
 
     def _detect(self, text: str) -> list[Span]:

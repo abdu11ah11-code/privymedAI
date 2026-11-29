@@ -93,16 +93,18 @@ def _hybrid(**params: float | str) -> Detector:
 
 
 def _onnx(**params: float | str) -> Detector:
-    from privymed.onnx.runtime import DEFAULT_DIR, OnnxDetector
+    from privymed.onnx.runtime import OnnxDetector
 
-    unknown = set(params) - {"model_dir", "variant", "threads"}
+    unknown = set(params) - {"model_dir", "variant", "threads", "batch_size"}
     if unknown:
         raise ValueError(f"unknown onnx params: {sorted(unknown)}")
-    threads = params.get("threads")
+    threads, batch = params.get("threads"), params.get("batch_size")
+    model_dir = params.get("model_dir")
     return OnnxDetector(
-        model_dir=str(params.get("model_dir", DEFAULT_DIR)),
-        variant=str(params.get("variant", "int8")),
+        model_dir=str(model_dir) if model_dir is not None else None,
+        variant=str(params.get("variant", "fp32")),
         threads=int(threads) if threads is not None else None,
+        batch_size=int(batch) if batch is not None else None,
     )
 
 
@@ -140,8 +142,14 @@ def _parse_params(items: Sequence[str]) -> Params:
     return out
 
 
+DIRTY_PATHS = ("src", "configs", "scripts", "tools", "pyproject.toml", "uv.lock")
+
+
 def _git_state(root: Path) -> dict[str, object]:
-    """HEAD commit and whether src/configs had uncommitted changes (review finding M3-6)."""
+    """HEAD commit and whether code that produces results had uncommitted changes.
+
+    Review M3-6 added src/configs; review M9-I5 added scripts/ and tools/ (benchmark and
+    browser-probe reports are produced there)."""
     try:
 
         def git(*args: str) -> str:
@@ -150,9 +158,7 @@ def _git_state(root: Path) -> dict[str, object]:
             ).stdout.strip()
 
         commit = git("rev-parse", "--short", "HEAD")
-        dirty = bool(
-            git("status", "--porcelain", "--", "src", "configs", "pyproject.toml", "uv.lock")
-        )
+        dirty = bool(git("status", "--porcelain", "--", *DIRTY_PATHS))
     except (OSError, subprocess.CalledProcessError):
         return {"commit": "unknown", "dirty": True}
     return {"commit": commit, "dirty": dirty}

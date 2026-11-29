@@ -56,7 +56,7 @@ def main() -> None:
     }
     rows: dict[str, dict[str, float | int]] = {}
     for name, flags in variants.items():
-        preds = {d.doc_id: fuse(d.text, model[d.doc_id], regex[d.doc_id], **flags) for d in docs}  # type: ignore[arg-type]
+        preds = {d.doc_id: fuse(d.text, model[d.doc_id], regex[d.doc_id], **flags) for d in docs}
         rows[name] = _score(docs, preds)
     # Superseded versions, for the record.
     a_v1 = {

@@ -61,7 +61,13 @@ for (const doc of docs.slice(inputs.warmup)) {
   times.push(performance.now() - t);
 }
 const sorted = [...times].sort((a, b) => a - b);
-const pct = (p) => sorted[Math.floor(p * (sorted.length - 1))];
+// Linear interpolation between closest ranks: the same method as numpy.percentile.
+const pct = (p) => {
+  const x = p * (sorted.length - 1);
+  const lo = Math.floor(x);
+  const hi = Math.min(lo + 1, sorted.length - 1);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (x - lo);
+};
 
 writeFileSync(
   outPath,
