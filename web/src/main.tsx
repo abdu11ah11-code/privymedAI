@@ -1,6 +1,9 @@
 import { Component, type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App";
+import { HashRouter, Route, Routes } from "react-router";
+import { AuthProvider } from "./auth";
+import { PublicLayout, WorkspaceLayout } from "./layouts";
+import * as P from "./pages";
 import "./styles.css";
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -12,9 +15,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
     if (this.state.failed) {
       return (
         <div className="page">
-          <div className="error" role="alert">
-            Something went wrong while displaying the result. Reload the page and try again.
-          </div>
+          <div className="error" role="alert">Something went wrong while displaying this page. Reload and try again.</div>
         </div>
       );
     }
@@ -22,10 +23,36 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
+// Hash routing: neither the static Space nor the FastAPI static mount rewrites deep links.
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <AuthProvider>
+        <HashRouter>
+          <Routes>
+            <Route element={<PublicLayout />}>
+              <Route index element={<P.Home />} />
+              <Route path="demo" element={<P.Demo />} />
+              <Route path="security" element={<P.Security />} />
+              <Route path="docs" element={<P.Docs />} />
+              <Route path="legal/:doc" element={<P.Legal />} />
+              <Route path="signin" element={<P.SignInPage />} />
+              <Route path="apply" element={<P.Apply />} />
+              <Route path="*" element={<P.NotFound />} />
+            </Route>
+            <Route path="workspace" element={<WorkspaceLayout />}>
+              <Route index element={<P.Overview />} />
+              <Route path="process" element={<P.Process />} />
+              <Route path="activity" element={<P.Activity />} />
+              <Route path="reports" element={<P.Reports />} />
+              <Route path="audit" element={<P.Audit />} />
+              <Route path="users" element={<P.UsersRoles />} />
+              <Route path="settings" element={<P.Settings />} />
+              <Route path="help" element={<P.Help />} />
+            </Route>
+          </Routes>
+        </HashRouter>
+      </AuthProvider>
     </ErrorBoundary>
   </StrictMode>,
 );
