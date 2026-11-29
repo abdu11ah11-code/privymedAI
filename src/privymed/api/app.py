@@ -302,6 +302,10 @@ app = FastAPI(
 )
 app.add_middleware(PrivacyGuard)
 
+from privymed.api import auth_routes  # noqa: E402  (router needs `app`-independent imports)
+
+app.include_router(auth_routes.router)
+
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -347,25 +351,43 @@ def examples() -> list[dict[str, str]]:
 
 
 @app.post("/api/redact")
-def redact(req: RedactRequest) -> RedactResponse:
+def redact(req: RedactRequest, request: Request) -> RedactResponse:
     if len(req.text) > MAX_CHARS:
         raise HTTPException(413, f"text longer than {MAX_CHARS} characters")
     try:
         req.text.encode("utf-8")
     except UnicodeEncodeError:  # lone surrogates: not valid text (review M10-C1 trigger)
         raise HTTPException(422, "text contains invalid characters") from None
+    # Signed in (plan 001): the institute's policy decides system, mode and entity types,
+    # whatever the request says, and every redaction is audited (counts only).
+    sess = auth_routes.session_of(request)
+    allowed: set[str] | None = None
+    if sess is not None:
+        user, csrf = sess
+        auth_routes.check_csrf(request, csrf)
+        policy = auth_routes.store().get_policy(user.institute_id)
+        req = req.model_copy(
+            update={"system": policy.system, "mode": Mode(policy.mode), "indexed": policy.indexed}
+        )
+        allowed = set(policy.labels)
     detector = get_detector(req.system)
     if not _slots.acquire(timeout=QUEUE_TIMEOUT_S):  # review M10-I2: bounded CPU use
         raise HTTPException(503, "server busy, please retry")
     try:
         t0 = time.perf_counter()
         spans = detector.detect(req.text)
+        if allowed is not None:
+            spans = [s for s in spans if s.label.value in allowed]
         t1 = time.perf_counter()
         result = Redactor(req.mode, indexed=req.indexed).redact(req.text, spans)
         t2 = time.perf_counter()
     finally:
         _slots.release()
     log.info("redact system=%s mode=%s %s", req.system, req.mode.value, result.summary())
+    if sess is not None:
+        auth_routes.store().record(
+            sess[0], req.system, req.mode.value, len(req.text), result.counts
+        )
     return RedactResponse(
         system=req.system,
         mode=req.mode.value,

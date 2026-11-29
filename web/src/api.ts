@@ -51,8 +51,27 @@ export interface RedactResponse {
   timing_ms: { detect: number; redact: number };
 }
 
+// CSRF token of the current session: memory only (never localStorage), sent on every
+// state-changing request (plan 001).
+let csrfToken: string | null = null;
+export const setCsrf = (t: string | null) => {
+  csrfToken = t;
+};
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { ...init, cache: "no-store", credentials: "same-origin" });
+  const method = (init?.method ?? "GET").toUpperCase();
+  const headers = new Headers(init?.headers);
+  if (method !== "GET" && csrfToken) headers.set("X-CSRF-Token", csrfToken);
+  const res = await fetch(path, { ...init, headers, cache: "no-store", credentials: "same-origin" });
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
     try {
@@ -63,7 +82,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* keep the status line */
     }
-    throw new Error(detail);
+    throw new ApiError(detail, res.status);
   }
   return (await res.json()) as T;
 }
@@ -76,3 +95,54 @@ export const redact = (body: { text: string; system: string; mode: Mode; indexed
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+
+// ------------------------------------------------------------------ accounts (plan 001)
+export interface Policy {
+  labels: string[];
+  mode: Mode;
+  system: string;
+  indexed: boolean;
+  locked_labels: string[];
+}
+
+export interface Me {
+  user: { id: number; username: string; role: "admin" | "user" };
+  institute: { id: number; name: string };
+  policy: Policy;
+  csrf: string;
+}
+
+export interface UserRow {
+  id: number;
+  username: string;
+  role: "admin" | "user";
+  created: string;
+}
+
+export interface AuditRow {
+  at: string;
+  username: string | null;
+  system: string;
+  mode: string;
+  chars: number;
+  counts: Record<string, number>;
+}
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const getMe = () => request<Me>("/api/me");
+export const login = (username: string, password: string) =>
+  request<Me>("/api/auth/login", json("POST", { username, password }));
+export const logout = () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
+export const getPolicy = () => request<Policy>("/api/institute/policy");
+export const putPolicy = (p: Omit<Policy, "locked_labels">) => request<Policy>("/api/institute/policy", json("PUT", p));
+export const getUsers = () => request<UserRow[]>("/api/institute/users");
+export const addUser = (username: string, password: string, role: "admin" | "user") =>
+  request<{ id: number }>("/api/institute/users", json("POST", { username, password, role }));
+export const deleteUser = (id: number) => request<{ ok: boolean }>(`/api/institute/users/${id}`, { method: "DELETE" });
+export const getAudit = () => request<AuditRow[]>("/api/institute/audit");
+export const getActivity = () => request<AuditRow[]>("/api/me/activity");

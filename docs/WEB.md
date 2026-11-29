@@ -51,10 +51,37 @@ uv run privymed-serve                # http://127.0.0.1:8000
   - a byte counter on the incoming body, so chunked uploads cannot bypass the limit (413).
 - **Bounded CPU:** at most `PRIVYMED_MAX_CONCURRENT` detections run at once. Others wait up to `PRIVYMED_QUEUE_TIMEOUT` seconds, then get a 503.
 - **Headers on every response, errors included:** CSP `default-src 'self'` with no inline script or style, `base-uri 'none'`, `object-src 'none'`, and embedding allowed only from Hugging Face; `nosniff`; `no-referrer`; and `Cache-Control: no-store` on the API.
-- **No storage:** no cookies, no browser storage, no third-party requests from the page.
+- **Storage:**
+  - anonymous use sets no cookies and stores nothing;
+  - signed-in users get one HttpOnly session cookie and nothing else (no tracking);
+  - the page uses no browser storage and makes no third-party requests.
+
+## Institute accounts (plan 001)
+
+Optional sign-in for institutes, in the server app only. The free static demo has no server, so it has no accounts.
+
+- **Roles:**
+  - an **institute admin** sets the redaction policy (which entity types, mode, system), manages the institute's users and reads the audit log;
+  - a **user** redacts under that policy and can't change it.
+  - Anonymous use of the demo is unchanged.
+- **Policy:** for a signed-in user, the institute's policy overrides whatever the request asks for. Types that are switched off are left in the text. **PATIENT and STAFF can never be switched off** (owner decision).
+- **Audit:** every signed-in redaction records who, when, system, mode, the number of characters and the entity counts. No database column can hold document text. A test searches the raw database bytes for submitted text and passwords.
+- **Security:**
+  - Argon2id password hashes;
+  - 256-bit session tokens, stored only as SHA-256 and valid for 8 hours;
+  - an HttpOnly, SameSite=Strict cookie scoped to `/api`, made `Secure` with `PRIVYMED_SECURE_COOKIES=1` behind HTTPS;
+  - a per-session CSRF token on every state-changing request;
+  - 5 failed sign-ins per username and address within 15 minutes, then a block;
+  - strict isolation between institutes (an admin can't see or change another institute's users).
+- **Accounts:** there is no public sign-up. Create accounts with:
+  ```powershell
+  uv run privymed-admin create-institute "Margalla Teaching Hospital"
+  uv run privymed-admin create-user --institute "Margalla Teaching Hospital" --username sana --role admin
+  ```
+  The password is read from a hidden prompt, never from a command-line argument. The database is `PRIVYMED_DB` (default `data/app/privymed.db`, git-ignored).
 
 ## Not implemented / not verified
 
-- No authentication or rate limiting per client. The app is a demo for synthetic text; concurrency is bounded globally.
+- Not implemented: password reset, single sign-on, multi-factor authentication or account lock-out beyond the sign-in rate limit, and per-client rate limiting of redaction (concurrency is bounded globally).
 - Accessibility follows WAI-ARIA patterns (labelled controls, radio and tab groups with arrow keys, screen-reader text for entity types). It has not been checked with an audit tool or a screen reader.
 - Not a certified de-identification tool, and no compliance claim is made.

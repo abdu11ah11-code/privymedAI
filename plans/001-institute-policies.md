@@ -1,6 +1,8 @@
 # 001 — Institute accounts with redaction policies
 
-- Status: PLANNED (build after M2b → M8 → M11 → M12)
+- Status: IN PROGRESS: built on 2026-11-30 at the owner's request (before M8/M12); independent review pending
+- Decision: PATIENT and STAFF are always redacted (the owner's open question; the recommended default was taken)
+- Scope note: server app only, since the free static Space has no server for accounts
 - Idea from: owner, 2026-11-29 (O1 in `IDEAS.md`; Option A chosen)
 
 ## What
