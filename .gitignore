@@ -83,3 +83,4 @@ Thumbs.db
 # Milestone 10: built frontend (rebuilt by npm run build / the deploy image)
 web/dist/
 *.tsbuildinfo
+web/dist-static/

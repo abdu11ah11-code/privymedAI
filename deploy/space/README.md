@@ -3,18 +3,18 @@ title: PrivyMed
 emoji: 🩺
 colorFrom: blue
 colorTo: indigo
-sdk: docker
-app_port: 7860
+sdk: static
+app_file: index.html
 pinned: false
 license: mit
-short_description: Detect and redact PII in synthetic clinical-style text
+short_description: Redact PII in synthetic clinical text, in your browser
 ---
 
-# PrivyMed demo
+# PrivyMed: in-browser demo
 
-Paste a **synthetic** clinical-style note and PrivyMed finds personal information (patient and staff names, dates, phone numbers, emails, CNICs, record IDs, addresses, hospitals). It then masks the information, labels it, or replaces it with realistic fake values.
+Paste a **synthetic** clinical-style note and PrivyMed finds personal information (patient and staff names, dates, phone numbers, emails, CNICs, record IDs, addresses, hospitals), then masks it or replaces it with labels.
 
+- **Runs entirely in your browser.** The model (a fine-tuned RoBERTa, quantised to int8, about 125 MB) is downloaded once from [faceabdu11aahh/privymed-roberta-onnx](https://huggingface.co/faceabdu11aahh/privymed-roberta-onnx) and runs with ONNX Runtime Web. **Your text is never sent anywhere.**
 - **Research prototype for synthetic text only.** Do not enter real patient data. This is not a certified de-identification tool, and no regulatory compliance is claimed.
-- **Nothing is stored.** Text is processed in memory for each request; it is never logged, stored or cached.
-- **Model:** a fine-tuned RoBERTa token classifier (ONNX) plus three rules, compared against regex, Presidio and a local LLM on a synthetic benchmark.
+- **The browser system** is RoBERTa int8 plus a name filter. On the synthetic dev set it reaches strict F1 0.992 and misses 22 of 105,050 PII characters (E-011). The full server version adds regex rules and fake-value replacement (E-007).
 - **Source, evaluation and every reported number:** https://github.com/abdu11ah11-code/privymedAI
