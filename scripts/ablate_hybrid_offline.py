@@ -2,7 +2,7 @@
 
 Usage: uv run python scripts/ablate_hybrid_offline.py
 
-Reads reports/eval/preds/transformer_v1_dev_roberta_s7.jsonl (written by privymed-eval),
+Reads reports/eval/preds/transformer_v1_dev.jsonl (privymed-eval, registry checkpoint),
 runs the regex detector, and scores every hybrid variant on dev, including the superseded
 rule versions (A v1: drop every <2-letter name; B v1: snap to any overlapping regex span),
 so those historical figures come from a committed script (CLAUDE.md rule 1).
@@ -44,7 +44,7 @@ def rule_b_v1(model: Sequence[Span], regex: Sequence[Span]) -> list[Span]:
 def main() -> None:
     root = find_repo_root()
     docs = read_documents(root / "data/synthetic/v1/dev.jsonl")
-    model = read_predictions(root / "reports/eval/preds/transformer_v1_dev_roberta_s7.jsonl")
+    model = read_predictions(root / "reports/eval/preds/transformer_v1_dev.jsonl")
     rx = RegexDetector()
     regex = {d.doc_id: rx.detect(d.text) for d in docs}
     variants = {
