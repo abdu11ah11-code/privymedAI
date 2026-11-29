@@ -12,11 +12,14 @@
     "source_weights_sha256": "cb65674d71b9fdb5b2804f99dbb3e0fcc1579ac2780b85143ce8e11409cf3bb3",
     "onnxruntime": "1.32.0",
     "provider": "CPUExecutionProvider",
-    "threads": null,
-    "batch_size": 32
+    "intra_op_threads": "onnxruntime default (physical cores)",
+    "batch_size": 32,
+    "batch_invariant": true,
+    "max_length": 512,
+    "stride": 64
   },
   "git": {
-    "commit": "57002f4",
+    "commit": "7e568f0",
     "dirty": false
   },
   "packages": {
@@ -38,16 +41,16 @@
   },
   "latency_mode": "per_document_sample_100",
   "latency_ms_per_doc": {
-    "mean": 133.318,
-    "p50": 98.082,
-    "p95": 327.358
+    "mean": 135.729,
+    "p50": 106.867,
+    "p95": 318.552
   },
   "throughput_mode": "whole_split_batched",
   "throughput": {
-    "docs_per_s": 3.0,
-    "chars_per_s": 1412
+    "docs_per_s": 2.6,
+    "chars_per_s": 1230
   },
-  "first_call_ms": 5319.9,
+  "first_call_ms": 1252.2,
   "metrics": {
     "n_docs": 600,
     "leak_rate": 0.0001,

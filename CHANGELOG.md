@@ -7,6 +7,9 @@ All notable changes to this project are documented here.
 ### Added — Milestone 9
 - `WindowedTokenClassifier` shared by PyTorch and ONNX Runtime; `privymed-onnx-export` (fp32 + dynamic int8, parity record); `OnnxDetector` (`--system onnx`); `scripts/benchmark_inference.py`; browser probe (`tools/browser_bench`, `scripts/browser_feasibility.py`); `onnx` dependency group; experiment E-009; `docs/ONNX.md`.
 
+### Fixed — Milestone 9 independent review
+- int8 runs one window per call (dynamic quantisation is batch-dependent); `WindowTokenizer` removes the PyTorch/transformers import from the ONNX path; dirty check covers `scripts/` and `tools/`; benchmark uses shuffled rounds, linear percentiles, per-type leak and missed vs. partly-exposed spans; registry-derived export dir with source-hash check; mypy covers `scripts/`; browser token ids in a deleted temp dir.
+
 ### Fixed
 - Scripts that read RoBERTa dev predictions now use the registry-default run name `transformer_v1_dev` (they were reading a stale `_roberta_s7` file; same checkpoint, identical predictions).
 

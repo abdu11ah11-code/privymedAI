@@ -14,7 +14,7 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 | 6 | Error analysis → hybrid | DONE | Error taxonomy on dev; each fusion rule justified by a dev finding; ablations |
 | 7 | Redaction engine | DONE | Mask / label / surrogate modes; non-PII text preserved byte-for-byte (property tests) |
 | 8 | Frozen final test evaluation | NOT STARTED | One-shot run, test hash logged, bootstrap CIs, all systems same data |
-| 9 | ONNX optimisation | DONE (review pending) | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
+| 9 | ONNX optimisation | DONE | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
 | 10 | Web application | NOT STARTED | FastAPI + React features working; API tests; no input logging |
 | 11 | Deployment | NOT STARTED | Live HF Space verified; model on HF Hub; health check; disclaimer |
 | 12 | Portfolio completion | NOT STARTED | README, report, screenshots, resume bullets, interview prep — every number traceable to a results file |
@@ -105,6 +105,6 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 
 - [x] 9.1 `WindowedTokenClassifier`: one tokenise/window/decode path for PyTorch and ONNX Runtime (dev predictions byte-identical after the refactor)
 - [x] 9.2 `privymed-onnx-export`: fp32 export (opset 17) + dynamic int8 quantisation, logit parity on dev; `OnnxDetector` (`--system onnx`)
-- [x] 9.3 Benchmark (E-009): size, p50/p95 latency (3 repeats, 2/4 threads), peak memory per process, dev F1/leak deltas and span agreement - fp32 exact, int8 2x faster on CPU but 20 vs 13 leaked characters
-- [x] 9.4 Browser feasibility: onnxruntime-web WASM under Node, int8 ~0.5 s/doc on 1 thread, 125 MB
-- [ ] Independent review -> fixes -> commit -> push
+- [x] 9.3 Benchmark (E-009): size, p50/p95 latency (5 shuffled rounds, 2/4 threads), peak memory per process, dev F1/leak deltas and span agreement - fp32 exact and ~1.3x faster without PyTorch, int8 ~2.1x faster but 18 vs 13 leaked characters
+- [x] 9.4 Browser feasibility: onnxruntime-web WASM under Node, int8 p50 0.47 s/doc on 1 thread, 125 MB
+- [x] Independent review: 1 critical (int8 batch-dependent), 7 important (truncations reported as misses, two unsupported claims, PyTorch still imported via transformers, dirty check missed scripts/, slept-run throughput, over-precise ratios), 11 minor - all fixed; every E-009 number re-measured from clean commit `7e568f0`

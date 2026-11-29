@@ -272,8 +272,11 @@ Latency: ~21 ms/doc p50 (GPU model + CPU regex, single run, 100-document sample;
 
 ## E-009 — ONNX export and quantisation (`roberta_s7`), dataset v1 / dev
 
-- **Date:** 2026-11-29 · **Commits:** accuracy reports `57002f4`, benchmark and browser probe `3caa9ec` (both clean)
-- **Reports:** `reports/eval/onnx_v1_dev_variant{fp32,int8}.json`, `reports/eval/transformer_v1_dev.json`, `reports/eval/inference_benchmark.json`, `reports/eval/browser_feasibility.json`; export record `models/onnx/roberta_s7/privymed_onnx_record.json` (git-ignored with the model)
+- **Date:** 2026-11-29 · **Commit:** `7e568f0` (clean; the dirty check covers `src`, `configs`, `scripts`, `tools`)
+- **Reports:**
+  - `reports/eval/transformer_v1_dev.json` and `reports/eval/onnx_v1_dev_variant{fp32,int8}.json`
+  - `reports/eval/inference_benchmark.json` and `reports/eval/browser_feasibility.json`
+  - export record `models/onnx/roberta_s7/privymed_onnx_record.json` (git-ignored with the model)
 - **Commands:**
   - `uv run privymed-onnx-export`
   - `uv run privymed-eval --system onnx --param variant=<fp32|int8> --split dev`
@@ -284,67 +287,97 @@ Latency: ~21 ms/doc p50 (GPU model + CPU regex, single run, 100-document sample;
 ### Export
 
 - **Method:** TorchScript exporter, opset 17, dynamic batch and sequence axes.
-- **int8:** ONNX Runtime dynamic quantisation, with per-tensor QInt8 weights and activations quantised at run time. The attention MatMuls between activations stay fp32.
-- **Shared processing:** ONNX and PyTorch run the same windowing and decoding code (`WindowedTokenClassifier`). After the refactor, PyTorch's dev predictions are byte-identical to those before it.
+- **int8:** ONNX Runtime dynamic quantisation, with per-tensor QInt8 weights and activations quantised at run time. The 24 attention MatMuls between activations stay fp32.
+- **Shared processing:** ONNX and PyTorch share windowing and decoding (`WindowedTokenClassifier`). After the refactor, PyTorch's dev predictions are byte-identical to those before it.
+- **No PyTorch at inference:** the ONNX path tokenises with the `tokenizers` library (`WindowTokenizer`), whose output equals `transformers` on all 602 dev windows. It imports neither PyTorch nor `transformers`; the benchmark records this per run, and a test checks it in a fresh process.
 
-| | Size (MB) | Max logit diff vs PyTorch | Token argmax disagreements (64 dev docs, 10.6k tokens) |
+| | Size (MB) | Max logit diff vs PyTorch | Token argmax disagreements (66 dev docs incl. both multi-window docs, 11,424 tokens) |
 |---|---:|---:|---:|
 | PyTorch safetensors fp32 | 496.3 | — | — |
 | ONNX fp32 | 496.6 | 0.0001 | 0 |
-| ONNX int8 | 124.8 | 7.68 | 23 |
+| ONNX int8 | 124.8 | 8.78 | 30 |
+
+### int8 is batch-dependent
+
+- **Cause:** dynamic quantisation computes one activation scale for the whole input tensor, so a window's int8 predictions depend on padding and on the other documents in its batch.
+- **Consequence:** in a batching server, one user's redaction would depend on another user's text.
+- **Fix:** the int8 detector always runs one window per call and rejects a batch size above 1; a test checks that a document's output does not depend on its batch companions.
+- **Superseded figure:** the first version of this experiment scored int8 at batch 32 (strict F1 0.9881, 20 leaked characters). That figure is withdrawn.
+- **fp32 is batch-invariant:** 600/600 documents are identical to PyTorch at batch 32.
 
 ### Accuracy on dev (600 documents, standard evaluator)
 
 | Backend | Strict F1 [95% CI] | P | R | Leaked chars / 105,050 | Docs identical to PyTorch |
 |---|---|---:|---:|---:|---:|
 | PyTorch fp32 | 0.9838 [0.981, 0.987] | 0.9721 | 0.9958 | 13 | — |
-| ONNX fp32 | 0.9838 | 0.9721 | 0.9958 | 13 | 600 / 600 |
-| ONNX int8 | 0.9881 [0.986, 0.990] | 0.9810 | 0.9953 | **20** | 479 / 600 |
+| ONNX fp32 (batch 32) | 0.9838 | 0.9721 | 0.9958 | 13 | 600 / 600 |
+| ONNX int8 (batch 1) | 0.9858 [0.983, 0.988] | 0.9769 | 0.9949 | **18** | 502 / 600 |
 
-- **ONNX fp32 is exact:** every span in every document matches PyTorch.
-- **int8 scores *higher* F1 but leaks *more*.**
-  - The F1 gain comes from STAFF false positives falling from 150 to 73: quantisation noise flips many of the "Reply Y" errors that hybrid rule A already removes deliberately (E-007).
-  - The leak comes from PATIENT misses rising from 0 to 6.
-  - F1 alone would rank int8 as better; the privacy metric shows a real regression.
+- **PyTorch and ONNX fp32 leak the same 13 characters:**
+  - 5 in EMAIL, 7 in STAFF and 1 in HOSPITAL;
+  - all from 9 *partly* exposed spans;
+  - no gold span is missed entirely.
+- **int8 leaks 18 characters:**
+  - 6 in PATIENT, 6 in STAFF, 3 in EMAIL and 3 in HOSPITAL;
+  - **one hospital name is missed entirely;**
+  - 3 patient names are partly exposed (truncated boundaries), whereas fp32 exposes no patient name at all.
+- **int8's higher F1 is not an improvement.** It comes from STAFF false positives falling from 150 to 98: quantisation noise flips some of the "Reply Y" errors that hybrid rule A removes deliberately (E-007). Meanwhile PATIENT false positives rise from 19 to 28 and ADDRESS from 4 to 11. On the privacy metric it is a regression.
 
 ### Speed and memory
 
-Measured per document with one document per call (the web-app pattern), over the first 100 dev documents after 5 warm-up documents. Each value is the median of 3 repeats. Each configuration runs in its own process; peak memory is the process's Windows peak working set.
+- **Protocol:**
+  - one document per call (the web-app pattern), over the first 100 dev documents, after 5 warm-up documents;
+  - p50 and p95 by linear interpolation;
+  - 5 rounds, each configuration in a fresh process, in a seeded shuffled order per round;
+  - each value is the median over rounds, with the min–max range across rounds.
+- **Window count:** all 100 timed documents fit one 512-token window (`browser_feasibility.json`: 100 windows).
+- **Memory:** the Windows peak working set of the process. Import and load times are separate.
 
-| Configuration | p50 ms | p95 ms | Peak memory (MB) | Load (s) |
-|---|---:|---:|---:|---:|
-| PyTorch CUDA fp32 (RTX 4050) | 14.4 | 21.5 | 1,301 (+ GPU) | 7.3 |
-| PyTorch CPU fp32, 4 threads | 203.4 | 491.8 | 1,248 | 6.8 |
-| PyTorch CPU fp32, 2 threads | 312.3 | 685.0 | 1,262 | 8.0 |
-| ONNX fp32, 4 threads | 154.7 | 465.9 | 1,220 | 28.5 (cold cache) |
-| ONNX fp32, 2 threads | 234.5 | 694.4 | 1,219 | 4.9 |
-| ONNX int8, 4 threads | 96.7 | 323.9 | 841 | 4.4 |
-| ONNX int8, 2 threads | 152.7 | 457.7 | 843 | 4.5 |
+| Configuration | p50 ms [range] | p95 ms | Peak memory MB | Load s | Imports PyTorch |
+|---|---|---:|---:|---:|---|
+| PyTorch CUDA fp32 (RTX 4050) | 14.7 [13.7–16.3] | 21.7 | 1,300 (+525 GPU) | 5.4 | yes |
+| PyTorch CPU fp32, 4 threads | 207.5 [204.3–215.4] | 509.8 | 1,247 | 5.2 | yes |
+| PyTorch CPU fp32, 2 threads | 304.3 [297.9–308.6] | 721.6 | 1,262 | 5.2 | yes |
+| ONNX fp32, 4 threads | 152.8 [147.4–156.7] | 470.6 | 737 | 1.0 | no |
+| ONNX fp32, 2 threads | 237.7 [219.1–243.6] | 681.0 | 737 | 1.1 | no |
+| ONNX int8, 4 threads | 93.8 [92.1–97.1] | 321.2 | 332 | 0.7 | no |
+| ONNX int8, 2 threads | 145.4 [139.9–145.9] | 474.2 | 331 | 0.7 | no |
 
-- **Load times** are single runs. The 28.5 s value is a cold-cache outlier: the same file loads in 4.9 s in the next process.
-- **Speed-up on CPU at 2 threads** (the configuration closest to a free CPU host): ONNX fp32 is 1.33× faster than PyTorch, and ONNX int8 is 2.05× faster with 0.42 GB less peak memory.
-- **The GPU is still about 10× faster than any CPU configuration.**
-- **p95 is about 3× p50 everywhere:** latency follows document length, and the longest documents need two windows.
+- **Speed-up over PyTorch CPU, from medians** (ranges in brackets are the extremes of per-round values):
+  - ONNX fp32: about 1.3× (1.28× at 2 threads [1.22–1.41], 1.36× at 4 threads);
+  - ONNX int8: about 2.1× (2.09× at 2 threads [2.04–2.21], 2.21× at 4 threads);
+  - int8 vs ONNX fp32: 1.6× (1.64× at 2 threads, 1.63× at 4 threads).
+- **Memory:** dropping PyTorch saves about 0.5 GB (fp32: 737 vs 1,262 MB at 2 threads). int8 needs about a quarter of PyTorch's memory (331 MB).
+- **The GPU is 6.4× (vs int8, 4 threads) to 20.7× (vs PyTorch CPU, 2 threads) faster.**
+- **p95/p50 ratio:** 1.5 on GPU, 2.4–2.5 for PyTorch CPU, 2.9–3.4 for ONNX. Latency grows with document length (attention cost grows with sequence length); multi-window documents play no part in this sample.
 
 ### Browser feasibility (int8, onnxruntime-web WebAssembly backend under Node)
 
 | Threads | p50 ms | p95 ms | Session creation (ms) | Node RSS (MB) | Token agreement with Python ORT |
 |---|---:|---:|---:|---:|---:|
-| 1 (browser default) | 512.3 | 1,407.1 | 559 | 548 | 16,767 / 16,793 |
-| 4 (needs COOP/COEP headers) | 223.4 | 660.9 | 603 | 576 | 16,767 / 16,793 |
+| 1 (browser default) | 470.0 | 1,423.8 | 485 | 537 | 16,767 / 16,793 |
+| 4 (needs COOP/COEP headers) | 224.0 | 682.3 | 477 | 578 | 16,767 / 16,793 |
 
-- **Feasible, but slow:** a 125 MB download, then about 0.5 s per typical document on one thread and up to about 1.4 s for long ones.
-- **The engines differ slightly:** the WebAssembly kernels disagree with ONNX Runtime CPU on 26 of 16,793 tokens (0.15%), so browser predictions would not exactly equal the server's.
-- **Not measured:** network download time, JavaScript tokenisation, WebGPU, or any specific browser (the same engine was run under Node).
+- **Feasible, but slow:** a 125 MB download, then a median of 0.47 s per document on one thread (p95 1.4 s).
+- **Not exactly the server's output:** the WebAssembly runtime (onnxruntime-web 1.31.1) disagrees with Python ONNX Runtime 1.32.0 on 26 of 16,793 tokens (0.15%). Kernel and version differences are confounded.
+- **Node RSS is not tab memory:** it includes Node itself and the model buffer.
+- **Not measured:** network download time, JavaScript tokenisation, WebGPU, or any specific browser.
 
 ### Development history (disclosed)
 
-- **Invalid first check of the refactor.** The first "byte-identical predictions" check compared a stale file with itself. Since M6, `privymed-eval` writes the registry-default RoBERTa run as `transformer_v1_dev`, not `transformer_v1_dev_roberta_s7`. The check was redone on the correct files and the predictions are byte-identical.
-- **Same stale file name elsewhere.** `privymed-errors`, `scripts/ablate_hybrid_offline.py` and the first benchmark run read that stale name. All three were fixed in `3caa9ec`; the ablation results are unchanged.
+- **Invalid first check of the refactor.** The first "byte-identical predictions" check compared a stale file with itself. Since M6, `privymed-eval` writes the registry-default RoBERTa run as `transformer_v1_dev`. The check was redone on the correct files, and three scripts that read the stale name were fixed.
+- **Independent review: 1 critical, 7 important and 11 minor findings, all fixed in `7e568f0`.** Every number above was re-measured from that commit. The review found that:
+  - int8 was batch-dependent (C1);
+  - "6 missed patient names" was wrong: they were truncations (I1);
+  - two claims contradicted the data: "the longest documents need two windows" and "p95 ≈ 3× p50 everywhere" (I2, I3);
+  - the ONNX path still imported PyTorch through `transformers`, inflating its memory by about 0.47 GB (I4);
+  - the dirty check missed `scripts/` (I5);
+  - one report's throughput was corrupted when the laptop slept (I6);
+  - ratios were over-precise for run-to-run variance, which was ±15% between earlier full runs (I7).
 
 ### Interpretation and decision input for M10/M11
 
-- **ONNX fp32 is the safe default for a CPU server.** It gives identical predictions, is about 1.3× faster than PyTorch, and needs no PyTorch install.
-- **int8 halves latency again and is 4× smaller,** but costs 7 leaked characters (6 missed patient names) on dev. It is a size and speed option, not a free win.
-- **Browser inference is possible but not attractive here:** download size, about 0.5 s per document, and a small engine mismatch. Server-side inference is the planned default.
+- **ONNX fp32 is the default for a CPU server.** It matches PyTorch span for span, runs about 1.3× faster, needs no PyTorch, uses about 0.5 GB less memory, and loads in about 1 s.
+- **int8 is a size, memory and speed option, not a free win.** It is 4× smaller, uses a quarter of PyTorch's memory and runs about 2× faster. On dev it leaks 5 more characters and misses one hospital name entirely. It must also run one window per call.
+- **Browser inference is possible but not attractive here:** a 125 MB download, about 0.5 s per document, and output that differs slightly from the server's. Server-side inference is the plan.
 - **These are dev-split numbers.** Any backend used for reported results must be pre-registered before M8.
