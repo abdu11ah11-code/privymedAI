@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuditPage, PolicyPage, PolicySummary, SignIn, UsersPage } from "./Account";
 import type { Example, Me, Mode, RedactResponse, SystemsResponse } from "./api";
-import { getMe, logout, setCsrf } from "./api";
+import { ApiError, getMe, logout, setCsrf } from "./api";
 import { IS_STATIC, getExamples, getSystems, redact, subscribeStatus } from "./backend";
 import { segments } from "./offsets";
 
@@ -50,6 +50,7 @@ export default function App() {
   const [loadStatus, setLoadStatus] = useState<string | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [page, setPage] = useState<Page>("redact");
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => subscribeStatus(setLoadStatus), []);
 
@@ -63,23 +64,39 @@ export default function App() {
       .catch(() => undefined); // 401: not signed in
   }, []);
 
-  const signedIn = (m: Me) => {
-    setMe(m);
-    setCsrf(m.csrf);
-    setPage("redact");
+  const dropSession = (message: string | null) => {
+    setMe(null);
+    setCsrf(null);
     setResult(null);
     setRan(null);
+    setNotice(message);
+  };
+  const signedIn = async (m: Me) => {
+    setCsrf(m.csrf);
+    try {
+      // Review P001-M4: confirm the browser kept the session cookie (embedded frames and
+      // strict privacy settings drop it), otherwise every request would be anonymous.
+      const confirmed = await getMe();
+      setMe(confirmed);
+      setCsrf(confirmed.csrf);
+      setNotice(null);
+      setPage("redact");
+      setResult(null);
+      setRan(null);
+    } catch {
+      dropSession("Your browser did not keep the sign-in cookie. Open the app directly (not embedded in another page) and allow cookies for this site.");
+    }
   };
   const signOut = async () => {
     try {
       await logout();
-    } finally {
-      setMe(null);
-      setCsrf(null);
-      setPage("redact");
-      setResult(null);
-      setRan(null);
+    } catch (e) {
+      setError(`Sign-out failed: ${(e as Error).message}. You are still signed in.`);
+      return;
     }
+    dropSession(null);
+    setText("");
+    setPage("redact");
   };
 
   useEffect(() => {
@@ -100,14 +117,25 @@ export default function App() {
     try {
       const key = { text, system, mode, indexed };
       const r = await redact(key);
+      if (me && !r.policy_applied) {
+        // Review P001-I1: never show an unaudited result under the policy banner.
+        dropSession("Your session ended. Sign in again to redact under your institute's policy.");
+        setPage("signin");
+        return;
+      }
       setResult(r);
       setRan(key);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401 && me) {
+        dropSession("Your session expired. Sign in again.");
+        setPage("signin");
+        return;
+      }
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
-  }, [text, system, mode, indexed, busy]);
+  }, [text, system, mode, indexed, busy, me]);
 
   const onKey = (e: React.KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") void run();
@@ -197,7 +225,8 @@ export default function App() {
           : "Text is processed in memory for this request and not stored or logged."}
       </div>
 
-      {page === "signin" && <SignIn onSignedIn={signedIn} />}
+      {notice && <div className="error" role="alert">{notice}</div>}
+      {page === "signin" && <SignIn onSignedIn={(m) => void signedIn(m)} />}
       {page === "policy" && me && <PolicyPage onSaved={(policy) => setMe({ ...me, policy })} />}
       {page === "users" && me && <UsersPage me={me} />}
       {page === "audit" && me && <AuditPage mine={false} />}

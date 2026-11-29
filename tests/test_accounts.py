@@ -161,10 +161,9 @@ def test_wrong_password_and_rate_limit(client: TestClient) -> None:
         assert r.status_code == 401
     r = client.post("/api/auth/login", json={"username": "sana", "password": PW})
     assert r.status_code == 429  # blocked even with the right password
-    assert (
-        client.post("/api/auth/login", json={"username": "nobody", "password": PW}).status_code
-        == 401
-    )
+    # another username from the same address is not blocked by sana's failures
+    other = client.post("/api/auth/login", json={"username": "bilal", "password": PW})
+    assert other.status_code == 200
 
 
 def test_passwords_hashed_with_argon2_and_validated(db: AccountStore) -> None:

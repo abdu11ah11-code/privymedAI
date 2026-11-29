@@ -65,6 +65,7 @@ Optional sign-in for institutes, in the server app only. The free static demo ha
   - a **user** redacts under that policy and can't change it.
   - Anonymous use of the demo is unchanged.
 - **Policy:** for a signed-in user, the institute's policy overrides whatever the request asks for. Types that are switched off are left in the text. **PATIENT and STAFF can never be switched off** (owner decision).
+- **Enforcement scope:** with `PRIVYMED_REQUIRE_LOGIN=1` (required for institute deployments), anonymous redaction is refused. Without it (the public demo), the policy governs only signed-in requests. An expired or invalid session always gets 401, never a silent anonymous result; responses say `policy_applied`.
 - **Audit:** every signed-in redaction records who, when, system, mode, the number of characters and the entity counts. No database column can hold document text. A test searches the raw database bytes for submitted text and passwords.
 - **Security:**
   - Argon2id password hashes;
@@ -72,7 +73,10 @@ Optional sign-in for institutes, in the server app only. The free static demo ha
   - an HttpOnly, SameSite=Strict cookie scoped to `/api`, made `Secure` with `PRIVYMED_SECURE_COOKIES=1` behind HTTPS;
   - a per-session CSRF token on every state-changing request;
   - 5 failed sign-ins per username and address within 15 minutes, then a block;
-  - strict isolation between institutes (an admin can't see or change another institute's users).
+  - strict isolation between institutes (an admin can't see or change another institute's users, policy or audit);
+  - Argon2id at 19 MiB, t=2, p=1, at most 2 verifications at once, and a 60-minute idle timeout;
+  - admin actions recorded with fixed action names.
+- **Threat model and accepted risks:** [`THREAT_MODEL.md`](THREAT_MODEL.md). Behind a reverse proxy, set `PRIVYMED_FORWARDED_ALLOW_IPS` so sign-in limits use the real client address.
 - **Accounts:** there is no public sign-up. Create accounts with:
   ```powershell
   uv run privymed-admin create-institute "Margalla Teaching Hospital"

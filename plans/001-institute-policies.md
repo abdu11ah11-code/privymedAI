@@ -1,6 +1,6 @@
 # 001 — Institute accounts with redaction policies
 
-- Status: IN PROGRESS: built on 2026-11-30 at the owner's request (before M8/M12); independent review pending
+- Status: DONE (2026-11-30, built at the owner's request before M8/M12). Independent security review: 0 critical, 4 important, 9 minor, all fixed or documented as accepted risks (`docs/THREAT_MODEL.md`)
 - Decision: PATIENT and STAFF are always redacted (the owner's open question; the recommended default was taken)
 - Scope note: server app only, since the free static Space has no server for accounts
 - Idea from: owner, 2026-11-29 (O1 in `IDEAS.md`; Option A chosen)
@@ -45,7 +45,7 @@ Two kinds of accounts, scoped to an **institute**:
 
 ## Approach (steps)
 
-1. **Data model** (SQLite via SQLAlchemy):
+1. **Data model** (SQLite with the standard-library `sqlite3` module and parameterised queries; SQLAlchemy was planned but turned out to be unnecessary):
    - `institutes`;
    - `users` (role admin/user, `institute_id`, Argon2 hash);
    - `policies` (one per institute);

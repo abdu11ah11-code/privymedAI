@@ -1,6 +1,7 @@
 // Account screens for the server app (plan 001): sign-in, institute policy, users, audit.
 import { useEffect, useState } from "react";
 import {
+  type AdminEvent,
   type AuditRow,
   type Me,
   type Mode,
@@ -9,6 +10,7 @@ import {
   addUser,
   deleteUser,
   getActivity,
+  getAdminEvents,
   getAudit,
   getPolicy,
   getUsers,
@@ -220,9 +222,11 @@ export function UsersPage({ me }: { me: Me }) {
 
 export function AuditPage({ mine }: { mine: boolean }) {
   const [rows, setRows] = useState<AuditRow[] | null>(null);
+  const [events, setEvents] = useState<AdminEvent[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     (mine ? getActivity() : getAudit()).then(setRows).catch((e: Error) => setMsg(e.message));
+    if (!mine) getAdminEvents().then(setEvents).catch(() => undefined);
   }, [mine]);
   return (
     <section className="card">
@@ -248,6 +252,26 @@ export function AuditPage({ mine }: { mine: boolean }) {
             ))}
           </tbody>
         </table>
+      )}
+      {!mine && events.length > 0 && (
+        <>
+          <h3>Admin actions</h3>
+          <table className="table">
+            <thead>
+              <tr><th>When (UTC)</th><th>By</th><th>Action</th><th>Target user id</th></tr>
+            </thead>
+            <tbody>
+              {events.map((ev, i) => (
+                <tr key={i}>
+                  <td>{ev.at.replace("T", " ").slice(0, 19)}</td>
+                  <td>{ev.actor ?? "(deleted)"}</td>
+                  <td>{ev.action.replace("_", " ")}</td>
+                  <td>{ev.target_id ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
     </section>
   );

@@ -68,6 +68,9 @@ SECURITY_HEADERS = [
     ),
 ]
 SystemName = Literal["hybrid", "onnx", "regex"]
+# Institute deployments: refuse anonymous redaction so the policy and the audit cannot be
+# bypassed by simply not signing in (review P001-I4). Off for the public demo.
+REQUIRE_LOGIN = os.environ.get("PRIVYMED_REQUIRE_LOGIN", "0") == "1"
 DEFAULT_SYSTEM: SystemName = "hybrid"
 
 Scope = MutableMapping[str, Any]
@@ -274,6 +277,7 @@ class RedactResponse(BaseModel):
     replacements: list[ReplacementOut]
     counts: dict[str, int]
     timing_ms: dict[str, float]
+    policy_applied: bool = False  # True when a signed-in institute policy decided the result
 
 
 # ------------------------------------------------------------------ app
@@ -361,6 +365,12 @@ def redact(req: RedactRequest, request: Request) -> RedactResponse:
     # Signed in (plan 001): the institute's policy decides system, mode and entity types,
     # whatever the request says, and every redaction is audited (counts only).
     sess = auth_routes.session_of(request)
+    if sess is None and request.cookies.get(auth_routes.COOKIE):
+        # Review P001-I1: an expired/revoked session must not silently become anonymous
+        # (which would skip the institute policy and the audit).
+        raise HTTPException(401, "session expired; sign in again")
+    if sess is None and REQUIRE_LOGIN:  # review P001-I4: institute deployments
+        raise HTTPException(401, "sign in required")
     allowed: set[str] | None = None
     if sess is not None:
         user, csrf = sess
@@ -410,6 +420,7 @@ def redact(req: RedactRequest, request: Request) -> RedactResponse:
         ],
         counts=result.counts,
         timing_ms={"detect": round((t1 - t0) * 1000, 2), "redact": round((t2 - t1) * 1000, 2)},
+        policy_applied=sess is not None,
     )
 
 
@@ -430,6 +441,9 @@ def main() -> None:
         host=os.environ.get("PRIVYMED_HOST", "127.0.0.1"),
         port=int(os.environ.get("PRIVYMED_PORT", "8000")),
         access_log=False,  # PrivacyGuard logs method, path (no query), status, duration
+        # Behind a reverse proxy, trust X-Forwarded-For only from it (sign-in rate limits use
+        # the client address): set PRIVYMED_FORWARDED_ALLOW_IPS to the proxy's address.
+        forwarded_allow_ips=os.environ.get("PRIVYMED_FORWARDED_ALLOW_IPS", "127.0.0.1"),
     )
 
 

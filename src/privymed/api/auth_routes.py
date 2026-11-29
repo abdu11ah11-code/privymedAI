@@ -2,26 +2,29 @@
 
 Mounted by ``privymed.api.app``. The database path is ``PRIVYMED_DB`` (default
 ``data/app/privymed.db``, git-ignored). Accounts are created with ``privymed-admin``.
+Threat model and accepted risks: docs/THREAT_MODEL.md.
 
 Endpoints (all under /api):
-  POST   /auth/login            {username, password} -> session cookie + CSRF token
+  POST   /auth/login              {username, password} -> session cookie + CSRF token
   POST   /auth/logout
-  GET    /me                    the signed-in user, their institute's policy, CSRF token
-  GET    /me/activity           the user's own redactions (counts only)
-  GET    /institute/policy      (admin)
-  PUT    /institute/policy      (admin) labels / mode / system / indexed
-  GET    /institute/users       (admin)
-  POST   /institute/users       (admin) {username, password, role}
-  DELETE /institute/users/{id}  (admin; not yourself)
-  GET    /institute/audit       (admin; counts only)
+  GET    /me                      the signed-in user, their institute's policy, CSRF token
+  GET    /me/activity             the user's own redactions (counts only)
+  GET    /institute/policy        (admin)
+  PUT    /institute/policy        (admin) labels / mode / system / indexed
+  GET    /institute/users         (admin)
+  POST   /institute/users         (admin) {username, password, role}
+  DELETE /institute/users/{id}    (admin; not yourself)
+  GET    /institute/audit         (admin; redactions, counts only)
+  GET    /institute/admin-events  (admin; policy and user changes)
 
 State-changing requests from a signed-in session need the ``X-CSRF-Token`` header.
-Passwords, tokens and request bodies are never logged.
+Passwords, tokens, usernames of failed sign-ins and request bodies are never logged.
 """
 
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +33,7 @@ from pydantic import BaseModel
 
 from privymed.api.accounts import (
     SESSION_HOURS,
+    AccountError,
     AccountStore,
     LoginLimiter,
     Policy,
@@ -43,14 +47,21 @@ log = get_logger(__name__)
 COOKIE = "privymed_session"
 router = APIRouter(prefix="/api")
 _store: AccountStore | None = None
+_store_lock = threading.Lock()
 limiter = LoginLimiter()
+# Review P001-I2: password hashing is deliberately expensive; at most this many sign-in
+# attempts are verified at once, others get 503 instead of queueing unbounded work.
+_login_slots = threading.BoundedSemaphore(int(os.environ.get("PRIVYMED_LOGIN_CONCURRENT", "2")))
+LOGIN_WAIT_S = 5.0
 
 
 def store() -> AccountStore:
     global _store
     if _store is None:
-        path = os.environ.get("PRIVYMED_DB") or str(find_repo_root() / "data/app/privymed.db")
-        _store = AccountStore(Path(path))
+        with _store_lock:
+            if _store is None:
+                default = str(find_repo_root() / "data/app/privymed.db")
+                _store = AccountStore(Path(os.environ.get("PRIVYMED_DB") or default))
     return _store
 
 
@@ -62,6 +73,11 @@ def set_store(s: AccountStore | None) -> None:
 
 def session_of(request: Request) -> tuple[User, str] | None:
     return store().session(request.cookies.get(COOKIE))
+
+
+def stale_cookie(request: Request) -> bool:
+    """A session cookie is present but no longer valid (expired, revoked, user deleted)."""
+    return bool(request.cookies.get(COOKIE)) and session_of(request) is None
 
 
 def check_csrf(request: Request, csrf: str) -> None:
@@ -114,16 +130,24 @@ def _me(user: User, csrf: str) -> dict[str, Any]:
 
 @router.post("/auth/login")
 def login(body: Login, request: Request, response: Response) -> dict[str, Any]:
-    client = request.client.host if request.client else "-"
-    key = f"{body.username.lower()}|{client}"
-    if limiter.blocked(key):
+    address = request.client.host if request.client else "-"
+    username = body.username.strip().lower()[:64]
+    if limiter.blocked(username, address):
         raise HTTPException(429, "too many failed sign-ins; try again in 15 minutes")
-    user = store().authenticate(body.username.lower(), body.password)
+    if not _login_slots.acquire(timeout=LOGIN_WAIT_S):
+        raise HTTPException(503, "sign-in busy, please retry")
+    try:
+        user = store().authenticate(username, body.password)
+    finally:
+        _login_slots.release()
     if user is None:
-        limiter.failed(key)
+        limiter.failed(username, address)
         log.info("sign-in failed")  # no username: it may be a mistyped password
         raise HTTPException(401, "wrong username or password")
-    limiter.succeeded(key)
+    limiter.succeeded(username, address)
+    old = request.cookies.get(COOKIE)
+    if old:  # review P001-M2: a new sign-in ends this browser's previous session
+        store().end_session(old)
     token, csrf = store().create_session(user)
     response.set_cookie(
         COOKIE,
@@ -150,9 +174,11 @@ def logout(request: Request, response: Response) -> dict[str, bool]:
 
 
 @router.get("/me")
-def me(request: Request) -> dict[str, Any]:
+def me(request: Request, response: Response) -> dict[str, Any]:
     sess = session_of(request)
     if sess is None:
+        if request.cookies.get(COOKIE):
+            response.delete_cookie(COOKIE, path="/api")
         raise HTTPException(401, "not signed in")
     return _me(*sess)
 
@@ -172,8 +198,9 @@ def put_policy(body: PolicyIn, user: User = Depends(admin)) -> dict[str, Any]:  
     try:
         policy = Policy(tuple(body.labels), body.mode, body.system, body.indexed)
         saved = store().set_policy(user.institute_id, policy, by=user.id)
-    except ValueError as exc:
+    except AccountError as exc:
         raise HTTPException(422, str(exc)) from None
+    store().admin_event(user, "policy_updated")
     log.info("policy updated institute_id=%d by user_id=%d", user.institute_id, user.id)
     return saved.to_dict()
 
@@ -186,11 +213,11 @@ def list_users(user: User = Depends(admin)) -> list[dict[str, Any]]:  # noqa: B0
 @router.post("/institute/users")
 def add_user(body: NewUser, user: User = Depends(admin)) -> dict[str, Any]:  # noqa: B008
     try:
-        uid = store().create_user(
-            user.institute_id, body.username.lower(), body.password, body.role
-        )
-    except ValueError as exc:
+        username = body.username.strip().lower()
+        uid = store().create_user(user.institute_id, username, body.password, body.role)
+    except AccountError as exc:
         raise HTTPException(422, str(exc)) from None
+    store().admin_event(user, "user_created", uid)
     log.info("user created user_id=%d by user_id=%d", uid, user.id)
     return {"id": uid}
 
@@ -201,9 +228,15 @@ def remove_user(user_id: int, user: User = Depends(admin)) -> dict[str, bool]:  
         raise HTTPException(422, "you cannot delete your own account")
     if not store().delete_user(user.institute_id, user_id):
         raise HTTPException(404, "no such user in your institute")
+    store().admin_event(user, "user_deleted", user_id)
     return {"ok": True}
 
 
 @router.get("/institute/audit")
 def institute_audit(user: User = Depends(admin)) -> list[dict[str, Any]]:  # noqa: B008
     return store().audit(user.institute_id)
+
+
+@router.get("/institute/admin-events")
+def institute_admin_events(user: User = Depends(admin)) -> list[dict[str, Any]]:  # noqa: B008
+    return store().admin_events(user.institute_id)
