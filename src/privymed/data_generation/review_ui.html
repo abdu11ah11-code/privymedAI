@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PrivyMed — test-OOD review</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#5f6b7a; --border:#dfe3e8; --accent:#2f5fd0;
+    --PATIENT:#ffd8d8; --STAFF:#ffe7c7; --DATE:#e0f1ff; --PHONE:#dcf5e3; --EMAIL:#ece2ff;
+    --CNIC:#ffe0f0; --ID:#e3e7ee; --ADDRESS:#fff3c4; --HOSPITAL:#d9f3f3; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#11151b; --card:#1a2029; --text:#e6eaf0; --muted:#9aa5b4;
+    --border:#2c3542; --accent:#6e93ff; --PATIENT:#5a2626; --STAFF:#5a3d17; --DATE:#173a57; --PHONE:#17432a;
+    --EMAIL:#36275c; --CNIC:#56213d; --ID:#333c4a; --ADDRESS:#4d4214; --HOSPITAL:#154444; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  header { position:sticky; top:0; background:var(--card); border-bottom:1px solid var(--border); padding:10px 18px;
+    display:flex; gap:14px; align-items:center; flex-wrap:wrap; z-index:2; }
+  header h1 { font-size:16px; margin:0; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); }
+  .mode-blind { background:#7a4fd1; color:#fff; border:0; }
+  main { display:grid; grid-template-columns: 1fr 340px; gap:16px; padding:16px 18px; max-width:1400px; margin:0 auto; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; }
+  #text { white-space:pre-wrap; word-break:break-word; font:15px/1.9 ui-monospace, Consolas, monospace; }
+  mark { color:inherit; border-radius:3px; padding:1px 0; cursor:pointer; }
+  mark.flag { background:transparent !important; outline:2px dashed #d64545; }
+  mark.sel { outline:2px solid var(--accent); }
+  button { font:inherit; border:1px solid var(--border); background:transparent; color:var(--text); border-radius:7px;
+    padding:5px 11px; cursor:pointer; }
+  button.primary { background:var(--accent); border:0; color:#fff; font-weight:600; }
+  button:disabled { opacity:.45; cursor:default; }
+  .labels { display:flex; gap:5px; flex-wrap:wrap; margin:8px 0; }
+  .labels button { font-size:13px; padding:3px 8px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  ul { padding-left:18px; margin:6px 0; } li { margin:2px 0; font-size:14px; }
+  .err { color:#c0392b; font-size:14px; min-height:20px; }
+  kbd { border:1px solid var(--border); border-radius:4px; padding:0 4px; font-size:12px; }
+  details { font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Test-OOD review</h1>
+  <span id="mode" class="pill"></span>
+  <span id="progress" class="muted"></span>
+  <span id="docinfo" class="muted"></span>
+  <span style="flex:1"></span>
+  <button id="prev">← Prev</button>
+  <button id="next">Next →</button>
+</header>
+<main>
+  <section class="card">
+    <div id="intro" class="muted"></div>
+    <div id="text" aria-label="Note text"></div>
+  </section>
+  <aside class="card">
+    <div id="selbox">
+      <strong>Selected</strong> <span id="seltext" class="muted">— select text or click a highlight</span>
+      <div class="labels" id="labelbtns"></div>
+      <div class="row">
+        <button id="del">Remove span <kbd>Del</kbd></button>
+        <button id="accept">Accept flag <kbd>A</kbd></button>
+        <button id="dismiss">Dismiss flag <kbd>X</kbd></button>
+      </div>
+    </div>
+    <hr />
+    <div><strong>Open flags:</strong> <span id="openflags">0</span></div>
+    <div><strong>Spans:</strong></div>
+    <ul id="spanlist"></ul>
+    <div class="err" id="err"></div>
+    <div class="row">
+      <button class="primary" id="save">Save &amp; next <kbd>Enter</kbd></button>
+      <button id="reject">Reject note…</button>
+    </div>
+    <hr />
+    <details>
+      <summary>Annotation rules (short)</summary>
+      <ul>
+        <li><b>PATIENT / STAFF:</b> the name only, without titles (Dr., Mrs.). Partial mentions ("Mrs. Khan", "Ayesha") count.</li>
+        <li><b>DATE:</b> full and partial calendar dates ("12 March", "March 2024"); not times, weekdays alone, durations or "yesterday".</li>
+        <li><b>PHONE / EMAIL / CNIC / ID:</b> the value only, not the field label ("MRN:").</li>
+        <li><b>ADDRESS:</b> street, locality, city of a person's address. <b>HOSPITAL:</b> named hospital/clinic/lab.</li>
+        <li>Generic roles ("the nurse", "his brother") are <i>not</i> PII. Reject a note only if it is unusable.</li>
+        <li>Full guide: <code>docs/ANNOTATION_GUIDE.md</code>.</li>
+      </ul>
+      <p class="muted">Keys: <kbd>1</kbd>–<kbd>9</kbd> label the selection, <kbd>A</kbd>/<kbd>X</kbd> accept/dismiss a flag,
+        <kbd>Del</kbd> remove, <kbd>Enter</kbd> save &amp; next.</p>
+    </details>
+  </aside>
+</main>
+<script>
+const LABELS = ["PATIENT","STAFF","DATE","PHONE","EMAIL","CNIC","ID","ADDRESS","HOSPITAL"];
+let state, order = [], idx = 0, doc = null, spans = [], flags = [], decisions = {}, blindMode = false;
+let selected = null; // {kind:"span"|"flag"|"range", i, start, end}  (UTF-16 offsets)
+let started = 0;
+
+// Offsets: the server uses Python code points, the page UTF-16 code units.
+const cpToU16 = (t, cp) => { let u = 0, c = 0; for (const ch of t) { if (c === cp) return u; u += ch.length; c++; } return u; };
+const u16ToCp = (t, u) => [...t.slice(0, u)].length;
+
+async function api(path, body) {
+  const res = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {});
+  const data = await res.json();
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : res.statusText);
+  return data;
+}
+
+async function loadState() {
+  state = await api("/api/state");
+  const blindTodo = state.blind.filter(id => !(state.records[id] && state.records[id].blind_spans));
+  blindMode = blindTodo.length > 0;
+  order = blindMode ? state.blind : state.order;
+  const todo = blindMode ? blindTodo : state.order.filter(id => !(state.records[id] && state.records[id].status));
+  idx = Math.max(0, order.indexOf(todo[0] ?? order[order.length - 1]));
+}
+
+async function openDoc(i) {
+  idx = Math.max(0, Math.min(order.length - 1, i));
+  doc = await api(`/api/doc/${order[idx]}`);
+  const rec = doc.record || {};
+  if (blindMode) { spans = (rec.blind_spans || []).map(s => toU16(s)); flags = []; decisions = {}; }
+  else {
+    spans = (rec.spans || doc.planted).map(s => toU16(s));
+    flags = doc.flags.map(f => ({start: cpToU16(doc.text, f.start), end: cpToU16(doc.text, f.end), label: f.label, reasons: f.reasons}));
+    decisions = rec.flag_decisions || {};
+  }
+  selected = null; started = performance.now(); setErr("");
+  render();
+}
+const toU16 = ([s, e, l]) => ({start: cpToU16(doc.text, s), end: cpToU16(doc.text, e), label: l});
+
+function render() {
+  const s = state.status;
+  document.getElementById("mode").textContent = blindMode ? "BLIND sample — label from scratch" : "Review";
+  document.getElementById("mode").className = "pill" + (blindMode ? " mode-blind" : "");
+  document.getElementById("progress").textContent = blindMode
+    ? `blind ${s.blind_done}/${s.blind_total}` : `reviewed ${s.reviewed}/${s.docs}`;
+  document.getElementById("docinfo").textContent = `${doc.doc_id} · ${doc.style} · ${idx + 1}/${order.length}`;
+  document.getElementById("intro").textContent = blindMode
+    ? "Blind sample: nothing is pre-marked. Select every piece of PII and press its label key."
+    : "Solid = labelled. Dashed red = flagged candidate: accept (A) or dismiss (X) every one before saving.";
+  // Build marks: spans + open flags (dismissed/accepted flags are not shown as flags).
+  const marks = spans.map((sp, i) => ({...sp, kind:"span", i}));
+  flags.forEach((f, i) => { if (!decisions[i]) marks.push({...f, kind:"flag", i}); });
+  marks.sort((a, b) => a.start - b.start || b.end - a.end);
+  const el = document.getElementById("text"); el.innerHTML = "";
+  let pos = 0;
+  const plain = (a, b) => { if (b > a) { const n = document.createElement("span"); n.dataset.s = a; n.textContent = doc.text.slice(a, b); el.appendChild(n); } };
+  for (const m of marks) {
+    if (m.start < pos) continue; // overlapping flag hidden until the span is resolved
+    plain(pos, m.start);
+    const n = document.createElement("mark");
+    n.dataset.s = m.start; n.textContent = doc.text.slice(m.start, m.end);
+    n.className = m.kind === "flag" ? "flag" : "";
+    n.style.background = `var(--${m.label})`;
+    n.title = m.kind === "flag" ? `flag: ${m.label} (${m.reasons.join(", ")})` : m.label;
+    if (selected && selected.kind === m.kind && selected.i === m.i) n.classList.add("sel");
+    n.onclick = (e) => { e.stopPropagation(); selected = {kind:m.kind, i:m.i, start:m.start, end:m.end}; render(); };
+    el.appendChild(n); pos = m.end;
+  }
+  plain(pos, doc.text.length);
+  const open = flags.filter((_, i) => !decisions[i]).length;
+  document.getElementById("openflags").textContent = open;
+  document.getElementById("spanlist").innerHTML = spans.slice().sort((a, b) => a.start - b.start)
+    .map(sp => `<li><b>${sp.label}</b> ${escapeHtml(doc.text.slice(sp.start, sp.end))}</li>`).join("");
+  document.getElementById("seltext").textContent = selected
+    ? `${selected.kind}: “${doc.text.slice(selected.start, selected.end)}”` : "— select text or click a highlight";
+  document.getElementById("accept").disabled = !(selected && selected.kind === "flag");
+  document.getElementById("dismiss").disabled = !(selected && selected.kind === "flag");
+  document.getElementById("del").disabled = !(selected && selected.kind === "span");
+  document.getElementById("reject").style.display = blindMode ? "none" : "";
+  document.getElementById("save").disabled = !blindMode && open > 0;
+  document.getElementById("prev").disabled = idx === 0;
+  document.getElementById("next").disabled = idx >= order.length - 1;
+}
+const escapeHtml = (t) => t.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const setErr = (m) => { document.getElementById("err").textContent = m; };
+
+function offsetOf(node, off) {
+  const host = node.nodeType === 3 ? node.parentElement : node;
+  return host && host.dataset.s !== undefined ? Number(host.dataset.s) + (node.nodeType === 3 ? off : 0) : null;
+}
+document.getElementById("text").addEventListener("mouseup", () => {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed) return;
+  const r = sel.getRangeAt(0);
+  let a = offsetOf(r.startContainer, r.startOffset), b = offsetOf(r.endContainer, r.endOffset);
+  if (a === null || b === null) return;
+  if (a > b) [a, b] = [b, a];
+  while (a < b && /\s/.test(doc.text[a])) a++;
+  while (b > a && /[\s.,;:]/.test(doc.text[b - 1])) b--;
+  if (b > a) { selected = {kind:"range", start:a, end:b}; render(); }
+});
+
+function overlapsSpan(a, b, except = -1) { return spans.some((sp, i) => i !== except && a < sp.end && sp.start < b); }
+
+function applyLabel(label) {
+  if (!selected) return;
+  setErr("");
+  if (selected.kind === "span") { spans[selected.i].label = label; }
+  else {
+    const {start, end} = selected;
+    if (overlapsSpan(start, end)) { setErr("Overlaps an existing span — remove or relabel that one first."); return; }
+    spans.push({start, end, label});
+    if (selected.kind === "flag") decisions[selected.i] = "accepted";
+    window.getSelection().removeAllRanges();
+  }
+  selected = null; render();
+}
+function decideFlag(accept) {
+  if (!selected || selected.kind !== "flag") return;
+  if (accept) { applyLabel(flags[selected.i].label); return; }
+  decisions[selected.i] = "dismissed"; selected = null; render();
+}
+function removeSpan() {
+  if (!selected || selected.kind !== "span") return;
+  spans.splice(selected.i, 1); selected = null; render();
+}
+const payloadSpans = () => spans.map(sp => [u16ToCp(doc.text, sp.start), u16ToCp(doc.text, sp.end), sp.label]);
+
+async function save(status = "accepted", reason = "") {
+  const seconds = (performance.now() - started) / 1000;
+  const body = blindMode ? {blind_spans: payloadSpans(), seconds}
+    : {status, reason, spans: payloadSpans(), flag_decisions: decisions, seconds};
+  try {
+    const r = await api(`/api/doc/${doc.doc_id}`, body);
+    state.status = r.status;
+    state.records[doc.doc_id] = {...(state.records[doc.doc_id] || {}), ...(blindMode ? {blind_spans: body.blind_spans} : {status})};
+  } catch (e) { setErr("Not saved: " + e.message); return; }
+  if (blindMode && state.status.blind_done >= state.status.blind_total) { await loadState(); await openDoc(idx); return; }
+  if (idx < order.length - 1) await openDoc(idx + 1); else { setErr("All notes in this list are done."); render(); }
+}
+
+LABELS.forEach((l, i) => {
+  const b = document.createElement("button");
+  b.textContent = `${i + 1} ${l}`; b.style.background = `var(--${l})`; b.onclick = () => applyLabel(l);
+  document.getElementById("labelbtns").appendChild(b);
+});
+document.getElementById("del").onclick = removeSpan;
+document.getElementById("accept").onclick = () => decideFlag(true);
+document.getElementById("dismiss").onclick = () => decideFlag(false);
+document.getElementById("save").onclick = () => save();
+document.getElementById("reject").onclick = () => { const r = prompt("Why reject this note? (unrealistic, broken, ...)"); if (r) save("rejected", r); };
+document.getElementById("prev").onclick = () => openDoc(idx - 1);
+document.getElementById("next").onclick = () => openDoc(idx + 1);
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  if (/^[1-9]$/.test(e.key)) { applyLabel(LABELS[Number(e.key) - 1]); e.preventDefault(); }
+  else if (e.key === "a" || e.key === "A") decideFlag(true);
+  else if (e.key === "x" || e.key === "X") decideFlag(false);
+  else if (e.key === "Delete" || e.key === "Backspace") { removeSpan(); e.preventDefault(); }
+  else if (e.key === "Enter" && !document.getElementById("save").disabled) { save(); e.preventDefault(); }
+});
+loadState().then(() => openDoc(idx)).catch(e => setErr("Cannot load: " + e.message));
+</script>
+</body>
+</html>
