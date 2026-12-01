@@ -31,6 +31,7 @@ _Last updated: 2026-11-29 (end of Milestone 10)_
 - **Milestone 6** — error analysis and hybrid (dev only, E-007): RoBERTa misses no dev span; 129/146 of its false positives are the "Y" in "Reply Y". Hybrid (RoBERTa + standalone-letter name filter + containing regex snap + regex additions): strict F1 0.994 [0.992, 0.996], 8 leaked characters (RoBERTa alone 0.984, 13). Pre-registered in `configs/selected_models.yaml`. Independent review: 0 critical, 3 important, minors — all fixed.
 - **Milestone 7** — redaction engine (`docs/REDACTION.md`, E-008): mask / label / surrogate modes; text outside spans preserved byte-for-byte (property-tested); on dev gold spans 0 contract failures, 0 residual values or words in every mode, 2 surrogate date fallbacks. Independent review: 3 critical, 4 important, 10 minor — all fixed.
 - **Milestone 9** — ONNX (`docs/ONNX.md`, E-009, dev, clean commit `7e568f0`): ONNX fp32 identical to PyTorch on all 600 dev documents, ~1.3x faster on CPU, 737 vs 1,262 MB peak memory without PyTorch; int8 4x smaller (125 MB), ~2.1x faster, 331 MB, but 18 vs 13 leaked characters (one hospital missed) despite higher F1, and batch-dependent (runs one window per call); browser WASM int8 p50 0.47 s/doc (1 thread). Independent review: 1 critical, 7 important, 11 minor — all fixed.
+- **Plan 002 (web redesign phase 5)** — five server-enforced roles, sign-in by email, forced first-login password change, institutional applications with operator approval (`docs/WEB.md`, `docs/THREAT_MODEL.md`). Independent review (ECC security, Python and React reviewers): 0 critical, 6 important, 16 minor — fixed or documented as accepted risks. The new screens are NOT VERIFIED in a real browser or with a screen reader.
 - **Milestone 10** — web application (`docs/WEB.md`): FastAPI + React, hybrid on ONNX (600/600 dev documents identical to the PyTorch hybrid, E-010), mask / label / surrogate modes; no request text in logs, errors or caches (exception firewall tested with a real uvicorn server). Independent review: 1 critical, 4 important, 10 minor — all fixed.
 
 ## Dataset status — v1 (frozen)
@@ -53,13 +54,13 @@ _Last updated: 2026-11-29 (end of Milestone 10)_
 - Ages > 89 are not annotated (out of schema).
 
 ## Tests
-- 727 passed, 3 skipped (Python); 6 passed (frontend, vitest) (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
+- 813 passed, 3 skipped (Python); 15 passed (frontend, vitest) (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
 
 ## Model status
 - Regex, Presidio, 9 transformer checkpoints and the Qwen LLM and the hybrid evaluated on dev only. Checkpoints in `models/` (git-ignored; reproducible with `bash scripts/run_m4_grid.sh`). Test splits untouched.
 
 ## Deployment status
-- NOT IMPLEMENTED.
+- Static Space (in-browser inference) and public model repo live (Milestone 11, `docs/DEPLOY.md`); a full run in a real browser is NOT VERIFIED until the owner checks it.
 
 ## Next task
 - **Milestone 2b — owner review (in progress):** 199 test-OOD drafts and 315 flags are ready. Run `uv run privymed-review serve` (http://127.0.0.1:8765): 20 blind notes first, then every note. Instructions: `docs/OOD.md`. Then `uv run privymed-review freeze`.

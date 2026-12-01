@@ -25,7 +25,7 @@ def db(tmp_path: Path) -> Iterator[AccountStore]:
     a = s.create_institute("Margalla Teaching Hospital")
     b = s.create_institute("Indus Valley Clinic")
     s.create_user(a, "sana", PW, "admin")
-    s.create_user(a, "bilal", PW, "user")
+    s.create_user(a, "bilal", PW, "researcher")
     s.create_user(b, "omar", PW, "admin")
     auth_routes.set_store(s)
     auth_routes.limiter.failures.clear()
@@ -170,11 +170,11 @@ def test_passwords_hashed_with_argon2_and_validated(db: AccountStore) -> None:
     row = db._q("SELECT password_hash FROM users WHERE username = 'sana'")[0]
     assert row["password_hash"].startswith("$argon2id$")
     with pytest.raises(ValueError):
-        db.create_user(1, "short", "123", "user")
+        db.create_user(1, "short", "123", "researcher")
     with pytest.raises(ValueError):
-        db.create_user(1, "Bad Name", PW, "user")
+        db.create_user(1, "Bad Name", PW, "researcher")
     with pytest.raises(ValueError):
-        db.create_user(1, "sana", PW, "user")  # duplicate
+        db.create_user(1, "sana", PW, "researcher")  # duplicate
 
 
 # ------------------------------------------------------------------ admin flows
@@ -182,7 +182,9 @@ def test_admin_manages_users_and_sees_audit(client: TestClient) -> None:
     csrf = sign_in(client, "sana")
     h = {"x-csrf-token": csrf}
     r = client.post(
-        "/api/institute/users", json={"username": "nida", "password": PW, "role": "user"}, headers=h
+        "/api/institute/users",
+        json={"username": "nida", "password": PW, "role": "researcher"},
+        headers=h,
     )
     assert r.status_code == 200
     me_id = client.get("/api/me").json()["user"]["id"]

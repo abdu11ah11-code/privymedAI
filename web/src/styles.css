@@ -238,3 +238,11 @@ textarea { min-height: 240px; resize: vertical; font: 14px/1.6 var(--mono); }
 
 /* a badge in a vertical stack keeps its own width */
 .stack > .badge, .narrow > .badge { align-self: flex-start; }
+
+/* application wizard: step indicator (plan 002) */
+.steps { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s2); padding: 0; margin: 0 0 var(--s5); counter-reset: none; }
+.steps li { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-3); padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); }
+.steps .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: var(--surface-2); font-size: 12px; font-weight: 600; }
+.steps li.on { color: var(--text); border-color: var(--accent); font-weight: 560; }
+.steps li.on .n { background: var(--accent); color: var(--accent-text); }
+.steps li.done .n { background: var(--success-soft); color: var(--success); }

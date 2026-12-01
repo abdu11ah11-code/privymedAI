@@ -375,6 +375,10 @@ def redact(req: RedactRequest, request: Request) -> RedactResponse:
     if sess is not None:
         user, csrf = sess
         auth_routes.check_csrf(request, csrf)
+        if user.must_change_password:  # plan 002
+            raise HTTPException(403, auth_routes.PASSWORD_PENDING)
+        if not user.can("process"):  # plan 002: e.g. viewers
+            raise HTTPException(403, "your role does not allow processing documents")
         policy = auth_routes.store().get_policy(user.institute_id)
         req = req.model_copy(
             update={"system": policy.system, "mode": Mode(policy.mode), "indexed": policy.indexed}
@@ -436,6 +440,12 @@ def main() -> None:
     from privymed.logging_utils import setup_logging
 
     setup_logging("INFO")
+    forwarded = os.environ.get("PRIVYMED_FORWARDED_ALLOW_IPS", "127.0.0.1")
+    if forwarded.strip() == "*":  # review P002-S3: anyone could spoof their address
+        log.warning(
+            "PRIVYMED_FORWARDED_ALLOW_IPS=* trusts X-Forwarded-For from every client, which "
+            "lets them evade the sign-in and application rate limits; set the proxy's address"
+        )
     uvicorn.run(
         app,
         host=os.environ.get("PRIVYMED_HOST", "127.0.0.1"),
@@ -443,7 +453,7 @@ def main() -> None:
         access_log=False,  # PrivacyGuard logs method, path (no query), status, duration
         # Behind a reverse proxy, trust X-Forwarded-For only from it (sign-in rate limits use
         # the client address): set PRIVYMED_FORWARDED_ALLOW_IPS to the proxy's address.
-        forwarded_allow_ips=os.environ.get("PRIVYMED_FORWARDED_ALLOW_IPS", "127.0.0.1"),
+        forwarded_allow_ips=forwarded,
     )
 
 

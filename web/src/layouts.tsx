@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
+import { type Permission, ROLE_LABEL } from "./api";
+import { ChangePassword } from "./Account";
 import { useAuth } from "./auth";
 import { IS_STATIC } from "./backend";
 import { Alert, Logo } from "./ui";
@@ -119,36 +121,36 @@ interface NavItem {
   to: string;
   label: string;
   icon: ReactNode;
-  roles: Array<"admin" | "user">;
+  perm?: Permission; // shown only with this permission; none = every signed-in role
 }
 
 const NAV: Array<{ group: string; items: NavItem[] }> = [
   {
     group: "Work",
     items: [
-      { to: "/workspace", label: "Overview", icon: <LayoutDashboard size={16} />, roles: ["admin", "user"] },
-      { to: "/workspace/process", label: "Process document", icon: <FileText size={16} />, roles: ["admin", "user"] },
-      { to: "/workspace/activity", label: "My activity", icon: <Activity size={16} />, roles: ["admin", "user"] },
+      { to: "/workspace", label: "Overview", icon: <LayoutDashboard size={16} />, perm: undefined },
+      { to: "/workspace/process", label: "Process document", icon: <FileText size={16} />, perm: "process" },
+      { to: "/workspace/activity", label: "My activity", icon: <Activity size={16} />, perm: "process" },
     ],
   },
   {
     group: "Institution",
     items: [
-      { to: "/workspace/reports", label: "Privacy reports", icon: <BarChart3 size={16} />, roles: ["admin"] },
-      { to: "/workspace/audit", label: "Audit log", icon: <ShieldCheck size={16} />, roles: ["admin"] },
-      { to: "/workspace/users", label: "Users & roles", icon: <Users size={16} />, roles: ["admin"] },
-      { to: "/workspace/settings", label: "Settings & policy", icon: <Settings size={16} />, roles: ["admin"] },
+      { to: "/workspace/reports", label: "Privacy reports", icon: <BarChart3 size={16} />, perm: "view_reports" },
+      { to: "/workspace/audit", label: "Audit log", icon: <ShieldCheck size={16} />, perm: "view_audit" },
+      { to: "/workspace/users", label: "Users & roles", icon: <Users size={16} />, perm: "manage_users" },
+      { to: "/workspace/settings", label: "Settings", icon: <Settings size={16} />, perm: undefined },
     ],
   },
   {
     group: "Support",
-    items: [{ to: "/workspace/help", label: "Help", icon: <HelpCircle size={16} />, roles: ["admin", "user"] }],
+    items: [{ to: "/workspace/help", label: "Help", icon: <HelpCircle size={16} />, perm: undefined }],
   },
 ];
 
 /** Workspace shell. Navigation hides what a role cannot use; the backend enforces it. */
 export function WorkspaceLayout() {
-  const { me, loading, signOut } = useAuth();
+  const { me, loading, signOut, setMe } = useAuth();
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -158,14 +160,14 @@ export function WorkspaceLayout() {
   if (loading) return <p className="empty">Loading…</p>;
   if (!me) return <Navigate to="/signin" replace state={{ from: location.pathname }} />;
 
-  const role = me.user.role;
   return (
     <div className="ws">
       <a className="skip" href="#ws-main">Skip to content</a>
       <aside className={`ws-side${open ? " open" : ""}`} aria-label="Workspace navigation">
         <Link to="/" onClick={() => setOpen(false)}><Logo /></Link>
         {NAV.map((g) => {
-          const items = g.items.filter((i) => i.roles.includes(role));
+          // While a password change is pending every page shows the same gate, so no links.
+          const items = me.user.must_change_password ? [] : g.items.filter((i) => !i.perm || me.user.permissions.includes(i.perm));
           if (!items.length) return null;
           return (
             <div key={g.group}>
@@ -190,7 +192,7 @@ export function WorkspaceLayout() {
           </div>
           <div className="row">
             <span className="muted">
-              {me.user.username} · <span className="badge">{role === "admin" ? "Administrator" : "User"}</span>
+              {me.user.username} · <span className="badge">{ROLE_LABEL[me.user.role]}</span>
             </span>
             <button
               className="btn btn-secondary btn-sm"
@@ -207,7 +209,13 @@ export function WorkspaceLayout() {
         </header>
         <div className="ws-body" id="ws-main">
           {err && <Alert tone="danger">{err}</Alert>}
-          <Outlet />
+          {me.user.must_change_password ? (
+            <div className="narrow" style={{ margin: "0 auto" }}>
+              <ChangePassword forced onChanged={setMe} />
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </div>
       </div>
     </div>

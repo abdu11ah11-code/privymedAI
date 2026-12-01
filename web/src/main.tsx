@@ -1,6 +1,7 @@
 import { Component, type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter, Route, Routes } from "react-router";
+import { ApplicationStatus, Apply } from "./Apply";
 import { AuthProvider } from "./auth";
 import { PublicLayout, WorkspaceLayout } from "./layouts";
 import * as P from "./pages";
@@ -37,7 +38,8 @@ createRoot(document.getElementById("root")!).render(
               <Route path="docs" element={<P.Docs />} />
               <Route path="legal/:doc" element={<P.Legal />} />
               <Route path="signin" element={<P.SignInPage />} />
-              <Route path="apply" element={<P.Apply />} />
+              <Route path="apply" element={<Apply />} />
+              <Route path="apply/status" element={<ApplicationStatus />} />
               <Route path="*" element={<P.NotFound />} />
             </Route>
             <Route path="workspace" element={<WorkspaceLayout />}>
