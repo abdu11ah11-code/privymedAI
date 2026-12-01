@@ -235,3 +235,6 @@ textarea { min-height: 240px; resize: vertical; font: 14px/1.6 var(--mono); }
 .ent-ID { background: var(--ID); box-shadow: inset 0 -2px var(--ID-b); }
 .ent-ADDRESS { background: var(--ADDRESS); box-shadow: inset 0 -2px var(--ADDRESS-b); }
 .ent-HOSPITAL { background: var(--HOSPITAL); box-shadow: inset 0 -2px var(--HOSPITAL-b); }
+
+/* a badge in a vertical stack keeps its own width */
+.stack > .badge, .narrow > .badge { align-self: flex-start; }
