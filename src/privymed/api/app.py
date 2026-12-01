@@ -306,9 +306,11 @@ app = FastAPI(
 )
 app.add_middleware(PrivacyGuard)
 
-from privymed.api import auth_routes  # noqa: E402  (router needs `app`-independent imports)
+# Routers are imported after the app (they need `app`-independent imports only).
+from privymed.api import auth_routes, catalog_routes  # noqa: E402
 
 app.include_router(auth_routes.router)
+app.include_router(catalog_routes.router)
 
 
 @app.exception_handler(RequestValidationError)

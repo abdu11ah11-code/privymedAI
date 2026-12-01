@@ -27,6 +27,7 @@ privymed-serve = "privymed.api.app:main"
 privymed-admin = "privymed.api.admin_cli:main"
 privymed-ood = "privymed.data_generation.ood:main"
 privymed-review = "privymed.data_generation.ood_review:main"
+privymed-catalog = "privymed.catalog:main"
 
 # Heavy, milestone-specific dependencies are added as groups when their
 # milestone starts (data, baselines, train, llm, onnx, api) so the base

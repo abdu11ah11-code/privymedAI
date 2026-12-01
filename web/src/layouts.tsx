@@ -2,6 +2,7 @@
 import {
   Activity,
   BarChart3,
+  Database,
   FileText,
   HelpCircle,
   LayoutDashboard,
@@ -30,6 +31,7 @@ export function PublicLayout() {
     ["/?s=how", "How it works"],
     ["/?s=technology", "Technology"],
     ["/security", "Security & Privacy"],
+    ["/datasets", "Datasets"],
     ["/docs", "Documentation"],
     ["/demo", "Demo"],
   ];
@@ -131,6 +133,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
       { to: "/workspace", label: "Overview", icon: <LayoutDashboard size={16} />, perm: undefined },
       { to: "/workspace/process", label: "Process document", icon: <FileText size={16} />, perm: "process" },
       { to: "/workspace/activity", label: "My activity", icon: <Activity size={16} />, perm: "process" },
+      { to: "/workspace/datasets", label: "Datasets", icon: <Database size={16} />, perm: undefined },
     ],
   },
   {
