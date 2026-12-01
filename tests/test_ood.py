@@ -212,8 +212,35 @@ def test_full_spans_match_the_text() -> None:
 
 def test_blind_sample_is_deterministic(root: Path) -> None:
     store = ood_review.ReviewStore(root)
-    assert store.blind == ood_review.blind_ids(store.order)
+    assert store.styles == {k: "operation" for k in store.order}
+    assert store.blind == ood_review.blind_ids(store.styles)
     assert len(store.blind) == ood_review.BLIND_N
+
+
+def _styles_like_the_draft() -> dict[str, str | None]:
+    """18 styles: 17 with 11-12 notes and one with a single note (as in ood-gen-v1.1)."""
+    out: dict[str, str | None] = {}
+    i = 0
+    for n_style in range(17):
+        for _ in range(11 + n_style % 2):
+            out[f"ood_v1_{i:04d}"] = f"style_{n_style:02d}"
+            i += 1
+    out[f"ood_v1_{i:04d}"] = "voice_memo"
+    return out
+
+
+def test_blind_sample_is_stratified_by_style_and_seeded() -> None:
+    styles = _styles_like_the_draft()
+    picked = ood_review.blind_ids(styles)
+    per_style: dict[str | None, int] = {}
+    for k in picked:
+        per_style[styles[k]] = per_style.get(styles[k], 0) + 1
+    assert len(picked) == ood_review.BLIND_N
+    assert set(per_style) == set(styles.values())  # every style, including the single note
+    assert max(per_style.values()) - min(per_style.values()) <= 1
+    assert picked == ood_review.blind_ids(styles)  # deterministic
+    assert picked != ood_review.blind_ids(styles, seed=ood_review.BLIND_SEED + 1)
+    assert ood_review.blind_per_style(styles, picked) == dict(sorted(per_style.items()))
 
 
 def test_store_validates_spans_and_flag_decisions(root: Path) -> None:
@@ -342,3 +369,110 @@ def test_review_ui_core_logic_under_node() -> None:
         ["node", "--test", "tests/js"], cwd=find_repo_root(), capture_output=True, text=True
     )
     assert res.returncode == 0, res.stdout + res.stderr
+
+
+# ------------------------------------------------------------------ review protocol (2026-12-02)
+def test_reviewer_never_sees_which_system_proposed_a_flag(root: Path) -> None:
+    """The source is hidden in the UI (no anchoring on trusted systems) and kept on disk."""
+    from fastapi.testclient import TestClient
+
+    client = TestClient(ood_review.create_app(root))
+    store = ood_review.ReviewStore(root)
+    k = next(x for x in store.order if x not in store.blind)
+    doc = client.get(f"/api/doc/{k}").json()
+    assert doc["flags"] and all(
+        set(f) == {"id", "start", "end", "label", "kind"} for f in doc["flags"]
+    )
+    decisions = {f["id"]: "dismissed" for f in doc["flags"]}
+    body = {"status": "accepted", "spans": doc["planted"], "flag_decisions": decisions}
+    assert client.post(f"/api/doc/{k}", json=body).status_code == 200
+    rec = ood_review.ReviewStore(root).records[k]
+    assert rec["flag_sources"] == {f["id"]: f["reasons"] for f in store.flags_for(k)}
+    ui = (Path(ood_review.__file__).parent / "review_ui.html").read_text(encoding="utf-8")
+    assert "reasons" not in ui
+
+
+def test_blind_selection_is_recorded_in_the_manifest(root: Path) -> None:
+    store = ood_review.ReviewStore(root)
+    _complete(store)
+    ood_review.freeze(root, allow_dirty=True)
+    review = json.loads((root / ood_review.MANIFEST).read_text())["review"]
+    assert review["blind_seed"] == ood_review.BLIND_SEED
+    assert review["blind_method"] == ood_review.BLIND_METHOD
+    assert review["blind_ids"] == store.blind
+    assert review["blind_per_style"] == {"operation": ood_review.BLIND_N}
+
+
+REVISED = [[3, 14, "PATIENT"], [42, 50, "DATE"], [81, 93, "PHONE"]]  # STAFF removed, DATE cut
+
+
+def test_freeze_writes_three_guarded_gold_versions(root: Path) -> None:
+    """Pre-registered sensitivity analysis: planted-only, planted + review adds, final gold."""
+    from privymed.evaluation.runner import _protected_test_hashes
+
+    store = ood_review.ReviewStore(root)
+    for k in store.order:
+        if k in store.blind:
+            store.save(k, {"blind_spans": [[3, 14, "PATIENT"]]})
+        store.save(
+            k, {"status": "accepted", "spans": REVISED, "flag_decisions": _decide_all(store, k)}
+        )
+    ood_review.freeze(root, allow_dirty=True)
+
+    def key(d: Document) -> list[tuple[int, int, str]]:
+        return [(sp.start, sp.end, sp.label.value) for sp in d.spans]
+
+    planted = read_documents(root / ood_review.FINAL_PLANTED)[0]
+    adds = read_documents(root / ood_review.FINAL_PLANTED_ADDS)[0]
+    final = read_documents(root / ood_review.FINAL)[0]
+    assert key(planted) == [(3, 14, "PATIENT"), (27, 38, "STAFF"), (42, 62, "DATE")]
+    assert key(adds) == [(3, 14, "PATIENT"), (27, 38, "STAFF"), (42, 62, "DATE"), (81, 93, "PHONE")]
+    assert key(final) == [tuple(x) for x in REVISED]
+    files = json.loads((root / ood_review.MANIFEST).read_text())["files"]
+    hashes = _protected_test_hashes(root)
+    for name in ("test_ood", "test_ood_planted", "test_ood_planted_adds"):
+        assert files[name]["docs"] == 30 and files[name]["sha256"] in hashes
+
+
+def test_freeze_refuses_when_an_evaluated_system_changed_during_review(root: Path) -> None:
+    detectors = root / "src/privymed/detectors"
+    detectors.mkdir(parents=True)
+    (detectors / "regex.py").write_text("RULES = 1\n")
+    store = ood_review.ReviewStore(root)
+    _complete(store)  # the first save records the fingerprint at review start
+    start = json.loads((root / ood_review.REVIEW_START).read_text())
+    assert start["systems_fingerprint"] == ood_review.systems_fingerprint(root)
+    (detectors / "regex.py").write_text("RULES = 2\n")  # a rule tweaked mid-review
+    with pytest.raises(SystemExit, match="evaluated systems changed"):
+        ood_review.freeze(root, allow_dirty=True)
+    (detectors / "regex.py").write_text("RULES = 1\n")
+    ood_review.freeze(root, allow_dirty=True)
+    manifest = json.loads((root / ood_review.MANIFEST).read_text())
+    assert manifest["systems_fingerprint"] == start["systems_fingerprint"]
+
+
+def test_fingerprint_covers_code_config_and_named_weights(tmp_path: Path) -> None:
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "configs/selected_models.yaml").write_text("primary:\n  checkpoint: models/m1\n")
+    (tmp_path / "models/m1").mkdir(parents=True)
+    (tmp_path / "models/m1/weights.bin").write_bytes(b"a")
+    first = ood_review.systems_fingerprint(tmp_path)
+    (tmp_path / "models/m1/weights.bin").write_bytes(b"b")
+    assert ood_review.systems_fingerprint(tmp_path) != first
+
+
+def test_dropped_note_plans_are_recomputable_without_the_llm() -> None:
+    cfg = {"seed": 2026, "pk_ratio": 0.6, "ood_format_share": 0.5, "split_seed": 7, "size": 36}
+    styles = sorted(ood.STYLES)
+    assert ood.note_plan(cfg, 5, styles) == ood.note_plan(cfg, 5, styles)
+    style, _seed, planted = ood.note_plan(cfg, 5, styles)
+    assert style == styles[5] and planted
+    kept = {f"ood_v1_{i:04d}": len(ood.note_plan(cfg, i, styles)[2]) for i in range(36) if i % 9}
+    out = ood.dropped_breakdown(cfg, kept)
+    assert out["requested"] == 36 and out["kept"] == 32 and out["dropped"] == 4
+    assert sum(v["dropped"] for v in out["per_style"].values()) == 4
+    d = out["dropped_values"]
+    assert d["values"] == d["ood_format"] + d["v1_format"] and d["values"] > 0
+    assert set(d["by_type"]) <= {t.value for t in E}
+    with pytest.raises(ValueError, match="planted values"):  # recomputed plans must match
+        ood.dropped_breakdown(cfg, {**kept, "ood_v1_0001": 999})

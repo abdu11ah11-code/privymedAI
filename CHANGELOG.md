@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed — test-OOD review protocol (before the review starts)
+- The review UI no longer shows which system or pattern proposed a flag. The sources are saved with each decision (`flag_sources`).
+- The 20 blind-pass notes are stratified by style with seed 4242: a round-robin over the styles in a seeded order, with a seeded choice within each style. `freeze` records the seed, the method, the ids and the per-style counts.
+- Frozen-systems rule:
+  - the first saved decision records a fingerprint of every evaluated system (code, `selected_models.yaml`, named checkpoints, ONNX export);
+  - `freeze` refuses if it changed, and writes it to the manifest.
+- `freeze` also writes planted-only and planted+review-adds versions of the gold, guarded like the test set, for a pre-registered Milestone 8 sensitivity analysis (docs/EVALUATION.md).
+- `ood.note_plan` (the generator's value drawing, now shared) and `scripts/ood_dropped_breakdown.py`:
+  - dropped notes by style: voice memo 11, four other styles 1 each;
+  - planted-value formats: 50.0% new in dropped notes vs 49.8% in kept notes;
+  - reported in `reports/data/ood_v1_dropped.json`.
+- docs/OOD.md: the hidden sources, blind-sample selection, the frozen-systems rule, the dropped-notes breakdown and the voice-memo reporting rule.
+
 ### Security — sign-in hardening and operator password reset
 - Per-account sign-in budget keyed by user id: a username and its email share one budget. Unknown identifiers are keyed by a hash of the lower-cased identifier, so the limiter reveals nothing about which usernames exist. After 10 failures in an hour from any addresses, each try waits 30 s, doubling up to 15 min. Refusals are 429 with `Retry-After`, with no hashing and no sleeping in the request.
 - A one-time warning, with no address, when `X-Forwarded-For` arrives but `PRIVYMED_FORWARDED_ALLOW_IPS` is unset.

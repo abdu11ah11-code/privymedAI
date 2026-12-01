@@ -1,0 +1,146 @@
+{
+  "draft_sha256": "c84c0dc056f7c90808f8f4cfff69c44a95ca7ff6360f3edf196a5bcc71e7b60d",
+  "prompt_version": "ood-gen-v1.1",
+  "requested": 216,
+  "kept": 201,
+  "dropped": 15,
+  "per_style": {
+    "ambulance": {
+      "requested": 12,
+      "kept": 11,
+      "dropped": 1
+    },
+    "complaint": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "consent_record": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "death_review": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "ed_triage": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "fitness_cert": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "home_visit": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "labour_record": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "medicolegal": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "operation": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "pharmacy_log": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "physio_diary": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "psychiatry": {
+      "requested": 12,
+      "kept": 11,
+      "dropped": 1
+    },
+    "roman_urdu": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "telemedicine": {
+      "requested": 12,
+      "kept": 11,
+      "dropped": 1
+    },
+    "vaccination": {
+      "requested": 12,
+      "kept": 12,
+      "dropped": 0
+    },
+    "voice_memo": {
+      "requested": 12,
+      "kept": 1,
+      "dropped": 11
+    },
+    "whatsapp": {
+      "requested": 12,
+      "kept": 11,
+      "dropped": 1
+    }
+  },
+  "kept_values": {
+    "values": 1513,
+    "ood_format": 753
+  },
+  "dropped_values": {
+    "values": 122,
+    "ood_format": 61,
+    "v1_format": 61,
+    "by_type": {
+      "ADDRESS": {
+        "values": 7,
+        "ood_format": 3
+      },
+      "CNIC": {
+        "values": 8,
+        "ood_format": 5
+      },
+      "DATE": {
+        "values": 32,
+        "ood_format": 17
+      },
+      "EMAIL": {
+        "values": 6,
+        "ood_format": 1
+      },
+      "HOSPITAL": {
+        "values": 11,
+        "ood_format": 4
+      },
+      "ID": {
+        "values": 12,
+        "ood_format": 7
+      },
+      "PATIENT": {
+        "values": 15,
+        "ood_format": 6
+      },
+      "PHONE": {
+        "values": 9,
+        "ood_format": 6
+      },
+      "STAFF": {
+        "values": 22,
+        "ood_format": 12
+      }
+    }
+  }
+}

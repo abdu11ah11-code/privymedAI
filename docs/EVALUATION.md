@@ -57,3 +57,27 @@ A prediction that overlaps no gold span is **spurious** (over-redaction). Unlike
 
 - Development and tuning: `train` and `dev` only.
 - `test_id` and `test_ood`: evaluated once at Milestone 8 by the final-evaluation script, after `verify_manifest()` passes (CLAUDE.md rule 3).
+
+## Milestone 8: test-OOD gold sensitivity analysis (pre-registered 2026-12-02)
+
+Fixed before the test-OOD review started. Its purpose is to show how much the human review changes the results, and so how much the review's own choices matter.
+
+- **Three golds over the same notes,** written by `privymed-review freeze` and guarded like the test set:
+  1. `test_ood_planted`: the planted values only;
+  2. `test_ood_planted_adds`: the planted values plus the review-added spans that overlap no planted span;
+  3. `test_ood`: the final reviewed gold.
+- **Systems:** the six pre-registered configurations, unchanged since the review started: regex, Presidio, RoBERTa (`roberta_s7`), DeBERTa (`deberta_s42`), the Qwen LLM with prompt v2, and the hybrid. The run refuses if the systems fingerprint differs from the one in `data/manifests/ood_v1.json`.
+- **Metrics on each gold:**
+  - strict micro F1 (primary), with the 95% document bootstrap (1,000 resamples, fixed seed);
+  - PII characters missed (secondary).
+- **Reported for each gold:**
+  - the full table;
+  - the system ranking by strict F1 and by characters missed (equal values share a rank);
+  - Kendall's tau between each ranking and the final-gold ranking;
+  - **every pair of systems whose order differs from the final gold,** with a paired bootstrap 95% CI of their strict-F1 difference on that gold (both systems scored on the same document resamples).
+- **Also reported, descriptively:** for each system, how many review-added spans in the final gold it had proposed as a flag (from the saved `flag_sources`). Credit that came through a system's own proposals is visible this way.
+- **How the results are read:**
+  - Headline results use the final gold.
+  - The sensitivity analysis is descriptive.
+  - A rank change whose paired CI includes 0 is called "not distinguishable". A rank change whose CI excludes 0 is stated next to the headline results as a caveat.
+  - Nothing in this analysis feeds back into any system.
