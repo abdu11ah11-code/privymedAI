@@ -13,7 +13,7 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 | 5 | Qwen LLM baseline | DONE | Prompt + schema documented; parse/hallucination failures counted; same docs and evaluator |
 | 6 | Error analysis → hybrid | DONE | Error taxonomy on dev; each fusion rule justified by a dev finding; ablations |
 | 7 | Redaction engine | DONE | Mask / label / surrogate modes; non-PII text preserved byte-for-byte (property tests) |
-| 8 | Frozen final test evaluation | NOT STARTED | One-shot run, test hash logged, bootstrap CIs, all systems same data |
+| 8 | Frozen final test evaluation | NOT STARTED | One-shot run, test hash logged, bootstrap CIs, all systems same data; pre-registered test-OOD gold sensitivity analysis (docs/EVALUATION.md) |
 | 9 | ONNX optimisation | DONE | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
 | 10 | Web application | DONE | FastAPI + React features working; API tests; no input logging |
 | 11 | Deployment | DONE (static Space + model repo; browser run awaiting the owner's check) | Live HF Space verified; model on HF Hub; health check; disclaimer |

@@ -128,7 +128,7 @@ async function openDoc(i, force = false) {
   else {
     spans = (rec.status ? rec.spans : doc.planted).map(toU16);
     flags = doc.flags.map(f => ({id: f.id, start: cpToU16(doc.text, f.start), end: cpToU16(doc.text, f.end),
-                                 label: f.label, kind: f.kind, reasons: f.reasons}));
+                                 label: f.label, kind: f.kind}));  // the proposing source is never sent
     decisions = rec.status ? {...(rec.flag_decisions || {})} : {};
   }
   selected = null; started = performance.now(); dirty = false; setErr("");
@@ -172,7 +172,7 @@ function render() {
   document.getElementById("flaglist").innerHTML = "";
   for (const f of open) {
     const li = document.createElement("li");
-    li.textContent = `${f.kind === "boundary" ? "↔ " : "+ "}${f.label}: “${doc.text.slice(f.start, f.end)}” (${f.reasons.join(", ")})`;
+    li.textContent = `${f.kind === "boundary" ? "↔ " : "+ "}${f.label}: “${doc.text.slice(f.start, f.end)}”`;
     if (selFlag && selFlag.id === f.id) li.classList.add("on");
     li.onclick = () => { selected = {kind: "flag", id: f.id}; render(); };
     document.getElementById("flaglist").appendChild(li);

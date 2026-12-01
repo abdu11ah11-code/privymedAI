@@ -10,8 +10,16 @@ Usage::
 
 Review protocol (see ``ood.py`` for why the gold starts from planted values):
 
-* **Blind pass first.** ``BLIND_N`` notes, chosen by a fixed seed, are labelled from scratch
-  with no labels or flags shown.
+* **Blind pass first.** ``BLIND_N`` notes are labelled from scratch with no labels or flags
+  shown. They are chosen by ``blind_ids``: stratified by style (round-robin over the styles in
+  a seeded random order, a seeded random note within each style), seed ``BLIND_SEED``; the
+  seed, method and chosen ids are written to the manifest.
+* **Sources are hidden.** The UI shows each flag's span, suggested label and kind, never which
+  system or pattern proposed it, so the reviewer cannot defer to a trusted system. The sources
+  are saved with each decision (``flag_sources``) for the report.
+* **Systems stay frozen.** The first saved decision records a fingerprint of every evaluated
+  system (``systems_fingerprint``); ``freeze`` refuses if it has changed, and writes it to the
+  manifest for the Milestone 8 run to check.
 * **Full review.** Every note shows the planted spans and the flagged candidates:
   - ``add`` flags: candidate PII that overlaps no labelled span;
   - ``boundary`` flags: a candidate that extends or straddles a labelled span (accepting it
@@ -60,10 +68,25 @@ DRAFT = OOD_DIR / "draft.jsonl"
 FLAGS = OOD_DIR / "flags.jsonl"
 REVIEW = OOD_DIR / "review.jsonl"
 FINAL = OOD_DIR / "test_ood.jsonl"
+# Gold versions for the pre-registered Milestone 8 sensitivity analysis (docs/EVALUATION.md).
+FINAL_PLANTED = OOD_DIR / "test_ood_planted.jsonl"  # planted values only
+FINAL_PLANTED_ADDS = OOD_DIR / "test_ood_planted_adds.jsonl"  # planted + review-added spans
+REVIEW_START = OOD_DIR / "review_start.json"
 MANIFEST = Path("data/manifests/ood_v1.json")
 REPORT = Path("reports/data/ood_v1_review.json")
 BLIND_N = 20
 BLIND_SEED = 4242
+BLIND_METHOD = "stratified-by-style round-robin, seeded style order and within-style order (v2)"
+# What "the evaluated systems" are, for the frozen-systems rule: their code and configuration,
+# plus every checkpoint the pre-registration names and the ONNX export the hybrid runs on.
+SYSTEM_CODE = (
+    "configs/selected_models.yaml",
+    "src/privymed/detectors",
+    "src/privymed/hybrid",
+    "src/privymed/llm",
+    "src/privymed/onnx",
+)
+SYSTEM_EXTRA_WEIGHTS = ("models/onnx",)
 SYSTEMS = ("regex", "presidio", "roberta", "deberta", "llm", "hybrid")
 TITLES = {"dr", "prof", "mr", "mrs", "ms", "miss", "sister", "nurse", "patient"}
 DECISIONS = ("accepted", "dismissed")
@@ -267,8 +290,65 @@ def compute_flags(root: Path) -> dict[str, int]:
 
 
 # ------------------------------------------------------------------ review state
-def blind_ids(doc_ids: Sequence[str]) -> list[str]:
-    return sorted(random.Random(BLIND_SEED).sample(sorted(doc_ids), min(BLIND_N, len(doc_ids))))
+def blind_ids(styles: dict[str, str | None], n: int = BLIND_N, seed: int = BLIND_SEED) -> list[str]:
+    """The blind sample, stratified by style: one note per style in a seeded random style
+    order, then a second round, and so on, until ``n`` notes. Within a style the notes are in
+    a seeded random order. Every style is covered when ``n`` >= the number of styles, and no
+    two styles differ by more than one note unless a style runs out."""
+    rng = random.Random(seed)
+    groups: dict[str, list[str]] = {}
+    for doc_id in sorted(styles):
+        groups.setdefault(str(styles[doc_id]), []).append(doc_id)
+    order = sorted(groups)
+    for key in order:
+        rng.shuffle(groups[key])
+    rng.shuffle(order)
+    picked: list[str] = []
+    target = min(n, len(styles))
+    for depth in range(max((len(g) for g in groups.values()), default=0)):
+        for key in order:
+            if len(picked) == target:
+                return sorted(picked)
+            if depth < len(groups[key]):
+                picked.append(groups[key][depth])
+    return sorted(picked)
+
+
+def blind_per_style(styles: dict[str, str | None], picked: Sequence[str]) -> dict[str | None, int]:
+    counts = Counter(styles[k] for k in picked)
+    return dict(sorted(counts.items(), key=lambda kv: str(kv[0])))
+
+
+def _tree_hashes(root: Path, rel: str, pattern: str) -> list[str]:
+    base = root / rel
+    if base.is_file():
+        return [f"{rel}\t{sha256_file(base)}"]
+    if not base.is_dir():
+        return [f"{rel}\tabsent"]
+    files = sorted(f for f in base.rglob(pattern) if f.is_file() and "__pycache__" not in f.parts)
+    return [f"{f.relative_to(root).as_posix()}\t{sha256_file(f)}" for f in files]
+
+
+def _checkpoints(node: Any) -> list[str]:
+    if isinstance(node, dict):
+        own = [str(v) for k, v in node.items() if k == "checkpoint"]
+        return own + [c for v in node.values() for c in _checkpoints(v)]
+    if isinstance(node, list):
+        return [c for v in node for c in _checkpoints(v)]
+    return []
+
+
+def systems_fingerprint(root: Path) -> str:
+    """SHA-256 over the evaluated systems' code, configuration and named weights."""
+    import yaml
+
+    lines = [h for rel in SYSTEM_CODE for h in _tree_hashes(root, rel, "*.py")]
+    weights = set(SYSTEM_EXTRA_WEIGHTS)
+    selected = root / "configs/selected_models.yaml"
+    if selected.is_file():
+        weights |= set(_checkpoints(yaml.safe_load(selected.read_text(encoding="utf-8"))))
+    lines += [h for rel in sorted(weights) for h in _tree_hashes(root, rel, "*")]
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
 
 
 def _sha(path: Path) -> str | None:
@@ -289,7 +369,11 @@ class ReviewStore:
             for line in (root / FLAGS).read_text(encoding="utf-8").splitlines():
                 rec = json.loads(line)
                 self.flags[rec["doc_id"]] = rec["flags"]
-        self.blind = blind_ids(self.order)
+        self.styles: dict[str, str | None] = {
+            k: (str(d.metadata["style"]) if "style" in d.metadata else None)
+            for k, d in self.docs.items()
+        }
+        self.blind = blind_ids(self.styles)
         self.records: dict[str, dict[str, Any]] = {}
         if (root / REVIEW).is_file():
             for line in (root / REVIEW).read_text(encoding="utf-8").splitlines():
@@ -344,12 +428,28 @@ class ReviewStore:
                 rec["flag_decisions"] = decisions
                 rec["flags_sha256"] = self.flags_sha
                 rec["seconds"] = float(update.get("seconds", 0))
+                rec["flag_sources"] = {
+                    f["id"]: f["reasons"] for f in self._flags_with(doc_id, rec)
+                }  # never sent to the UI; kept for the report
             rec["updated"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+            self._mark_review_start()
             records = {**self.records, doc_id: rec}
             body = "\n".join(json.dumps(records[k]) for k in self.order if k in records)
             _atomic_write(self.root / REVIEW, body + "\n")
             self.records = records  # memory changes only after a successful write
         return rec
+
+    def _mark_review_start(self) -> None:
+        """At the first saved decision, record what the evaluated systems are (frozen rule)."""
+        path = self.root / REVIEW_START
+        if path.is_file():
+            return
+        start = {
+            "started": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+            "systems_fingerprint": systems_fingerprint(self.root),
+            "draft_sha256": self.draft_sha,
+        }
+        _atomic_write(path, json.dumps(start, indent=2) + "\n")
 
     def _flags_with(self, doc_id: str, rec: dict[str, Any]) -> list[dict[str, Any]]:
         saved = self.records.get(doc_id)
@@ -422,7 +522,10 @@ def create_app(root: Path) -> Any:
             "text": d.text,
             "style": d.metadata.get("style"),
             "planted": [[s.start, s.end, s.label.value] for s in d.spans],
-            "flags": store.flags_for(doc_id),
+            # The proposing source ("reasons") is withheld from the reviewer.
+            "flags": [
+                {k: v for k, v in f.items() if k != "reasons"} for f in store.flags_for(doc_id)
+            ],
             "record": store.records.get(doc_id),
             "blind": doc_id in store.blind,
         }
@@ -548,8 +651,14 @@ def freeze(root: Path, force: bool = False, allow_dirty: bool = False) -> dict[s
         raise SystemExit("working tree has uncommitted changes (use --allow-dirty to override)")
     if (root / MANIFEST).is_file() and not force:
         raise SystemExit(f"{MANIFEST} exists: test-OOD is already frozen (use --force)")
+    start = json.loads((root / REVIEW_START).read_text(encoding="utf-8"))
+    fingerprint = systems_fingerprint(root)
+    if start["systems_fingerprint"] != fingerprint:
+        raise SystemExit("the evaluated systems changed after the review started (frozen rule)")
 
-    final_docs = []
+    final_docs: list[Document] = []
+    planted_docs: list[Document] = []
+    adds_docs: list[Document] = []
     for k in store.order:
         rec = store.records[k]
         if rec["status"] != "accepted":
@@ -563,7 +672,26 @@ def freeze(root: Path, force: bool = False, allow_dirty: bool = False) -> dict[s
         )  # fmt: skip
         meta = {**doc.metadata, "status": "reviewed"}
         final_docs.append(Document(doc_id=k, text=doc.text, spans=spans, metadata=meta))
+        # Sensitivity versions over the same notes: the planted values unchanged, and the
+        # planted values plus review-added spans that overlap no planted span.
+        planted = tuple(
+            Span(start=sp.start, end=sp.end, label=sp.label, source="gold", fmt=sp.fmt)
+            for sp in doc.spans
+        )
+        added = tuple(
+            sp for sp in spans if not any(sp.start < g.end and g.start < sp.end for g in planted)
+        )
+        planted_docs.append(
+            Document(doc_id=k, text=doc.text, spans=planted,
+                     metadata={**doc.metadata, "status": "planted_only"})
+        )  # fmt: skip
+        adds_docs.append(
+            Document(doc_id=k, text=doc.text, spans=planted + added,
+                     metadata={**doc.metadata, "status": "planted_plus_adds"})
+        )  # fmt: skip
     write_documents(root / FINAL, final_docs)
+    write_documents(root / FINAL_PLANTED, planted_docs)
+    write_documents(root / FINAL_PLANTED_ADDS, adds_docs)
     gen = json.loads((root / DRAFT).with_suffix(".record.json").read_text(encoding="utf-8"))
     manifest = {
         "version": "ood_v1",
@@ -573,13 +701,31 @@ def freeze(root: Path, force: bool = False, allow_dirty: bool = False) -> dict[s
                 "sha256": sha256_file(root / FINAL),
                 "docs": len(final_docs),
             },
+            "test_ood_planted": {
+                "path": FINAL_PLANTED.as_posix(),
+                "sha256": sha256_file(root / FINAL_PLANTED),
+                "docs": len(planted_docs),
+            },
+            "test_ood_planted_adds": {
+                "path": FINAL_PLANTED_ADDS.as_posix(),
+                "sha256": sha256_file(root / FINAL_PLANTED_ADDS),
+                "docs": len(adds_docs),
+            },
             "ood_draft": {"path": DRAFT.as_posix(), "sha256": store.draft_sha},
         },
+        "systems_fingerprint": fingerprint,
+        "review_started": start["started"],
         "review_sha256": _sha(root / REVIEW),
         "flags_sha256": store.flags_sha,
         "generator": {k: gen.get(k) for k in ("prompt_version", "model", "model_digest", "git")},
         "config": gen.get("config"),
-        "review": {"blind_n": BLIND_N, "blind_seed": BLIND_SEED},
+        "review": {
+            "blind_n": BLIND_N,
+            "blind_seed": BLIND_SEED,
+            "blind_method": BLIND_METHOD,
+            "blind_ids": store.blind,
+            "blind_per_style": blind_per_style(store.styles, store.blind),
+        },
         "git": git,
     }
     _atomic_write(root / MANIFEST, json.dumps(manifest, indent=2) + "\n")

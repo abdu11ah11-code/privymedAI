@@ -331,6 +331,68 @@ def acceptable(text: str) -> bool:
 
 
 # ------------------------------------------------------------------ generation
+def note_plan(
+    cfg: dict[str, Any], i: int, styles: Sequence[str], cores: Sequence[str] | None = None
+) -> tuple[str, int, list[Planted]]:
+    """Note ``i``'s style, seed and planted values. Drawn from the note's own seed before any
+    LLM call, so they can be recomputed exactly (e.g. for dropped notes) without the model."""
+    if cores is None:
+        cores = split_pools(int(cfg["split_seed"]))["test_id"]["hospital_cores"]
+    style = styles[i % len(styles)]
+    doc_seed = int(cfg["seed"]) * 100_003 + i
+    rng = random.Random(doc_seed)
+    factory = EntityFactory(seed=doc_seed, pk_ratio=float(cfg["pk_ratio"]), hospital_cores=cores)
+    return style, doc_seed, draw_values(factory, rng, float(cfg["ood_format_share"]))
+
+
+def dropped_breakdown(cfg: dict[str, Any], kept: dict[str, int]) -> dict[str, Any]:
+    """Counts for the notes the generator dropped, by style and by value format.
+
+    ``kept`` maps each kept doc id to its ``n_planted`` metadata; every kept note's plan is
+    recomputed and must match it, which checks that the recomputation is faithful. Only counts
+    are returned. Which value made a note fail was not logged and cannot be recovered."""
+    styles = sorted(STYLES)
+    cores = split_pools(int(cfg["split_seed"]))["test_id"]["hospital_cores"]
+    per_style: dict[str, dict[str, int]] = {
+        s: {"requested": 0, "kept": 0, "dropped": 0} for s in styles
+    }
+    dropped: list[Planted] = []
+    kept_values = kept_ood = 0
+    for i in range(int(cfg["size"])):
+        style, _seed, planted = note_plan(cfg, i, styles, cores)
+        doc_id = f"ood_v1_{i:04d}"
+        per_style[style]["requested"] += 1
+        if doc_id in kept:
+            if kept[doc_id] != len(planted):
+                raise ValueError(f"{doc_id}: recomputed planted values do not match the draft")
+            per_style[style]["kept"] += 1
+            kept_values += len(planted)
+            kept_ood += sum(v.fmt.startswith("ood_") for v in planted)
+        else:
+            per_style[style]["dropped"] += 1
+            dropped.extend(planted)
+    by_type: dict[str, dict[str, int]] = {}
+    for v in dropped:
+        row = by_type.setdefault(v.label.value, {"values": 0, "ood_format": 0})
+        row["values"] += 1
+        row["ood_format"] += v.fmt.startswith("ood_")
+    n_ood = sum(v.fmt.startswith("ood_") for v in dropped)
+    return {
+        "requested": int(cfg["size"]),
+        "kept": sum(r["kept"] for r in per_style.values()),
+        "dropped": sum(r["dropped"] for r in per_style.values()),
+        "per_style": per_style,
+        # Values (not spans: a value can occur more than once) for comparison, totals only.
+        "kept_values": {"values": kept_values, "ood_format": kept_ood},
+        "dropped_values": {
+            "values": len(dropped),
+            "ood_format": n_ood,
+            "v1_format": len(dropped) - n_ood,
+            "by_type": dict(sorted(by_type.items())),
+        },
+    }
+
+
 def generate(config_path: Path, out_path: Path, limit: int | None = None) -> dict[str, Any]:
     from privymed.detectors.llm import DEFAULT_MODEL, _get, _post
 
@@ -347,13 +409,7 @@ def generate(config_path: Path, out_path: Path, limit: int | None = None) -> dic
     stats = {"attempts": 0, "dropped": 0, "missing_value_retries": 0, "format_retries": 0}
     t0 = time.perf_counter()
     for i in range(n):
-        style = styles[i % len(styles)]
-        doc_seed = int(cfg["seed"]) * 100_003 + i
-        rng = random.Random(doc_seed)
-        factory = EntityFactory(
-            seed=doc_seed, pk_ratio=float(cfg["pk_ratio"]), hospital_cores=cores
-        )
-        planted = draw_values(factory, rng, float(cfg["ood_format_share"]))
+        style, doc_seed, planted = note_plan(cfg, i, styles, cores)
         doc = None
         for attempt in range(MAX_ATTEMPTS):
             stats["attempts"] += 1

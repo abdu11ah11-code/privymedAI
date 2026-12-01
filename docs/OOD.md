@@ -63,6 +63,8 @@ Generated at clean commit `9336ae1` (`reports/data/ood_v1_generation.json`):
 
 Presidio is the noisiest proposer (its dev precision is the lowest of the six), so many of its flags are quick dismissals.
 
+**The reviewer never sees a flag's source.** The review UI shows each flag's text, suggested label and kind (add or boundary), never which system or pattern proposed it. Otherwise the reviewer could defer to a system they trust. The sources are saved with every decision (`flag_sources` in the review record) and used only in the report and the Milestone 8 sensitivity analysis.
+
 ## How to review (owner)
 
 ```powershell
@@ -70,13 +72,14 @@ uv run privymed-review serve   # opens the review UI on http://127.0.0.1:8765
 ```
 
 1. **Blind pass (20 notes) first.** Nothing is pre-marked. Select every piece of PII with the mouse and press its number key (1 = PATIENT … 9 = HOSPITAL). Work as you would on a real note.
+   - **How the 20 are chosen:** stratified by style, with seed `BLIND_SEED = 4242` (`ood_review.blind_ids`). The styles are visited in a seeded random order, one note per style per round, and each note is a seeded random choice within its style. With 18 styles, every style gets one note and two styles get a second; the single voice-memo note is therefore always in the blind pass. `freeze` writes the seed, the method, the chosen ids and the per-style counts to the manifest.
 2. **Full review (every note).**
    - Coloured text shows labelled spans. A red dashed underline marks an open flag, and all open flags are also listed on the right.
    - Click a flag, or its line in the list, then press **A** to accept it with its suggested label, a number to accept it with another label, or **X** to dismiss it. Every flag must be decided before saving; the server enforces this.
    - To add PII nobody flagged, select it and press its number key. Labelling over an open flag resolves it.
    - To fix a label, click the span and press a number. To remove it, click it and press **Delete**.
    - **Enter** saves and moves to the next note. Use **Reject note…** only if a note is unusable, and give a reason.
-   - For the 20 blind-pass notes, any span you marked in the blind pass that differs from the planted labels appears as a flag ("blind pass"). Decide each one; this is the adjudication.
+   - For the 20 blind-pass notes, any span you marked in the blind pass that differs from the planted labels appears as a flag. Like every flag, it is not marked with its source, so you decide it on its merits; this is the adjudication.
 3. **Breaks are fine.** Progress is saved after every note; stop with Ctrl+C and resume later.
 4. **Back up your work regularly.** Your review is human work that cannot be regenerated:
    ```powershell
@@ -89,6 +92,21 @@ uv run privymed-review serve   # opens the review UI on http://127.0.0.1:8765
    - Times and durations are not dates.
 
 **Effort (an estimate, not measured):** about 2–3 hours with ~5 flags per note, assuming around 30–45 s per note and about 1 min per blind note. The UI records the actual time per note, and the review report sums it.
+
+## Frozen systems, from review start to final results
+
+From the first saved review decision until the Milestone 8 results are published, **no evaluated system changes**. That covers:
+- regex rules and cues, Presidio settings and the LLM prompt;
+- the transformer checkpoints, the ONNX export and the hybrid rules;
+- `configs/selected_models.yaml`.
+
+The flags were produced by these systems, and the reviewer's decisions are measured against them. A change during review would mean the gold was shaped by different systems from the ones scored. A system that has to change after this point is reported as a new, post-hoc system, never in place of the pre-registered one.
+
+This is checked, not just promised:
+- The first saved decision writes `data/synthetic/ood_v1/review_start.json`, with a SHA-256 fingerprint of the systems (`ood_review.systems_fingerprint`). The fingerprint covers `configs/selected_models.yaml`, the Python code under `src/privymed/detectors`, `hybrid`, `llm` and `onnx`, every checkpoint the pre-registration names, and `models/onnx`.
+- `freeze` refuses if the fingerprint has changed, and writes it to the manifest.
+- The Milestone 8 run must refuse if the fingerprint differs from the manifest (docs/EVALUATION.md).
+- Not covered by the fingerprint: the Qwen model weights served by Ollama. The model tag and digest are recorded in the generation record; keep the same pull until Milestone 8.
 
 ## Freezing
 
@@ -107,6 +125,11 @@ uv run privymed-review freeze
 It then writes:
 
 - `data/synthetic/ood_v1/test_ood.jsonl`, the frozen test set (git-ignored, like all generated data);
+- two more gold versions of the same notes, for the pre-registered sensitivity analysis:
+  - `test_ood_planted.jsonl`: the planted values only, as generated;
+  - `test_ood_planted_adds.jsonl`: the planted values plus the spans added in review that overlap no planted span (no removals and no boundary changes).
+
+  Both are listed in the manifest, so the evaluator's test guard protects them like the test set;
 - `data/manifests/ood_v1.json`, which holds the SHA-256 of the test file, the drafts, the review and the flags. The evaluator's test guard refuses test-OOD and the drafts without `--final` (Milestone 8). A draft manifest (`ood_v1_draft.json`) guards the drafts from the moment they are generated;
 - `reports/data/ood_v1_review.json`, with counts only:
   - planted spans kept or removed, and spans added in review;
@@ -120,6 +143,48 @@ Both passes are by the **same reviewer**, and the final gold includes the review
 - agreement between the fresh pass and the final gold (strict P/R/F1, and gold characters found);
 - how many spans the fresh pass found that neither the planted values nor any flag proposed, and how many of those were kept. A high number would mean the proposal pipeline misses PII;
 - blind spans that have no overlap in the final gold (rejected in adjudication).
+
+## Dropped notes
+
+The generator kept 201 of 216 notes. The breakdown comes from `scripts/ood_dropped_breakdown.py`, written to `reports/data/ood_v1_dropped.json`:
+- **How it works:** the script recomputes every note's planted values from its seed, without the LLM, and checks the kept notes' counts against the draft.
+- **What it reads:** only ids and metadata, never note text.
+
+| Style | Requested | Kept | Dropped |
+|---|---:|---:|---:|
+| voice memo | 12 | 1 | 11 |
+| ambulance report | 12 | 11 | 1 |
+| psychiatric assessment | 12 | 11 | 1 |
+| telemedicine transcript | 12 | 11 | 1 |
+| WhatsApp chat | 12 | 11 | 1 |
+| the other 13 styles | 12 each | 12 each | 0 |
+
+**By value format:**
+- The 15 dropped notes were asked to contain 122 values. 61 (50.0%) were in formats new to test-OOD and 61 in v1 formats.
+- The kept notes were asked to contain 1,513 values, of which 753 (49.8%) were in new formats.
+- So the drops are **not** concentrated in new-format values: 11 of the 15 come from one style. Per entity type, the dropped values were:
+
+| Type | Values asked for | In a new format |
+|---|---:|---:|
+| ADDRESS | 7 | 3 |
+| CNIC | 8 | 5 |
+| DATE | 32 | 17 |
+| EMAIL | 6 | 1 |
+| HOSPITAL | 11 | 4 |
+| ID | 12 | 7 |
+| PATIENT | 15 | 6 |
+| PHONE | 9 | 6 |
+| STAFF | 22 | 12 |
+
+**NOT RECOVERABLE:** which value made each note fail. The generator logged only totals: 110 retries for a missing value and 6 for format.
+
+## Voice memo: reporting rule (pre-registered)
+
+Only 1 voice-memo note survived generation. The rule, fixed before the review:
+- That note counts in every overall test-OOD score, like any other note.
+- Per-style results are reported only for styles with **at least 5 notes in the frozen set**. Voice memo, and any style that falls below 5 after rejections, appears as "n = 1, not reported" (or the actual n), never with a score.
+- No claim is made about dictated or all-lowercase text. It stays a documented coverage gap (IDEAS R11, R12).
+- No note is regenerated or added after the review starts.
 
 ## Generation history (disclosed)
 
