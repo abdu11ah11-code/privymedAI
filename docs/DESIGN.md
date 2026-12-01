@@ -1,6 +1,6 @@
 # Design system (plan 003, Part A)
 
-- Status: **PROPOSED**. The owner must approve it before any styling changes.
+- Status: **IMPLEMENTED** (Part A, 2026-12-01). The owner asked for a critique and refinement pass after seeing the proposal, and the system was refined in three screenshot-review passes (see CHANGELOG). Differences from the proposal are listed below.
 - Scope: the look of the screens that already exist, plus the patterns that the dataset catalog (Part B) will reuse. Part A changes no behaviour.
 - Source: the brief [`plans/003-dataset-catalog-brief.md`](../plans/003-dataset-catalog-brief.md). The board [`plans/003-design-reference.png`](../plans/003-design-reference.png) is used for layout direction only. We take nothing from it that is text, a number, an image or a real institution name.
 
@@ -91,6 +91,23 @@ Each Overview uses only data the API already returns. No endpoints are added in 
 | Viewer | **Institute totals** and entities by type | — |
 
 An empty state on each page explains what will appear there and why.
+
+## What changed from the proposal
+
+The owner judged the first proposal too template-like and compact. These changes came out of the screenshot reviews:
+
+- **Bigger type and more space.**
+  - Body text is 15 px (14 px in tables), and captions are never under 12.5 px.
+  - Page titles are 26 px, not 22.
+  - Table cells are 12 × 16 px, and surfaces have 10 px radii.
+- **No top bar on desktop.** The institute, role, user and Sign out live in the 256 px navy sidebar. On mobile a navy top bar holds the menu.
+- **A brand mark that shows the product.** It is a line of text with one word redacted. The first three-bar version read as a menu icon.
+- **No stat-card row on the Overview.** The Overview is built from the main action, "Needs attention", recent activity, the policy in effect and totals.
+- **Colour carries meaning, not decoration.**
+  - The status dot appears only on status badges, not on roles or step labels.
+  - Entity colour sits in a small square on a neutral chip.
+  - The activity feed carries no chips at all.
+- **Policy choices explain their consequences.** Checkbox tiles stay neutral; only the selected radio choice is filled.
 
 ## Known limits
 

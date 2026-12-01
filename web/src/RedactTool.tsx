@@ -3,18 +3,14 @@
 import { Download, FileUp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { PolicySummary } from "./Account";
+import { MODE_HELP, PolicyBar } from "./Account";
 import { ApiError, type Example, type Mode, type RedactResponse, type SystemsResponse } from "./api";
 import { useAuth } from "./auth";
 import { IS_STATIC, getExamples, getSystems, redact, subscribeStatus } from "./backend";
 import { segments } from "./offsets";
+import { EntityChips, ENTITY_ORDER } from "./ui";
 
-export const LABELS = ["PATIENT", "STAFF", "DATE", "PHONE", "EMAIL", "CNIC", "ID", "ADDRESS", "HOSPITAL"];
-const MODE_HELP: Record<Mode, string> = {
-  label: "Replace each entity with its type, e.g. [PATIENT].",
-  mask: "Replace every character with █ — keeps layout and length.",
-  surrogate: "Replace with realistic fake values, consistent within the note.",
-};
+export const LABELS = ENTITY_ORDER;
 const MAX_UPLOAD_BYTES = 200_000;
 
 type View = "highlighted" | "redacted";
@@ -137,18 +133,23 @@ export default function RedactTool() {
   const modes = meta?.modes ?? (["label", "mask", "surrogate"] as Mode[]);
 
   return (
+    <>
+    {me && <PolicyBar policy={me.policy} canEdit={me.user.permissions.includes("manage_policy")} />}
     <div className="grid">
       <section className="card" aria-labelledby="input-h">
         <div className="card-head">
           <h2 id="input-h">Input</h2>
+        </div>
+        {examples.length > 0 && (
           <div className="examples">
+            <span className="hint">Load an example:</span>
             {examples.map((ex) => (
               <button key={ex.id} className="chip" onClick={() => setText(ex.text)} type="button">
                 {ex.title}
               </button>
             ))}
           </div>
-        </div>
+        )}
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -171,9 +172,7 @@ export default function RedactTool() {
           </span>
         </div>
 
-        {me ? (
-          <PolicySummary policy={me.policy} />
-        ) : (
+        {!me && (
           <div className="controls">
             <label className="field">
               <span>System</span>
@@ -214,7 +213,7 @@ export default function RedactTool() {
           <button className="btn btn-secondary" onClick={() => { setText(""); setResult(null); setRan(null); setError(null); }} type="button">
             Clear
           </button>
-          <span className="hint">Ctrl + Enter</span>
+          <span className="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
         </div>
         {error && <div className="error" role="alert">{error}</div>}
       </section>
@@ -234,9 +233,13 @@ export default function RedactTool() {
         </div>
         {loadStatus && <p className="empty" role="status">{loadStatus}</p>}
         {!result && !loadStatus && (
-          <p className="empty">
-            {IS_STATIC ? "Results appear here. The first run downloads the model (~125 MB, once)." : "Results appear here. Nothing is sent until you press Redact."}
-          </p>
+          <div className="result-empty">
+            <ol>
+              <li>Paste a synthetic note, load an example or upload a .txt file.</li>
+              <li>Press <strong>Redact</strong>. {IS_STATIC ? "The first run downloads the model (~125 MB, once); text never leaves your browser." : "Nothing is sent until you do."}</li>
+              <li>Review what was detected, then copy or download the redacted text.</li>
+            </ol>
+          </div>
         )}
         {result && (
           <>
@@ -262,11 +265,7 @@ export default function RedactTool() {
             </pre>
             <div className="result-foot">
               <div className="legend">
-                {LABELS.filter((l) => result.counts[l]).map((l) => (
-                  <span key={l} className={`pill ent-${l}`}>
-                    {l} <b>{result.counts[l]}</b>
-                  </span>
-                ))}
+                <EntityChips counts={result.counts} />
                 {result.replacements.length === 0 && <span className="muted">No entities detected.</span>}
               </div>
               <div className="meta">
@@ -289,5 +288,6 @@ export default function RedactTool() {
         )}
       </section>
     </div>
+    </>
   );
 }

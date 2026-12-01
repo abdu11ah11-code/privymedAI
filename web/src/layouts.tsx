@@ -12,7 +12,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { type Permission, ROLE_LABEL } from "./api";
 import { ChangePassword } from "./Account";
@@ -139,7 +139,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
       { to: "/workspace/reports", label: "Privacy reports", icon: <BarChart3 size={16} />, perm: "view_reports" },
       { to: "/workspace/audit", label: "Audit log", icon: <ShieldCheck size={16} />, perm: "view_audit" },
       { to: "/workspace/users", label: "Users & roles", icon: <Users size={16} />, perm: "manage_users" },
-      { to: "/workspace/settings", label: "Settings", icon: <Settings size={16} />, perm: undefined },
+      { to: "/workspace/settings", label: "Settings & policy", icon: <Settings size={16} />, perm: undefined },
     ],
   },
   {
@@ -155,68 +155,99 @@ export function WorkspaceLayout() {
   const [err, setErr] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  // Mobile drawer: focus moves in on open, Escape closes from anywhere, focus returns on close.
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      closeButton.current?.focus();
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") setOpen(false);
+      };
+      document.addEventListener("keydown", onKey);
+      return () => document.removeEventListener("keydown", onKey);
+    }
+    if (wasOpen.current) {
+      wasOpen.current = false;
+      menuButton.current?.focus();
+    }
+    return undefined;
+  }, [open]);
 
   if (IS_STATIC) return <Navigate to="/signin" replace />;
   if (loading) return <p className="empty">Loading…</p>;
   if (!me) return <Navigate to="/signin" replace state={{ from: location.pathname }} />;
 
+  const handleSignOut = async () => {
+    const failure = await signOut();
+    if (failure) setErr(failure);
+    else navigate("/signin");
+  };
+
   return (
     <div className="ws">
       <a className="skip" href="#ws-main">Skip to content</a>
-      <aside className={`ws-side${open ? " open" : ""}`} aria-label="Workspace navigation">
-        <Link to="/" onClick={() => setOpen(false)}><Logo /></Link>
-        {NAV.map((g) => {
-          // While a password change is pending every page shows the same gate, so no links.
-          const items = me.user.must_change_password ? [] : g.items.filter((i) => !i.perm || me.user.permissions.includes(i.perm));
-          if (!items.length) return null;
-          return (
-            <div key={g.group}>
-              <div className="group">{g.group}</div>
-              {items.map((i) => (
-                <NavLink key={i.to} to={i.to} end={i.to === "/workspace"} onClick={() => setOpen(false)}>
-                  <span aria-hidden>{i.icon}</span>
-                  {i.label}
-                </NavLink>
-              ))}
-            </div>
-          );
-        })}
+      {open && <div className="ws-scrim" aria-hidden onClick={() => setOpen(false)} />}
+      <aside id="ws-nav" className={`ws-side${open ? " open" : ""}`} aria-label="Workspace sidebar">
+        <div className="ws-brand-row">
+          <Link to="/" onClick={() => setOpen(false)}><Logo /></Link>
+          <button ref={closeButton} className="ws-close" type="button" aria-label="Close navigation" onClick={() => setOpen(false)}>
+            <X size={20} aria-hidden />
+          </button>
+        </div>
+        <div className="ws-org">
+          <div className="name">{me.institute.name}</div>
+          <div className="role">{ROLE_LABEL[me.user.role]} workspace</div>
+        </div>
+        <nav aria-label="Workspace">
+          {NAV.map((g) => {
+            // While a password change is pending every page shows the same gate, so no links.
+            const items = me.user.must_change_password ? [] : g.items.filter((i) => !i.perm || me.user.permissions.includes(i.perm));
+            if (!items.length) return null;
+            return (
+              <div key={g.group}>
+                <div className="group">{g.group}</div>
+                {items.map((i) => (
+                  <NavLink key={i.to} to={i.to} end={i.to === "/workspace"} onClick={() => setOpen(false)}>
+                    <span aria-hidden>{i.icon}</span>
+                    {i.label}
+                  </NavLink>
+                ))}
+              </div>
+            );
+          })}
+        </nav>
+        <div className="ws-account">
+          <div className="who">
+            <strong>{me.user.username}</strong>
+            <span>{ROLE_LABEL[me.user.role]}</span>
+          </div>
+          <button type="button" onClick={() => void handleSignOut()}>
+            <LogOut size={14} aria-hidden /> Sign out
+          </button>
+        </div>
       </aside>
       <div className="ws-main">
         <header className="ws-top">
-          <div className="row">
-            <button className="btn btn-quiet ws-menu" type="button" aria-label="Open navigation" onClick={() => setOpen(true)}>
-              <Menu size={18} aria-hidden />
-            </button>
-            <strong>{me.institute.name}</strong>
-          </div>
-          <div className="row">
-            <span className="muted">
-              {me.user.username} · <span className="badge">{ROLE_LABEL[me.user.role]}</span>
-            </span>
-            <button
-              className="btn btn-secondary btn-sm"
-              type="button"
-              onClick={async () => {
-                const failure = await signOut();
-                if (failure) setErr(failure);
-                else navigate("/signin");
-              }}
-            >
-              <LogOut size={14} aria-hidden /> Sign out
-            </button>
-          </div>
+          <button ref={menuButton} className="btn btn-quiet ws-menu" type="button" aria-label="Open navigation" aria-expanded={open} aria-controls="ws-nav" onClick={() => setOpen(true)}>
+            <Menu size={20} aria-hidden />
+          </button>
+          <Logo />
+          <span className="org">{me.institute.name}</span>
         </header>
-        <div className="ws-body" id="ws-main">
+        <main className="ws-body" id="ws-main" tabIndex={-1}>
           {err && <Alert tone="danger">{err}</Alert>}
           {me.user.must_change_password ? (
-            <div className="narrow" style={{ margin: "0 auto" }}>
+            <div className="narrow card" style={{ margin: "0 auto" }}>
               <ChangePassword forced onChanged={setMe} />
             </div>
           ) : (
             <Outlet />
           )}
-        </div>
+        </main>
       </div>
     </div>
   );
