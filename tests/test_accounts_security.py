@@ -24,7 +24,7 @@ def db(tmp_path: Path) -> Iterator[AccountStore]:
     a = s.create_institute("Alpha Hospital")
     b = s.create_institute("Beta Clinic")
     s.create_user(a, "sana", PW, "admin")
-    s.create_user(a, "bilal", PW, "user")
+    s.create_user(a, "bilal", PW, "researcher")
     s.create_user(b, "omar", PW, "admin")
     s.set_policy(a, Policy(labels=("PATIENT", "STAFF"), mode="mask", system="regex", indexed=False))
     auth_routes.set_store(s)
@@ -145,7 +145,7 @@ def test_generic_message_for_existing_username(client: TestClient) -> None:
     csrf = sign_in(client, "omar")
     r = client.post("/api/institute/users", json={"username": "sana", "password": PW},
                     headers={"x-csrf-token": csrf})  # fmt: skip
-    assert r.status_code == 422 and r.json()["detail"] == "username unavailable"
+    assert r.status_code == 422 and r.json()["detail"] == "username or email unavailable"
 
 
 def test_new_sign_in_ends_previous_session(client: TestClient, db: AccountStore) -> None:

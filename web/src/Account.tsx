@@ -1,4 +1,5 @@
-// Account screens for the server app (plan 001): sign-in, institute policy, users, audit.
+// Account screens for the server app (plans 001 and 002): sign-in, password change,
+// institute policy, users and roles, audit.
 import { useEffect, useState } from "react";
 import {
   type AdminEvent,
@@ -6,8 +7,11 @@ import {
   type Me,
   type Mode,
   type Policy,
+  type Role,
   type UserRow,
+  ROLE_LABEL,
   addUser,
+  changePassword,
   deleteUser,
   getActivity,
   getAdminEvents,
@@ -46,12 +50,12 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
     <section className="card narrow">
       <h2>Sign in</h2>
       <p className="muted">
-        Institute accounts redact under their institute's policy. Accounts are created by an administrator
-        (<code>privymed-admin</code>) — there is no public sign-up.
+        Institute accounts redact under their institute's policy. Accounts are created by an institute administrator or
+        when an institutional application is approved; there is no public sign-up.
       </p>
       <form onSubmit={submit} className="form">
         <label className="field">
-          <span>Username</span>
+          <span>Username or email</span>
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
         </label>
         <label className="field">
@@ -155,24 +159,35 @@ export function PolicyPage({ onSaved }: { onSaved: (p: Policy) => void }) {
   );
 }
 
+/** Roles this account may assign: never owner; admin only with manage_admins (server-enforced). */
+function assignable(me: Me): Role[] {
+  const roles: Role[] = ["reviewer", "researcher", "viewer"];
+  return me.user.permissions.includes("manage_admins") ? ["admin", ...roles] : roles;
+}
+
 export function UsersPage({ me }: { me: Me }) {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"admin" | "user">("user");
+  const [role, setRole] = useState<Role>("researcher");
   const [msg, setMsg] = useState<string | null>(null);
   const reload = () => getUsers().then(setUsers).catch((e: Error) => setMsg(e.message));
   useEffect(() => {
     void reload();
   }, []);
+  const roles = assignable(me);
+  const removable = (u: UserRow) =>
+    u.id !== me.user.id && u.role !== "owner" && (u.role !== "admin" || roles.includes("admin"));
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await addUser(username.trim().toLowerCase(), password, role);
+      await addUser(username.trim().toLowerCase(), password, role, email.trim().toLowerCase() || null);
       setUsername("");
+      setEmail("");
       setPassword("");
-      setMsg("Account created. Share the password with the person directly, not by email.");
+      setMsg("Account created. Give the temporary password to the person directly (not by email); they must change it at first sign-in.");
       await reload();
     } catch (err) {
       setMsg((err as Error).message);
@@ -189,33 +204,101 @@ export function UsersPage({ me }: { me: Me }) {
   };
 
   return (
-    <section className="card">
+    <section className="card stack">
       <h2>Users of {me.institute.name}</h2>
-      <table className="table">
-        <thead>
-          <tr><th>Username</th><th>Role</th><th>Created</th><th /></tr>
-        </thead>
-        <tbody>
-          {users.map((u) => (
-            <tr key={u.id}>
-              <td>{u.username}</td>
-              <td>{u.role}</td>
-              <td>{u.created.slice(0, 10)}</td>
-              <td>{u.id !== me.user.id && <button className="ghost small" type="button" onClick={() => void remove(u)}>Delete</button>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th /></tr>
+          </thead>
+          <tbody>
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td>{u.username}</td>
+                <td>{u.email ?? "—"}</td>
+                <td>{ROLE_LABEL[u.role]}</td>
+                <td>{u.must_change_password ? <span className="badge planned">Awaiting first sign-in</span> : <span className="badge ok">Active</span>}</td>
+                <td>{u.created.slice(0, 10)}</td>
+                <td>{removable(u) && <button className="btn btn-danger btn-sm" type="button" onClick={() => void remove(u)}>Delete</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <form onSubmit={add} className="form inline">
         <input placeholder="username" value={username} onChange={(e) => setUsername(e.target.value)} aria-label="New username" required />
-        <input placeholder="password (10+ characters)" type="password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="New password" autoComplete="new-password" required />
-        <select value={role} onChange={(e) => setRole(e.target.value as "admin" | "user")} aria-label="Role">
-          <option value="user">user</option>
-          <option value="admin">admin</option>
+        <input placeholder="email (optional)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="New user's email (optional)" />
+        <input placeholder="temporary password (10+ characters)" type="password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Temporary password" autoComplete="new-password" required />
+        <select value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label="Role">
+          {roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </select>
-        <button className="primary" type="submit">Add user</button>
+        <button className="btn btn-primary" type="submit">Add user</button>
       </form>
+      <p className="muted">
+        Reviewers process documents and see the audit log; researchers process documents; viewers see institute totals only.
+        {roles.includes("admin") ? " Administrators manage users and the policy." : " Only the institute owner manages administrators."}
+      </p>
       {msg && <p className="muted" role="status">{msg}</p>}
+    </section>
+  );
+}
+
+/** Change the password. Forced at first sign-in for accounts whose password someone else
+ * chose; the server ends every session and issues a fresh one (plan 002). */
+export function ChangePassword({ forced, onChanged }: { forced: boolean; onChanged: (me: Me) => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const mismatch = repeat.length > 0 && next !== repeat;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mismatch) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const me = await changePassword(current, next);
+      setCurrent("");
+      setNext("");
+      setRepeat("");
+      setMsg({ ok: true, text: "Password changed. Other sessions of this account were signed out." });
+      onChanged(me);
+    } catch (err) {
+      setMsg({ ok: false, text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card stack">
+      <h2>{forced ? "Choose your own password" : "Change password"}</h2>
+      {forced && (
+        <p className="muted">
+          Your account was created with a temporary password. Choose a new one (at least 10 characters) to continue.
+        </p>
+      )}
+      <form onSubmit={submit} className="form">
+        <label className="field">
+          <span>{forced ? "Temporary password" : "Current password"}</span>
+          <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
+        </label>
+        <label className="field">
+          <span>New password</span>
+          <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={10} maxLength={256} required />
+        </label>
+        <label className="field">
+          <span>Repeat the new password</span>
+          <input type="password" value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" aria-invalid={mismatch} aria-describedby={mismatch ? "pw-mismatch" : undefined} required />
+          {mismatch && <span className="err" id="pw-mismatch" role="alert">The passwords do not match.</span>}
+        </label>
+        <button className="btn btn-primary" type="submit" disabled={busy || mismatch || !current || next.length < 10}>
+          {busy ? "Saving…" : "Change password"}
+        </button>
+        {msg && <div className={msg.ok ? "muted" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</div>}
+      </form>
     </section>
   );
 }

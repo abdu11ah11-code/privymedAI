@@ -56,14 +56,41 @@ uv run privymed-serve                # http://127.0.0.1:8000
   - signed-in users get one HttpOnly session cookie and nothing else (no tracking);
   - the page uses no browser storage and makes no third-party requests.
 
-## Institute accounts (plan 001)
+## Institute accounts (plans 001 and 002)
 
 Optional sign-in for institutes, in the server app only. The free static demo has no server, so it has no accounts.
 
-- **Roles:**
-  - an **institute admin** sets the redaction policy (which entity types, mode, system), manages the institute's users and reads the audit log;
-  - a **user** redacts under that policy and can't change it.
+- **Roles (plan 002).** The API checks permissions from one table (`accounts.PERMISSIONS`), never role names. `/api/me` sends the caller's permissions, so the UI does not duplicate the table.
+
+  | Permission | Owner | Admin | Reviewer | Researcher | Viewer |
+  |---|:-:|:-:|:-:|:-:|:-:|
+  | Process documents under the policy | ✓ | ✓ | ✓ | ✓ | |
+  | Institute totals (counts only) | ✓ | ✓ | ✓ | | ✓ |
+  | Audit and admin log | ✓ | ✓ | ✓ | | |
+  | Manage reviewer, researcher and viewer accounts | ✓ | ✓ | | | |
+  | Set the redaction policy | ✓ | ✓ | | | |
+  | Manage administrators | ✓ | | | | |
+
+  - Nobody can create or delete an owner through the API.
+  - Nobody can delete their own account.
   - Anonymous use of the demo is unchanged.
+  - Databases from plan 001 are migrated on start-up: `user` becomes `researcher` and `admin` stays `admin`. Sessions and audit rows survive (tested).
+- **Sign-in** accepts a username or an email address (optional, unique, lower-cased).
+- **First-login password change.** Every account whose password someone else chose has to choose its own before anything else: accounts made by an admin, the owner of an approved application, and `privymed-admin create-user --temporary`. Until then, every endpoint except `/api/me`, `/api/auth/password` and `/api/auth/logout` answers 403. Changing a password ends every session of the account and issues a fresh one.
+- **Institutional applications.** `#/apply` is a 6-step form:
+  1. institution;
+  2. contact;
+  3. intended use;
+  4. data declaration;
+  5. owner username;
+  6. review and declarations.
+
+  How it is handled:
+  - The server validates the whole application again. Unknown fields are refused, and it never echoes input in errors.
+  - Applications are limited to 5 per address per hour.
+  - The applicant gets a reference and a **status token, shown once** and stored only as SHA-256. `#/apply/status` uses both.
+  - The deployment's operator decides with `privymed-admin applications list | show | approve | reject | delete`. Approving creates the institute and its owner with a temporary password, printed once for the operator to deliver out of band.
+  - Email notifications are **not implemented**.
 - **Policy:** for a signed-in user, the institute's policy overrides whatever the request asks for. Types that are switched off are left in the text. **PATIENT and STAFF can never be switched off** (owner decision).
 - **Enforcement scope:** with `PRIVYMED_REQUIRE_LOGIN=1` (required for institute deployments), anonymous redaction is refused. Without it (the public demo), the policy governs only signed-in requests. An expired or invalid session always gets 401, never a silent anonymous result; responses say `policy_applied`.
 - **Audit:** every signed-in redaction records who, when, system, mode, the number of characters and the entity counts. No database column can hold document text. A test searches the raw database bytes for submitted text and passwords.
@@ -77,15 +104,15 @@ Optional sign-in for institutes, in the server app only. The free static demo ha
   - Argon2id at 19 MiB, t=2, p=1, at most 2 verifications at once, and a 60-minute idle timeout;
   - admin actions recorded with fixed action names.
 - **Threat model and accepted risks:** [`THREAT_MODEL.md`](THREAT_MODEL.md). Behind a reverse proxy, set `PRIVYMED_FORWARDED_ALLOW_IPS` so sign-in limits use the real client address.
-- **Accounts:** there is no public sign-up. Create accounts with:
+- **Accounts:** there is no open sign-up. Accounts come from an approved application, an institute admin, or the operator:
   ```powershell
   uv run privymed-admin create-institute "Margalla Teaching Hospital"
-  uv run privymed-admin create-user --institute "Margalla Teaching Hospital" --username sana --role admin
+  uv run privymed-admin create-user --institute "Margalla Teaching Hospital" --username sana --role owner --email sana@example.org --temporary
   ```
   The password is read from a hidden prompt, never from a command-line argument. The database is `PRIVYMED_DB` (default `data/app/privymed.db`, git-ignored).
 
 ## Not implemented / not verified
 
-- Not implemented: password reset, single sign-on, multi-factor authentication or account lock-out beyond the sign-in rate limit, and per-client rate limiting of redaction (concurrency is bounded globally).
+- Not implemented: email delivery (application decisions, password reset), a web console for the operator, automatic expiry of applications (delete them with the CLI), single sign-on, multi-factor authentication or account lock-out beyond the sign-in rate limit, and per-client rate limiting of redaction (concurrency is bounded globally).
 - Accessibility follows WAI-ARIA patterns (labelled controls, radio and tab groups with arrow keys, screen-reader text for entity types). It has not been checked with an audit tool or a screen reader.
 - Not a certified de-identification tool, and no compliance claim is made.

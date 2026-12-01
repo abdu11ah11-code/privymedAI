@@ -106,8 +106,26 @@ export interface Policy {
   locked_labels: string[];
 }
 
+// Plan 002: five roles; the server sends the caller's permissions, the UI never derives them.
+export type Role = "owner" | "admin" | "reviewer" | "researcher" | "viewer";
+export type Permission = "process" | "view_reports" | "view_audit" | "manage_users" | "manage_policy" | "manage_admins";
+export const ROLE_LABEL: Record<Role, string> = {
+  owner: "Owner",
+  admin: "Administrator",
+  reviewer: "Reviewer",
+  researcher: "Researcher",
+  viewer: "Viewer",
+};
+
 export interface Me {
-  user: { id: number; username: string; role: "admin" | "user" };
+  user: {
+    id: number;
+    username: string;
+    email: string | null;
+    role: Role;
+    must_change_password: boolean;
+    permissions: Permission[];
+  };
   institute: { id: number; name: string };
   policy: Policy;
   csrf: string;
@@ -116,8 +134,16 @@ export interface Me {
 export interface UserRow {
   id: number;
   username: string;
-  role: "admin" | "user";
+  email: string | null;
+  role: Role;
+  must_change_password: boolean;
   created: string;
+}
+
+export interface Summary {
+  documents: number;
+  chars: number;
+  by_label: Record<string, number>;
 }
 
 export interface AuditRow {
@@ -142,8 +168,11 @@ export const logout = () => request<{ ok: boolean }>("/api/auth/logout", { metho
 export const getPolicy = () => request<Policy>("/api/institute/policy");
 export const putPolicy = (p: Omit<Policy, "locked_labels">) => request<Policy>("/api/institute/policy", json("PUT", p));
 export const getUsers = () => request<UserRow[]>("/api/institute/users");
-export const addUser = (username: string, password: string, role: "admin" | "user") =>
-  request<{ id: number }>("/api/institute/users", json("POST", { username, password, role }));
+export const addUser = (username: string, password: string, role: Role, email: string | null) =>
+  request<{ id: number }>("/api/institute/users", json("POST", { username, password, role, email }));
+export const changePassword = (current: string, next: string) =>
+  request<Me>("/api/auth/password", json("POST", { current, new: next }));
+export const getSummary = () => request<Summary>("/api/institute/summary");
 export const deleteUser = (id: number) => request<{ ok: boolean }>(`/api/institute/users/${id}`, { method: "DELETE" });
 export const getAudit = () => request<AuditRow[]>("/api/institute/audit");
 export const getActivity = () => request<AuditRow[]>("/api/me/activity");
@@ -155,3 +184,17 @@ export interface AdminEvent {
   actor: string | null;
 }
 export const getAdminEvents = () => request<AdminEvent[]>("/api/institute/admin-events");
+
+// ------------------------------------------------------------------ applications (plan 002)
+export interface ApplicationIn {
+  institution: { name: string; kind: string; country: string; city: string };
+  contact: { full_name: string; job_title: string; email: string; phone: string };
+  use: { purpose: string; description: string; expected_users: string };
+  data: { data_kind: string; no_real_patient_data: boolean };
+  account: { username: string };
+  declarations: { information_accurate: boolean; research_prototype_understood: boolean };
+}
+export const submitApplication = (a: ApplicationIn) =>
+  request<{ reference: string; token: string; status: string }>("/api/applications", json("POST", a));
+export const applicationStatus = (reference: string, token: string) =>
+  request<{ status: "submitted" | "approved" | "rejected" }>("/api/applications/status", json("POST", { reference, token }));

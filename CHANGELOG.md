@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — plan 002 (web redesign phase 5)
+- Five roles (owner, admin, reviewer, researcher, viewer) enforced through one permission table; `/api/me` returns permissions; `/api/institute/summary` (counts only) for viewers.
+- Sign-in by username or email; forced first-login password change and `POST /api/auth/password` (ends every session); `privymed-admin create-user --email --temporary`.
+- Institutional applications: 6-step wizard (`#/apply`), one-time status token (`#/apply/status`), operator decisions with `privymed-admin applications list|show|approve|reject|delete`.
+- Migration of plan 001 databases (`user` → `researcher`), with rollback on failure.
+
+### Fixed — plan 002 independent review (ECC security, Python and React reviewers)
+- Security: 0 critical, 1 important (per-account sign-in limit skipped for emails over 64 characters), 4 minor. Python: 0 critical, 2 important (non-atomic approval, migration without rollback), 5 minor. React: 0 critical, 3 important (focus after submit and between steps, one-time token lost without warning), 7 minor. All fixed or documented as accepted risks in `docs/THREAT_MODEL.md`, with regression tests.
+
 ### Added — Milestone 11 and plan 001, plus the web redesign
 - Public model repo and static Space with in-browser inference: JS tokenizer and pipeline, parity on dev (E-011); Dockerfile and a SHA-checked model fetch for server hosting.
 - Institute accounts (plan 001), security-reviewed: roles, policies, audit, admin log, `PRIVYMED_REQUIRE_LOGIN`; `docs/THREAT_MODEL.md`.

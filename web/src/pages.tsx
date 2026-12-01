@@ -3,8 +3,8 @@
 import { ArrowRight, ClipboardCheck, Download, FileSearch, FileText, Lock, ScanSearch, ShieldCheck, Users } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { AuditPage, PolicyPage, SignIn, UsersPage } from "./Account";
-import { type AuditRow, getActivity, getAudit } from "./api";
+import { AuditPage, ChangePassword, PolicyPage, SignIn, UsersPage } from "./Account";
+import { type AuditRow, getActivity, getSummary, type Summary } from "./api";
 import { useAuth } from "./auth";
 import { IS_STATIC } from "./backend";
 import { REPO } from "./layouts";
@@ -56,7 +56,7 @@ const CAPABILITIES: Array<{ title: string; text: string; status: Status; icon: R
   { title: "Hybrid detection engine", text: "A fine-tuned RoBERTa token classifier refined by three rules, each justified by a measured error pattern.", status: "implemented", icon: <FileSearch size={18} /> },
   { title: "Automated redaction", text: "Mask, label or realistic surrogate values — text outside detected entities is preserved byte for byte.", status: "implemented", icon: <FileText size={18} /> },
   { title: "Transparent evaluation", text: "Five systems compared on the same synthetic benchmark; every number reproducible from the repository.", status: "implemented", icon: <ClipboardCheck size={18} /> },
-  { title: "Institutional workspaces", text: "Isolated institutes, administrator and user roles, policies enforced on the server.", status: "implemented", icon: <Users size={18} /> },
+  { title: "Institutional workspaces", text: "Isolated institutes, five roles from owner to viewer, policies enforced on the server; institutions apply online.", status: "implemented", icon: <Users size={18} /> },
   { title: "Auditability", text: "Every signed-in redaction and admin action is logged — counts only, never document text.", status: "implemented", icon: <ShieldCheck size={18} /> },
   { title: "Human review & correction", text: "Inspect detections, mark false positives and add missed entities before export, in one session.", status: "planned", icon: <ClipboardCheck size={18} /> },
   { title: "Research workflow support", text: "Batch processing and export profiles for approved research pipelines.", status: "planned", icon: <Download size={18} /> },
@@ -233,7 +233,8 @@ const SECURITY: Array<[string, string, Status]> = [
   ["No text in logs or errors", "An exception firewall keeps request text out of server logs and error messages.", "implemented"],
   ["In-browser demo", "The public demo runs the model in your browser: text never leaves the device.", "implemented"],
   ["Institution-level isolation", "Every administrative query is scoped to the signed-in user's institute.", "implemented"],
-  ["Role-based access", "Administrator and user roles, enforced on the server.", "implemented"],
+  ["Role-based access", "Owner, administrator, reviewer, researcher and viewer roles; permissions enforced on the server.", "implemented"],
+  ["First-login password change", "Accounts created with a temporary password must choose their own before anything else; changing it ends every other session.", "implemented"],
   ["Secure sessions", "Argon2id passwords, hashed session tokens, HttpOnly SameSite cookies, CSRF tokens, idle timeout.", "implemented"],
   ["Audit log", "Redactions and admin actions recorded as counts and fixed action names only.", "implemented"],
   ["Policy enforcement", "Entity types, mode and system set by the institute; names can never be switched off.", "implemented"],
@@ -406,46 +407,50 @@ export function SignInPage() {
   );
 }
 
-export function Apply() {
-  return (
-    <div className="narrow card stack">
-      <h1 style={{ fontSize: 22 }}>Request institutional access</h1>
-      <StatusTag status="planned" />
-      <p className="muted">
-        The online application is being built. Until then, institutions are onboarded by the operator of a PrivyMed deployment
-        (accounts are created with the <code>privymed-admin</code> tool).
-      </p>
-      <a className="btn btn-secondary" href={`${REPO}/issues`} target="_blank" rel="noreferrer noopener">Contact the team</a>
-    </div>
-  );
+interface Totals {
+  docs: number;
+  entities: number;
+  chars: number;
+  byLabel: Record<string, number>;
 }
 
-// ------------------------------------------------------------------ workspace
-function useRows(load: () => Promise<AuditRow[]>) {
-  const [rows, setRows] = useState<AuditRow[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    load().then(setRows).catch((e: Error) => setError(e.message));
-  }, [load]);
-  return { rows, error };
-}
-
-function totals(rows: AuditRow[]) {
+function totals(rows: AuditRow[]): Totals {
   const byLabel: Record<string, number> = {};
   for (const r of rows) for (const [k, v] of Object.entries(r.counts)) byLabel[k] = (byLabel[k] ?? 0) + v;
   return { docs: rows.length, entities: Object.values(byLabel).reduce((a, b) => a + b, 0), chars: rows.reduce((a, r) => a + r.chars, 0), byLabel };
 }
 
+function fromSummary(s: Summary): Totals {
+  return { docs: s.documents, chars: s.chars, byLabel: s.by_label, entities: Object.values(s.by_label).reduce((a, b) => a + b, 0) };
+}
+
+/** Institute totals for roles with view_reports, the user's own activity otherwise. */
+function useTotals(institute: boolean) {
+  const [t, setT] = useState<Totals | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true; // ignore a late answer after unmount
+    (institute ? getSummary().then(fromSummary) : getActivity().then(totals))
+      .then((v) => live && setT(v))
+      .catch((e: Error) => live && setError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [institute]);
+  return { t, error };
+}
+
 export function Overview() {
   const { me } = useAuth();
-  const { rows, error } = useRows(me?.user.role === "admin" ? getAudit : getActivity);
-  const t = rows ? totals(rows) : null;
+  const institute = Boolean(me?.user.permissions.includes("view_reports"));
+  const canProcess = Boolean(me?.user.permissions.includes("process"));
+  const { t, error } = useTotals(institute);
   return (
     <>
       <PageHead
         title="Overview"
-        sub={me?.user.role === "admin" ? "Activity across your institute (recorded events, counts only)." : "Your recent activity (recorded events, counts only)."}
-        actions={<Link className="btn btn-primary" to="/workspace/process">Process a document</Link>}
+        sub={institute ? "Totals across your institute (recorded events, counts only)." : "Your recent activity (recorded events, counts only)."}
+        actions={canProcess ? <Link className="btn btn-primary" to="/workspace/process">Process a document</Link> : undefined}
       />
       {error && <Alert tone="danger">{error}</Alert>}
       {t && (
@@ -463,7 +468,7 @@ export function Overview() {
             {LABELS.filter((l) => t.byLabel[l]).map((l) => <span key={l} className={`pill ent-${l}`}>{l} <b>{t.byLabel[l]}</b></span>)}
           </div>
         ) : (
-          <Empty title="No redactions yet">Process a document to see a summary here.</Empty>
+          <Empty title="No redactions yet">{canProcess ? "Process a document to see a summary here." : "Totals appear here once your institute processes documents."}</Empty>
         )}
       </div>
     </>
@@ -498,15 +503,19 @@ export function Settings() {
   if (!me) return null;
   return (
     <>
-      <PageHead title="Settings & policy" sub={`${me.institute.name}`} />
-      <PolicyPage onSaved={(policy) => setMe({ ...me, policy })} />
+      <PageHead title="Settings" sub={`${me.user.username} · ${me.institute.name}`} />
+      <div className="stack">
+        <div style={{ maxWidth: 480 }}>
+          <ChangePassword forced={false} onChanged={setMe} />
+        </div>
+        {me.user.permissions.includes("manage_policy") && <PolicyPage onSaved={(policy) => setMe({ ...me, policy })} />}
+      </div>
     </>
   );
 }
 
 export function Reports() {
-  const { rows, error } = useRows(getAudit);
-  const t = rows ? totals(rows) : null;
+  const { t, error } = useTotals(true);
   return (
     <>
       <PageHead title="Privacy reports" sub="Built only from recorded events in your institute, plus the published evaluation." />

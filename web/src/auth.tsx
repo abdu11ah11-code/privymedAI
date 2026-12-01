@@ -67,7 +67,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   }, []);
 
-  const setMe = useCallback((m: Me) => setMeState(m), []);
+  // A password change returns a fresh session, so the CSRF token travels with Me.
+  const setMe = useCallback((m: Me) => {
+    setMeState(m);
+    setCsrf(m.csrf);
+  }, []);
 
   return (
     <AuthContext.Provider value={{ me, loading, notice, signedIn, signOut, expire, setMe }}>{children}</AuthContext.Provider>
