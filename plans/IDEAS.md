@@ -6,6 +6,7 @@ Add new ideas at the top of "Owner's ideas". Status: NEW · PLANNED · IN PROGRE
 
 | # | Idea | Status | Notes |
 |---|---|---|---|
+| O2 | Dataset discovery SaaS: institutes upload datasets, researchers search, request access and download (brief: [`003-dataset-catalog-brief.md`](003-dataset-catalog-brief.md)) | PLANNED as a reshape → [`003-synthetic-dataset-catalog.md`](003-synthetic-dataset-catalog.md): catalog of synthetic data only, plus a workspace redesign. Approved 2026-12-01; IN PROGRESS (design note under review) | 2026-12-01 |
 | O1 | Login for users and institutes: institutes upload their data, users get data | DONE: Option A (server app), security-reviewed → [`001-institute-policies.md`](001-institute-policies.md) | 2026-11-29 |
 
 ### O1 assessment (2026-11-29)
@@ -19,6 +20,21 @@ Add new ideas at the top of "Owner's ideas". Status: NEW · PLANNED · IN PROGRE
   - This shows authentication, roles, multi-tenancy and audit logging. Effort is about 3–4 sessions.
 - **Smaller alternative (Option B):** single-user file upload with batch redaction and download (overlaps R8).
 - **Timing:** after M2b → M8 → M11 → M12, as a v2 upgrade.
+
+### O2 assessment (2026-12-01)
+
+- **As stated: not recommended.** This is the same core problem as O1, only larger. Institutes would upload real datasets, the server would store them, and researchers would download them. That breaks:
+  - the synthetic-only rule;
+  - plan 001's "documents are never stored" guarantee;
+  - the reasons in the O1 assessment (legal duties, residual leaks, quasi-identifiers).
+- **Keep:** the design direction (navy, tables first, honest states, a design system first) and the catalog experience (search, filters, detail tabs).
+- **Recommended reshape:** plan 003.
+  - **Part A:** redesign the existing workspace.
+  - **Part B:** a catalog of PrivyMed's own synthetic corpora.
+    - Every number comes from the manifests.
+    - Only train and dev can be downloaded.
+    - The test splits are sealed until Milestone 8.
+- **Later:** D1. Institutes publish datasets that the server *generates* (synthetic by construction) rather than uploading files.
 
 ## Collected during the build (from experiments and reviews)
 
