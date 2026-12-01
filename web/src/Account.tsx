@@ -556,7 +556,7 @@ export function AuditPage({ mine }: { mine: boolean }) {
         {!showAdmin && rows && rows.length > 0 && <RedactionTable rows={rows} mine={mine} />}
         {showAdmin && eventsError && <div className="panel-body"><Alert tone="danger">Could not load admin actions: {eventsError}</Alert></div>}
         {showAdmin && !events && !eventsError && <Skeleton rows={3} />}
-        {showAdmin && events && events.length === 0 && <Empty title="No admin actions yet">Creating or deleting users and changing the policy are recorded here.</Empty>}
+        {showAdmin && events && events.length === 0 && <Empty title="No admin actions yet">Creating or deleting users, changing the policy and operator password resets are recorded here.</Empty>}
         {showAdmin && events && events.length > 0 && <AdminTable events={events} />}
       </Panel>
     </>

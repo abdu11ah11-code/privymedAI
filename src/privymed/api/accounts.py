@@ -12,7 +12,8 @@ Security choices (see docs/THREAT_MODEL.md):
 * sessions are random 256-bit tokens stored only as SHA-256; absolute lifetime
   ``SESSION_HOURS`` and idle timeout ``IDLE_MINUTES``; expired rows are purged;
 * every session has its own CSRF token, required on state-changing requests;
-* failed sign-ins are rate-limited per username+address and per address, in a bounded table.
+* failed sign-ins are refused (429 + Retry-After) per account+address, per address and,
+  with a growing back-off, per account from any address (``LoginLimiter``).
 
 Policy: an institute admin chooses which entity types are redacted, the mode and the system.
 PATIENT and STAFF can never be switched off (owner decision, plan 001).
@@ -34,7 +35,7 @@ import sqlite3
 import threading
 import time
 from collections import OrderedDict, deque
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -67,7 +68,8 @@ USERNAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,31}$")
 EMAIL = re.compile(r"^[a-z0-9._%+-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$")
 MAX_EMAIL = 254
 MAX_PENDING_APPLICATIONS = 500  # review P002-S2: bounds what a distributed spammer can store
-ADMIN_ACTIONS = ("policy_updated", "user_created", "user_deleted")
+ADMIN_ACTIONS = ("policy_updated", "user_created", "user_deleted", "password_reset")
+OPERATOR_ACTOR = 0  # admin-log actor id for the operator CLI (no user account)
 ARGON2 = {"time_cost": 2, "memory_cost": 19_456, "parallelism": 1}  # OWASP: 19 MiB, t=2, p=1
 
 USERS_COLUMNS = """
@@ -78,7 +80,8 @@ USERS_COLUMNS = """
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'reviewer', 'researcher', 'viewer')),
     must_change_password INTEGER NOT NULL DEFAULT 0,
-    created TEXT NOT NULL
+    created TEXT NOT NULL,
+    auth_epoch INTEGER NOT NULL DEFAULT 0
 """
 
 SCHEMA = """
@@ -218,6 +221,9 @@ class AccountStore:
         users_sql = self._db.execute("SELECT sql FROM sqlite_master WHERE name = 'users'")
         if "'researcher'" not in users_sql.fetchone()["sql"]:  # databases before plan 002
             self._migrate_users()
+        user_columns = {r["name"] for r in self._db.execute("PRAGMA table_info(users)")}
+        if "auth_epoch" not in user_columns:  # databases before the password reset
+            self._db.execute("ALTER TABLE users ADD COLUMN auth_epoch INTEGER NOT NULL DEFAULT 0")
         self._lock = threading.Lock()
         self._hasher = PasswordHasher(
             time_cost=ARGON2["time_cost"],
@@ -371,6 +377,47 @@ class AccountStore:
             self._x("UPDATE users SET password_hash = ? WHERE id = ?",
                     (self._hasher.hash(password), rows[0]["id"]))  # fmt: skip
         return self.user_by_id(rows[0]["id"])
+
+    def _lookup(self, identifier: str) -> sqlite3.Row | None:
+        """The user row for a username or email (no password check), or None."""
+        if not plausible_credentials(identifier, ""):
+            return None
+        column = "email" if "@" in identifier else "username"  # fixed names, not input
+        rows = self._q(f"SELECT id, auth_epoch FROM users WHERE {column} = ?", (identifier,))
+        return rows[0] if rows else None
+
+    def sign_in_subject(self, identifier: str) -> str:
+        """The rate-limit subject for a sign-in attempt: the account (id plus auth epoch, so a
+        password reset starts a fresh budget) or, for unknown identifiers, a hash of the
+        lower-cased identifier. Both get the same budgets, so the limiter reveals nothing
+        about which usernames exist."""
+        row = self._lookup(identifier)
+        if row is None:
+            return "unk:" + hashlib.sha256(identifier.lower().encode()).hexdigest()
+        return f"acct:{row['id']}:{row['auth_epoch']}"
+
+    def user_id_for(self, identifier: str) -> int | None:
+        row = self._lookup(identifier.strip().lower())
+        return int(row["id"]) if row is not None else None
+
+    def reset_password(self, user_id: int) -> str:
+        """Operator reset (``privymed-admin reset-password``), owners included. Sets a random
+        temporary password and returns it once; forces a change at next sign-in; ends every
+        session; bumps the auth epoch so earlier sign-in failures no longer count; records
+        ``password_reset`` in the admin log by user id only."""
+        temporary = secrets.token_urlsafe(12)  # 16 characters, 96 random bits
+        hashed = self._hasher.hash(temporary)
+        with self._transaction() as db:
+            row = db.execute("SELECT institute_id FROM users WHERE id = ?", (user_id,)).fetchone()
+            if row is None:
+                raise AccountError("no such user")
+            db.execute("UPDATE users SET password_hash = ?, must_change_password = 1, "
+                       "auth_epoch = auth_epoch + 1 WHERE id = ?", (hashed, user_id))  # fmt: skip
+            db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+            db.execute("INSERT INTO admin_events (at, institute_id, actor_id, action, target_id) "
+                       "VALUES (?, ?, ?, 'password_reset', ?)",
+                       (_now(), row["institute_id"], OPERATOR_ACTOR, user_id))  # fmt: skip
+        return temporary
 
     def _verify(self, stored: str, password: str) -> bool:
         try:
@@ -608,57 +655,111 @@ class AccountStore:
 
     def admin_events(self, institute_id: int, limit: int = 200) -> list[dict[str, Any]]:
         rows = self._q(
-            "SELECT e.at, e.action, e.target_id, u.username AS actor FROM admin_events e "
+            "SELECT e.at, e.action, e.target_id, "
+            "CASE WHEN e.actor_id = ? THEN 'operator' ELSE u.username END AS actor "
+            "FROM admin_events e "
             "LEFT JOIN users u ON u.id = e.actor_id WHERE e.institute_id = ? "
             "ORDER BY e.id DESC LIMIT ?",
-            (institute_id, limit),
+            (OPERATOR_ACTOR, institute_id, limit),
         )
         return [dict(r) for r in rows]
 
 
 @dataclass
 class LoginLimiter:
-    """Failed sign-ins: at most ``per_key`` per username+address and ``per_address`` per
-    address in ``window_s``. The table is bounded (``max_keys``, oldest evicted) and keys with
-    no recent failures are dropped (review P001-I3)."""
+    """Failed attempts, refused with a wait time instead of slept on.
+
+    Three budgets, each counted in a bounded table (``max_keys``, oldest evicted; review
+    P001-I3). The *subject* is the account (``AccountStore.sign_in_subject``: user id plus
+    its auth epoch, or a hash of an unknown identifier), so a username and its email share
+    one budget and unknown identifiers behave exactly like known ones:
+
+    * ``per_key`` failures per subject + address in ``window_s``;
+    * ``per_address`` failures per address in ``window_s`` (spraying many accounts);
+    * per subject from any address (``account=True``): after ``account_free`` failures in
+      ``account_window_s`` each further try waits ``backoff_base_s`` doubling up to
+      ``backoff_max_s`` after the latest failure. A growing delay rather than a lock-out, so
+      an attacker cannot lock a user out for longer than the cap.
+
+    Keys hold hashes and addresses only, never the identifier text.
+    """
 
     per_key: int = 5
     per_address: int = 30
     window_s: float = 15 * 60
+    account_free: int = 10
+    account_window_s: float = 60 * 60
+    backoff_base_s: float = 30.0
+    backoff_max_s: float = 15 * 60
     max_keys: int = 10_000
+    clock: Callable[[], float] = time.time
     failures: OrderedDict[str, deque[float]] = field(default_factory=OrderedDict)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def _count(self, key: str, now: float) -> int:
+    def _live(self, key: str, now: float, window: float) -> deque[float] | None:
         q = self.failures.get(key)
         if q is None:
-            return 0
-        while q and q[0] < now - self.window_s:
+            return None
+        while q and q[0] < now - window:
             q.popleft()
         if not q:
             del self.failures[key]
-            return 0
-        return len(q)
+            return None
+        return q
+
+    def _count(self, key: str, now: float) -> int:
+        q = self._live(key, now, self.window_s)
+        return len(q) if q else 0
 
     @staticmethod
-    def _key(username: str, address: str) -> str:
+    def _key(subject: str, address: str) -> str:
         """The same bounded key in every method (review P002-S1: a key truncated in one place
         and not another let long email addresses escape the per-account limit)."""
-        return "u:" + hashlib.sha256(username.encode()).hexdigest()[:32] + "|" + address
+        return "u:" + hashlib.sha256(subject.encode()).hexdigest()[:32] + "|" + address
 
-    def blocked(self, username: str, address: str) -> bool:
-        now = time.time()
+    @staticmethod
+    def _account_key(subject: str) -> str:
+        return "c:" + hashlib.sha256(subject.encode()).hexdigest()[:32]
+
+    def _wait_window(self, key: str, limit: int, now: float) -> float:
+        q = self._live(key, now, self.window_s)
+        if not q or len(q) < limit:
+            return 0.0
+        return q[len(q) - limit] + self.window_s - now  # until enough failures age out
+
+    def _wait_account(self, subject: str, now: float) -> float:
+        q = self._live(self._account_key(subject), now, self.account_window_s)
+        if not q or len(q) < self.account_free:
+            return 0.0
+        doublings = len(q) - self.account_free
+        backoff = min(self.backoff_base_s * float(2**doublings), self.backoff_max_s)
+        return max(0.0, float(q[-1]) + backoff - now)
+
+    def retry_after(self, subject: str, address: str, account: bool = False) -> float:
+        """Seconds to wait before the next attempt; 0 means try now."""
+        now = self.clock()
         with self.lock:
-            return (self._count(self._key(username, address), now) >= self.per_key
-                    or self._count(f"a:{address}", now) >= self.per_address)  # fmt: skip
+            waits = [
+                self._wait_window(self._key(subject, address), self.per_key, now),
+                self._wait_window(f"a:{address}", self.per_address, now),
+            ]
+            if account:
+                waits.append(self._wait_account(subject, now))
+        return max(waits)
 
-    def failed(self, username: str, address: str) -> None:
+    def blocked(self, subject: str, address: str) -> bool:
+        return self.retry_after(subject, address) > 0
+
+    def failed(self, subject: str, address: str, account: bool = False) -> None:
         with self.lock:
-            self._record(username, address)
+            keys = [self._key(subject, address), f"a:{address}"]
+            if account:
+                keys.append(self._account_key(subject))
+            self._record(keys)
 
-    def _record(self, username: str, address: str) -> None:
-        now = time.time()
-        for key in (self._key(username, address), f"a:{address}"):
+    def _record(self, keys: list[str]) -> None:
+        now = self.clock()
+        for key in keys:
             self.failures.setdefault(key, deque()).append(now)
             self.failures.move_to_end(key)
         while len(self.failures) > self.max_keys:
@@ -668,14 +769,15 @@ class LoginLimiter:
         """Counts one event for ``address`` unless its budget is spent (check and record under
         one lock, review P002-P6). Used for submissions, which count whether or not they fail."""
         with self.lock:
-            if self._count(f"a:{address}", time.time()) >= self.per_address:
+            if self._count(f"a:{address}", self.clock()) >= self.per_address:
                 return False
-            self._record("", address)
+            self._record([self._key("", address), f"a:{address}"])
             return True
 
-    def succeeded(self, username: str, address: str) -> None:
+    def succeeded(self, subject: str, address: str) -> None:
         with self.lock:
-            self.failures.pop(self._key(username, address), None)
+            self.failures.pop(self._key(subject, address), None)
+            self.failures.pop(self._account_key(subject), None)
 
 
 def check_password(password: str) -> None:

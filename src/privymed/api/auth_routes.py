@@ -31,6 +31,7 @@ and request bodies are never logged.
 
 from __future__ import annotations
 
+import math
 import os
 import threading
 from collections.abc import Callable
@@ -111,8 +112,36 @@ def check_csrf(request: Request, csrf: str) -> None:
         raise HTTPException(403, "missing or invalid CSRF token")
 
 
+_xff_warned = False
+_xff_lock = threading.Lock()
+
+
 def _address(request: Request) -> str:
+    """The client address used by the rate limits. Behind a reverse proxy it is the real client
+    only when PRIVYMED_FORWARDED_ALLOW_IPS names the proxy; otherwise every user shares the
+    proxy's address (and its per-address budget), so the first such request logs a warning."""
+    global _xff_warned
+    forwarded_unset = not os.environ.get("PRIVYMED_FORWARDED_ALLOW_IPS")
+    if not _xff_warned and forwarded_unset and "x-forwarded-for" in request.headers:
+        with _xff_lock:
+            if not _xff_warned:
+                _xff_warned = True
+                log.warning(
+                    "X-Forwarded-For received but PRIVYMED_FORWARDED_ALLOW_IPS is unset: only "
+                    "127.0.0.1 is trusted as a proxy, so sign-in limits may count every user "
+                    "under the proxy's address; set it to your proxy's address"
+                )
     return request.client.host if request.client else "-"
+
+
+def _too_many(wait: float, what: str) -> HTTPException:
+    """429 with Retry-After (whole seconds, at least 1); the request is refused, never slept on."""
+    seconds = max(1, math.ceil(wait))
+    minutes = max(1, math.ceil(seconds / 60))
+    unit = "minute" if minutes == 1 else "minutes"
+    return HTTPException(
+        429, f"{what}; try again in {minutes} {unit}", headers={"Retry-After": str(seconds)}
+    )
 
 
 def any_session(request: Request) -> User:
@@ -206,8 +235,11 @@ def _issue_session(request: Request, response: Response, user: User) -> str:
 def login(body: Login, request: Request, response: Response) -> dict[str, Any]:
     address = _address(request)
     identifier = body.username.strip().lower()[:MAX_IDENTIFIER]
-    if limiter.blocked(identifier, address):
-        raise HTTPException(429, "too many failed sign-ins; try again in 15 minutes")
+    # One budget per account (username and email alike), or per hashed unknown identifier.
+    subject = store().sign_in_subject(identifier)
+    wait = limiter.retry_after(subject, address, account=True)
+    if wait > 0:
+        raise _too_many(wait, "too many failed sign-ins")
     if not _login_slots.acquire(timeout=LOGIN_WAIT_S):
         raise HTTPException(503, "sign-in busy, please retry")
     try:
@@ -215,10 +247,10 @@ def login(body: Login, request: Request, response: Response) -> dict[str, Any]:
     finally:
         _login_slots.release()
     if user is None:
-        limiter.failed(identifier, address)
+        limiter.failed(subject, address, account=True)
         log.info("sign-in failed")  # no identifier: it may be a mistyped password
         raise HTTPException(401, "wrong username, email or password")
-    limiter.succeeded(identifier, address)
+    limiter.succeeded(subject, address)
     csrf = _issue_session(request, response, user)
     log.info("sign-in user_id=%d role=%s", user.id, user.role)
     return _me(user, csrf)
@@ -243,8 +275,9 @@ def change_password(
     user: User = Depends(any_session),  # noqa: B008
 ) -> dict[str, Any]:
     address, key = _address(request), f"#password:{user.id}"
-    if limiter.blocked(key, address):
-        raise HTTPException(429, "too many wrong passwords; try again in 15 minutes")
+    wait = limiter.retry_after(key, address)
+    if wait > 0:
+        raise _too_many(wait, "too many wrong passwords")
     if not _login_slots.acquire(timeout=LOGIN_WAIT_S):
         raise HTTPException(503, "busy, please retry")
     try:

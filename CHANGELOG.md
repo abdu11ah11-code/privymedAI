@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Security — sign-in hardening and operator password reset
+- Per-account sign-in budget keyed by user id: a username and its email share one budget. Unknown identifiers are keyed by a hash of the lower-cased identifier, so the limiter reveals nothing about which usernames exist. After 10 failures in an hour from any addresses, each try waits 30 s, doubling up to 15 min. Refusals are 429 with `Retry-After`, with no hashing and no sleeping in the request.
+- A one-time warning, with no address, when `X-Forwarded-For` arrives but `PRIVYMED_FORWARDED_ALLOW_IPS` is unset.
+- `privymed-admin reset-password --username X` (owners included):
+  - sets a `secrets`-generated temporary password, printed once;
+  - forces a change at the next sign-in and ends all sessions;
+  - restarts the sign-in failure budget (`users.auth_epoch`, migrated on start-up);
+  - logs `password_reset` with the operator as actor and the user id as target.
+- A start-up warning when the server listens on a non-loopback address with `PRIVYMED_SECURE_COOKIES` off. The default stays off for local HTTP.
+- Tests: `tests/test_signin_hardening.py` (24). Three mutations were checked: keying by the typed name, dropping the per-account budget, and a reset that keeps old failures.
+
 ### Added — plan 003 Part B (synthetic dataset catalog)
 - `privymed-catalog build` (`privymed.catalog`) writes `web/src/static/catalog.json` from the frozen manifests.
   - It opens only train and dev, after checking their hashes and totals against the manifest.

@@ -7,6 +7,7 @@ Usage::
     uv run privymed-admin create-user --institute "Margalla Teaching Hospital" \
         --username sana --role owner [--email sana@example.org] [--temporary]
     uv run privymed-admin list
+    uv run privymed-admin reset-password --username sana
     uv run privymed-admin applications list
     uv run privymed-admin applications show APP-1A2B3C4D
     uv run privymed-admin applications approve APP-1A2B3C4D [--username other.name]
@@ -17,7 +18,9 @@ The password is read from a hidden prompt (or ``PRIVYMED_NEW_PASSWORD`` for scri
 from a command-line argument, which would end up in shell history. ``--temporary`` makes the
 person change it at first sign-in. ``approve`` creates the institute and its owner with a
 generated temporary password, printed once here for the operator to deliver out of band
-(PrivyMed sends no email). Database: ``PRIVYMED_DB`` (default data/app/privymed.db).
+(PrivyMed sends no email). ``reset-password`` does the same for an existing account, owners
+included: it also ends the account's sessions and restarts its sign-in failure budget.
+Database: ``PRIVYMED_DB`` (default data/app/privymed.db).
 """
 
 from __future__ import annotations
@@ -72,6 +75,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     cu.add_argument("--temporary", action="store_true",
                     help="the person must change the password at first sign-in")  # fmt: skip
     sub.add_parser("list")
+    rp = sub.add_parser("reset-password", help="set a temporary password (owners included)")
+    rp.add_argument("--username", required=True, help="username or email address")
     ap = sub.add_parser("applications", help="institutional applications (plan 002)")
     ap.add_argument("action", choices=["list", "show", "approve", "reject", "delete"])
     ap.add_argument("reference", nargs="?")
@@ -95,6 +100,14 @@ def main(argv: Sequence[str] | None = None) -> None:
             uid = s.create_user(found, args.username.lower(), password, args.role,
                                 email=args.email, must_change_password=args.temporary)  # fmt: skip
             print(f"user {uid} ({args.role}) created")
+        elif args.command == "reset-password":
+            target = s.user_id_for(args.username)
+            if target is None:
+                raise SystemExit("no such user")
+            temporary = s.reset_password(target)
+            print(f"Temporary password for user {target}: {temporary}")
+            print("Deliver it in person; it is not shown again. The account must choose a new "
+                  "password at its next sign-in, and all its sessions were ended.")  # fmt: skip
         elif args.command == "applications":
             _applications(s, args.action, args.reference, args.username)
         else:
