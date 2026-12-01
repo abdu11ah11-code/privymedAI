@@ -127,7 +127,7 @@ Optional sign-in for institutes, in the server app only. The free static demo ha
   - 256-bit session tokens, stored only as SHA-256 and valid for 8 hours;
   - an HttpOnly, SameSite=Strict cookie scoped to `/api`, made `Secure` with `PRIVYMED_SECURE_COOKIES=1` behind HTTPS;
   - a per-session CSRF token on every state-changing request;
-  - 5 failed sign-ins per username and address within 15 minutes, then a block;
+  - failed sign-ins limited per account (username and email share one budget) and address (5 in 15 minutes), per address (30), and per account from any address, with a back-off of 30 s doubling to 15 min after 10 failures in an hour; refusals are 429 with `Retry-After`, and unknown usernames behave exactly like known ones;
   - strict isolation between institutes (an admin can't see or change another institute's users, policy or audit);
   - Argon2id at 19 MiB, t=2, p=1, at most 2 verifications at once, and a 60-minute idle timeout;
   - admin actions recorded with fixed action names.
@@ -137,7 +137,9 @@ Optional sign-in for institutes, in the server app only. The free static demo ha
   uv run privymed-admin create-institute "Margalla Teaching Hospital"
   uv run privymed-admin create-user --institute "Margalla Teaching Hospital" --username sana --role owner --email sana@example.org --temporary
   ```
-  The password is read from a hidden prompt, never from a command-line argument. The database is `PRIVYMED_DB` (default `data/app/privymed.db`, git-ignored).
+  The password is read from a hidden prompt, never from a command-line argument.
+- **Forgotten passwords:** `uv run privymed-admin reset-password --username sana` (owners included) prints a temporary password once. The account must change it at its next sign-in, its sessions end, its sign-in failures stop counting, and the admin log records the reset by user id.
+- **HTTPS:** set `PRIVYMED_SECURE_COOKIES=1` whenever the app is served over HTTPS. It is off by default for local development, and the server warns at start-up when it listens on a non-loopback address without it. The database is `PRIVYMED_DB` (default `data/app/privymed.db`, git-ignored).
 
 ## Not implemented / not verified
 

@@ -27,6 +27,7 @@ Research prototype for synthetic text — not a certified de-identification tool
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import threading
@@ -436,12 +437,29 @@ if _DIST.is_dir():
     app.mount("/", StaticFiles(directory=_DIST, html=True), name="web")
 
 
+def startup_warnings(host: str, secure_cookies: str | None) -> list[str]:
+    """Configuration problems worth a warning at start-up (no secrets, no request data)."""
+    try:
+        loopback = host == "localhost" or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = False  # a host name other than localhost: assume it is reachable
+    if loopback or secure_cookies == "1":
+        return []
+    return [
+        f"listening on {host} with PRIVYMED_SECURE_COOKIES off: session cookies would be sent "
+        "over plain HTTP; serve over HTTPS and set PRIVYMED_SECURE_COOKIES=1"
+    ]
+
+
 def main() -> None:
     import uvicorn
 
     from privymed.logging_utils import setup_logging
 
     setup_logging("INFO")
+    host = os.environ.get("PRIVYMED_HOST", "127.0.0.1")
+    for warning in startup_warnings(host, os.environ.get("PRIVYMED_SECURE_COOKIES")):
+        log.warning(warning)
     forwarded = os.environ.get("PRIVYMED_FORWARDED_ALLOW_IPS", "127.0.0.1")
     if forwarded.strip() == "*":  # review P002-S3: anyone could spoof their address
         log.warning(
@@ -450,7 +468,7 @@ def main() -> None:
         )
     uvicorn.run(
         app,
-        host=os.environ.get("PRIVYMED_HOST", "127.0.0.1"),
+        host=host,
         port=int(os.environ.get("PRIVYMED_PORT", "8000")),
         access_log=False,  # PrivacyGuard logs method, path (no query), status, duration
         # Behind a reverse proxy, trust X-Forwarded-For only from it (sign-in rate limits use
