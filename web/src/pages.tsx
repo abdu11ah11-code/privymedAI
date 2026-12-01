@@ -1,16 +1,18 @@
 // Pages. Every capability is labelled Implemented / Planned; every number comes from a
 // committed evaluation report (docs/EXPERIMENTS.md) — nothing here is invented.
 import { ArrowRight, ClipboardCheck, Download, FileSearch, FileText, Lock, ScanSearch, ShieldCheck, Users } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { AuditPage, ChangePassword, PolicyPage, SignIn, UsersPage } from "./Account";
-import { type AuditRow, getActivity, getSummary, type Summary } from "./api";
+import { AuditPage, ChangePassword, PolicyPage, PolicyView, SignIn, UsersPage } from "./Account";
 import { useAuth } from "./auth";
 import { IS_STATIC } from "./backend";
 import { REPO } from "./layouts";
 import { segments } from "./offsets";
 import RedactTool, { LABELS } from "./RedactTool";
-import { Alert, Empty, PageHead, StatusTag, type Status } from "./ui";
+import { useTotals } from "./totals";
+import { Alert, Empty, PageHead, Panel, Skeleton, StatusTag, type Status } from "./ui";
+
+export { Overview } from "./Overview";
 
 // ------------------------------------------------------------------ public: home
 const PREVIEW = "Pt Ayesha Khan (DOB 14/08/1979) seen at Margalla Teaching Hospital by Dr. Imran Malik. Follow-up on 16 March 2025; call 0321-7784512.";
@@ -397,89 +399,34 @@ export function SignInPage() {
   }
   const from = (location.state as { from?: string } | null)?.from ?? "/workspace";
   return (
-    <div className="narrow stack">
-      {notice && <Alert tone="warning">{notice}</Alert>}
-      <SignIn onSignedIn={async (m) => { if (await signedIn(m)) navigate(from); }} />
-      <p className="muted" style={{ textAlign: "center" }}>
-        No account? <Link to="/apply">Request institutional access</Link>
-      </p>
-    </div>
-  );
-}
-
-interface Totals {
-  docs: number;
-  entities: number;
-  chars: number;
-  byLabel: Record<string, number>;
-}
-
-function totals(rows: AuditRow[]): Totals {
-  const byLabel: Record<string, number> = {};
-  for (const r of rows) for (const [k, v] of Object.entries(r.counts)) byLabel[k] = (byLabel[k] ?? 0) + v;
-  return { docs: rows.length, entities: Object.values(byLabel).reduce((a, b) => a + b, 0), chars: rows.reduce((a, r) => a + r.chars, 0), byLabel };
-}
-
-function fromSummary(s: Summary): Totals {
-  return { docs: s.documents, chars: s.chars, byLabel: s.by_label, entities: Object.values(s.by_label).reduce((a, b) => a + b, 0) };
-}
-
-/** Institute totals for roles with view_reports, the user's own activity otherwise. */
-function useTotals(institute: boolean) {
-  const [t, setT] = useState<Totals | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true; // ignore a late answer after unmount
-    (institute ? getSummary().then(fromSummary) : getActivity().then(totals))
-      .then((v) => live && setT(v))
-      .catch((e: Error) => live && setError(e.message));
-    return () => {
-      live = false;
-    };
-  }, [institute]);
-  return { t, error };
-}
-
-export function Overview() {
-  const { me } = useAuth();
-  const institute = Boolean(me?.user.permissions.includes("view_reports"));
-  const canProcess = Boolean(me?.user.permissions.includes("process"));
-  const { t, error } = useTotals(institute);
-  return (
-    <>
-      <PageHead
-        title="Overview"
-        sub={institute ? "Totals across your institute (recorded events, counts only)." : "Your recent activity (recorded events, counts only)."}
-        actions={canProcess ? <Link className="btn btn-primary" to="/workspace/process">Process a document</Link> : undefined}
-      />
-      {error && <Alert tone="danger">{error}</Alert>}
-      {t && (
-        <div className="stat-grid">
-          <div className="card stat"><div className="k">Documents processed</div><div className="v">{t.docs}</div></div>
-          <div className="card stat"><div className="k">Entities redacted</div><div className="v">{t.entities}</div></div>
-          <div className="card stat"><div className="k">Characters processed</div><div className="v">{t.chars.toLocaleString()}</div></div>
-          <div className="card stat"><div className="k">Policy mode</div><div className="v" style={{ textTransform: "capitalize" }}>{me?.policy.mode}</div></div>
-        </div>
-      )}
-      <div className="card" style={{ marginTop: 20 }}>
-        <h2 style={{ fontSize: 16, marginBottom: 12 }}>Entities by type</h2>
-        {t && t.entities > 0 ? (
-          <div className="legend">
-            {LABELS.filter((l) => t.byLabel[l]).map((l) => <span key={l} className={`pill ent-${l}`}>{l} <b>{t.byLabel[l]}</b></span>)}
-          </div>
-        ) : (
-          <Empty title="No redactions yet">{canProcess ? "Process a document to see a summary here." : "Totals appear here once your institute processes documents."}</Empty>
-        )}
+    <div className="auth">
+      <div>
+        <h1>Sign in to your workspace</h1>
+        <p className="lede">For institute accounts. There is no public sign-up: accounts come from your institute's administrator or an approved application.</p>
+        {notice && <div style={{ marginBottom: 16 }}><Alert tone="warning">{notice}</Alert></div>}
+        <SignIn onSignedIn={async (m) => { if (await signedIn(m)) navigate(from); }} />
+        <p className="muted" style={{ marginTop: 20 }}>
+          No account? <Link to="/apply">Request institutional access</Link> or <Link to="/demo">try the public demo</Link>.
+        </p>
       </div>
-    </>
+      <aside className="auth-aside" aria-label="What happens to your text">
+        <h2>What happens to your text</h2>
+        <div className="fact"><Lock size={16} aria-hidden /><span><strong>Processed in memory, never stored</strong>No database column can hold document text; only counts are recorded.</span></div>
+        <div className="fact"><ShieldCheck size={16} aria-hidden /><span><strong>Your institute's policy decides</strong>Which entity types are removed, how they are replaced and which system detects them.</span></div>
+        <div className="fact"><FileSearch size={16} aria-hidden /><span><strong>Every redaction is audited</strong>Who, when and how many entities, visible to your institute's reviewers.</span></div>
+        <p className="hint">Synthetic or approved test data only. No regulatory compliance is claimed.</p>
+      </aside>
+    </div>
   );
 }
 
 export function Process() {
   return (
     <>
-      <PageHead title="Process document" sub="Redacted under your institute's policy. Text is processed in memory and never stored." />
-      <div className="disclaimer">Use synthetic or approved test data only.</div>
+      <PageHead
+        title="Process document"
+        sub="Use synthetic or approved test data only. Text is redacted in memory and never stored; only counts are recorded."
+      />
       <RedactTool />
     </>
   );
@@ -503,12 +450,21 @@ export function Settings() {
   if (!me) return null;
   return (
     <>
-      <PageHead title="Settings" sub={`${me.user.username} · ${me.institute.name}`} />
-      <div className="stack">
-        <div style={{ maxWidth: 480 }}>
-          <ChangePassword forced={false} onChanged={setMe} />
-        </div>
-        {me.user.permissions.includes("manage_policy") && <PolicyPage onSaved={(policy) => setMe({ ...me, policy })} />}
+      <PageHead
+        title="Settings & policy"
+        sub="The redaction policy applies to everyone in your institute. Your password applies only to you."
+      />
+      <div className="stack-lg">
+        {me.user.permissions.includes("manage_policy") ? (
+          <PolicyPage onSaved={(policy) => setMe({ ...me, policy })} />
+        ) : (
+          <PolicyView policy={me.policy} />
+        )}
+        <Panel title="Your account" sub={`Signed in as ${me.user.username}.`}>
+          <div style={{ maxWidth: 440 }}>
+            <ChangePassword forced={false} onChanged={setMe} />
+          </div>
+        </Panel>
       </div>
     </>
   );
@@ -518,36 +474,49 @@ export function Reports() {
   const { t, error } = useTotals(true);
   return (
     <>
-      <PageHead title="Privacy reports" sub="Built only from recorded events in your institute, plus the published evaluation." />
+      <PageHead title="Privacy reports" sub="What your institute has redacted, from recorded events only, beside how the detection systems perform on the published benchmark." />
       {error && <Alert tone="danger">{error}</Alert>}
-      <div className="grid">
-        <div className="card">
-          <h2 style={{ fontSize: 16, marginBottom: 12 }}>Your institute</h2>
-          {t && t.docs > 0 ? (
-            <div className="table-wrap">
-              <table className="table">
-                <thead><tr><th>Entity type</th><th>Redacted</th><th>Share</th></tr></thead>
-                <tbody>
-                  {LABELS.filter((l) => t.byLabel[l]).map((l) => (
-                    <tr key={l}><td><span className={`pill ent-${l}`}>{l}</span></td><td>{t.byLabel[l]}</td><td>{((100 * t.byLabel[l]) / t.entities).toFixed(1)}%</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <Empty title="No recorded redactions yet" />
+      <div className="stack-lg">
+        <Panel
+          title="Redacted by entity type"
+          sub={t && t.docs > 0 ? `${t.entities.toLocaleString()} entities across ${t.docs.toLocaleString()} documents (${t.chars.toLocaleString()} characters).` : "Counts only; document text is never stored."}
+        >
+          {!t && !error && <Skeleton rows={4} />}
+          {t && t.docs === 0 && <Empty title="No recorded redactions yet">This report fills in as your institute processes documents.</Empty>}
+          {t && t.docs > 0 && t.entities === 0 && <Empty title="No entities detected yet">Documents were processed, but none contained an entity type your policy redacts.</Empty>}
+          {t && t.entities > 0 && (
+            <ul className="dist" aria-label="Entities redacted by type" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+              {LABELS.filter((l) => t.byLabel[l]).map((l) => {
+                const share = (100 * t.byLabel[l]) / t.entities;
+                return (
+                  <li key={l} className="dist-row" style={{ "--c": `var(--${l}-b)` } as CSSProperties}>
+                    <span style={{ fontWeight: 560 }}>{l}</span>
+                    <span className="bar" aria-hidden><span style={{ width: `${share}%` }} /></span>
+                    <span className="n"><span className="sr-only">: </span>{t.byLabel[l].toLocaleString()}</span>
+                    <span className="p"><span className="sr-only">, </span>{share.toFixed(1)}%</span>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </div>
-        <div className="card stack">
-          <h2 style={{ fontSize: 16 }}>Detection performance</h2>
-          <p className="muted">Measured on synthetic development data, not on your documents.</p>
+        </Panel>
+        <Panel title="Detection performance" sub="Measured on 600 synthetic development documents, not on your institute's documents. Lower missed characters is better." flush>
           <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>System</th><th>Strict F1</th><th>Missed chars</th></tr></thead>
-              <tbody>{RESULTS.slice(0, 4).map(([s, f1, leak]) => <tr key={s}><td>{s}</td><td>{f1}</td><td>{leak}</td></tr>)}</tbody>
+            <table className="table stackable">
+              <thead><tr><th>System</th><th className="num">Strict F1</th><th className="num">PII characters missed</th><th>Experiment</th></tr></thead>
+              <tbody>
+                {RESULTS.slice(0, 4).map(([s, f1, leak, exp]) => (
+                  <tr key={s}>
+                    <td className="wide who" data-label="System">{s}</td>
+                    <td className="num" data-label="Strict F1">{f1}</td>
+                    <td className="num" data-label="Missed">{leak}</td>
+                    <td data-label="Experiment">{exp}</td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
           </div>
-        </div>
+        </Panel>
       </div>
     </>
   );

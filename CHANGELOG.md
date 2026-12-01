@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed — plan 003 Part A (workspace redesign; no API or behaviour change)
+- Navy design system (`docs/DESIGN.md`): new tokens, with every text colour pair at 4.5:1 or better (`scripts/contrast.py`, 26 pairs); a brand mark showing a redacted line of text; the institute and account in a navy sidebar; a mobile top bar and drawer (focus moves in, Escape closes, focus returns, hidden when closed).
+- Each role has its own Overview: the main action, "Needs attention" (accounts awaiting a password change, entity types the policy leaves in), recent activity, the policy in effect and totals. Every value comes from existing endpoints.
+- Readable audit, activity and users tables, which stack into labelled records below 640 px; a redaction / admin-actions switch in the audit log; entity chips that carry colour in a small square.
+- Settings and policy as labelled sections: entity-type tiles, radio choices that explain their effect (system figures from E-001, E-007 and E-009), and a save bar with discard and a visible save error. Viewers get a read-only policy.
+- Users: a labelled add-user form and role descriptions. Process: a policy bar above the editor and an empty state that explains the steps. Sign-in: the form beside what happens to submitted text. Reports: entity distribution bars.
+- Independent review (ECC `react-reviewer`): 0 critical, 2 high (a policy save error hidden while the form had unsaved changes; drawer keyboard handling), 9 medium, 7 low. All high and medium findings and the low ones with user impact are fixed. Accepted: the overview fetches activity twice for researchers, and panels stay `section` elements.
+
 ### Added — plan 002 (web redesign phase 5)
 - Five roles (owner, admin, reviewer, researcher, viewer) enforced through one permission table; `/api/me` returns permissions; `/api/institute/summary` (counts only) for viewers.
 - Sign-in by username or email; forced first-login password change and `POST /api/auth/password` (ends every session); `privymed-admin create-user --email --temporary`.
