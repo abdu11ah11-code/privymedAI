@@ -1,0 +1,1510 @@
+{
+ "schema": 1,
+ "datasets": [
+  {
+   "id": "v1-train",
+   "version": "v1",
+   "split": "train",
+   "access": "open",
+   "documents": 4000,
+   "spans": 44747,
+   "spans_by_type": {
+    "ADDRESS": 1376,
+    "CNIC": 1324,
+    "DATE": 10208,
+    "EMAIL": 1578,
+    "HOSPITAL": 4924,
+    "ID": 5616,
+    "PATIENT": 7624,
+    "PHONE": 3980,
+    "STAFF": 8117
+   },
+   "families": 19,
+   "bundles": 1155,
+   "noise": {
+    "clean": 2800,
+    "heavy": 276,
+    "light": 720,
+    "lower": 103,
+    "upper": 101
+   },
+   "sha256": "ebbc51e340ded7917c68c840e856114ef8298cfddd93e9d7906c37af223f654b",
+   "bytes": 6708270,
+   "seed": 42,
+   "generator": {
+    "commit": "03e0263eea3901301265fa803af8712eb1c7bcb2",
+    "dirty": false,
+    "python": "3.12.10",
+    "faker": "40.63.0"
+   },
+   "regenerate": "uv run privymed-generate --config configs/data_v1.yaml"
+  },
+  {
+   "id": "v1-dev",
+   "version": "v1",
+   "split": "dev",
+   "access": "open",
+   "documents": 600,
+   "spans": 6835,
+   "spans_by_type": {
+    "ADDRESS": 422,
+    "CNIC": 534,
+    "DATE": 1386,
+    "EMAIL": 203,
+    "HOSPITAL": 948,
+    "ID": 203,
+    "PATIENT": 1260,
+    "PHONE": 1041,
+    "STAFF": 838
+   },
+   "families": 5,
+   "bundles": 177,
+   "noise": {
+    "clean": 413,
+    "heavy": 43,
+    "light": 116,
+    "lower": 12,
+    "upper": 16
+   },
+   "sha256": "f24482a85a4980bf28d4b7e65149b1206ad457a5e30efb0be038a389f9c62caa",
+   "bytes": 977003,
+   "seed": 42,
+   "generator": {
+    "commit": "03e0263eea3901301265fa803af8712eb1c7bcb2",
+    "dirty": false,
+    "python": "3.12.10",
+    "faker": "40.63.0"
+   },
+   "regenerate": "uv run privymed-generate --config configs/data_v1.yaml"
+  },
+  {
+   "id": "v1-test_id",
+   "version": "v1",
+   "split": "test_id",
+   "access": "sealed",
+   "documents": 1000,
+   "spans": 12924,
+   "families": 5,
+   "sha256": "86edd0d5032cf1c11754702379fb457e9b08706d328fc2615329ce344e824da4"
+  },
+  {
+   "id": "ood_v1_draft-ood_draft",
+   "version": "ood_v1_draft",
+   "split": "ood_draft",
+   "access": "in_review",
+   "documents": null,
+   "spans": null,
+   "families": null,
+   "sha256": "c84c0dc056f7c90808f8f4cfff69c44a95ca7ff6360f3edf196a5bcc71e7b60d"
+  }
+ ],
+ "families": [
+  {
+   "id": "adm_form",
+   "dataset": "v1-dev",
+   "split": "dev",
+   "doc_type": "admission_form",
+   "entity_free": false,
+   "documents": 92,
+   "in_bundles": 111,
+   "spans_by_type": {
+    "ADDRESS": 92,
+    "CNIC": 92,
+    "DATE": 184,
+    "EMAIL": 92,
+    "HOSPITAL": 92,
+    "ID": 92,
+    "PATIENT": 184,
+    "PHONE": 184,
+    "STAFF": 92
+   },
+   "example": {
+    "doc_id": "adm_form-00016",
+    "text": "Westbrook Health Centre\nPATIENT ADMISSION FORM\nAdmission No: LAB19-46449    Date: 14-09-2024    Ward: Emergency\nFull Name: Waseem Gillani\nCNIC: 37334-4827445-9\nDate of Birth: 1st September 2003\nGender: male\nAddress: Flat 12A, Shalimar Heights, Jinnah Town, Quetta\nMobile: (052) 3024148\nEmail: gillani.waseem@mail.com\nNext of Kin: Noor Yousaf\nRelationship: wife\nNOK Contact: 848-555-0163\nAdmitting Doctor: Dr. Hira Qureshi\nSignature of patient/guardian: ________",
+    "spans": [
+     [
+      0,
+      23,
+      "HOSPITAL"
+     ],
+     [
+      61,
+      72,
+      "ID"
+     ],
+     [
+      82,
+      92,
+      "DATE"
+     ],
+     [
+      123,
+      137,
+      "PATIENT"
+     ],
+     [
+      144,
+      159,
+      "CNIC"
+     ],
+     [
+      175,
+      193,
+      "DATE"
+     ],
+     [
+      216,
+      263,
+      "ADDRESS"
+     ],
+     [
+      272,
+      285,
+      "PHONE"
+     ],
+     [
+      293,
+      316,
+      "EMAIL"
+     ],
+     [
+      330,
+      341,
+      "PATIENT"
+     ],
+     [
+      374,
+      386,
+      "PHONE"
+     ],
+     [
+      409,
+      421,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "adm_insurance",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "admission_form",
+   "entity_free": false,
+   "documents": 144,
+   "in_bundles": 158,
+   "spans_by_type": {
+    "ADDRESS": 217,
+    "CNIC": 288,
+    "DATE": 288,
+    "EMAIL": 85,
+    "HOSPITAL": 144,
+    "ID": 144,
+    "PATIENT": 288,
+    "PHONE": 203,
+    "STAFF": 288
+   },
+   "example": {
+    "doc_id": "adm_insurance-00000",
+    "text": "INSURANCE PRE-AUTHORISATION | Rosewood Park Hospital\nClaim ref: PT-354474    Date: 22/11/19\nInsured member: Holloway, Malcolm, CNIC 22910-6019784-5, contact 0304-044-7630\nPatient: Bill Morris\nPatient CNIC: 27793-1840135-5\nDOB: 14/10/45\nResidential address: 83096 Taylor Viaduct Suite 110, West Brianshire, NV 24872\nMobile: +92 51 7736116\nCorrespondence address: Flat 10B, Shadab Heights, E-11, Islamabad\nProvisional diagnosis: lower back pain\nTreating doctor: Dr. Austin York\nVerified by Shabana Soomro, Admissions Office",
+    "spans": [
+     [
+      30,
+      52,
+      "HOSPITAL"
+     ],
+     [
+      64,
+      73,
+      "ID"
+     ],
+     [
+      83,
+      91,
+      "DATE"
+     ],
+     [
+      108,
+      125,
+      "PATIENT"
+     ],
+     [
+      132,
+      147,
+      "CNIC"
+     ],
+     [
+      157,
+      170,
+      "PHONE"
+     ],
+     [
+      180,
+      191,
+      "PATIENT"
+     ],
+     [
+      206,
+      221,
+      "CNIC"
+     ],
+     [
+      227,
+      235,
+      "DATE"
+     ],
+     [
+      257,
+      314,
+      "ADDRESS"
+     ],
+     [
+      323,
+      337,
+      "PHONE"
+     ],
+     [
+      362,
+      403,
+      "ADDRESS"
+     ],
+     [
+      464,
+      475,
+      "STAFF"
+     ],
+     [
+      488,
+      502,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "adm_kv",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "admission_form",
+   "entity_free": false,
+   "documents": 152,
+   "in_bundles": 158,
+   "spans_by_type": {
+    "ADDRESS": 152,
+    "CNIC": 106,
+    "DATE": 304,
+    "HOSPITAL": 152,
+    "ID": 152,
+    "PATIENT": 304,
+    "PHONE": 358,
+    "STAFF": 152
+   },
+   "example": {
+    "doc_id": "adm_kv-00001",
+    "text": "REG | SCMC | 20-09-2025 1:30 AM\nname: junaid rizvi / dob: 19.12.1981 / mrn: ADM540877\nADDR=43 Marsh Stravenue, Kathrynstad, CH5 1AB\nPH=020 7946 0330;NOK=Mudassir Javed (husband) (022) 7988519\nREGISTERED_BY=Z. Khattak",
+    "spans": [
+     [
+      6,
+      10,
+      "HOSPITAL"
+     ],
+     [
+      13,
+      23,
+      "DATE"
+     ],
+     [
+      38,
+      50,
+      "PATIENT"
+     ],
+     [
+      58,
+      68,
+      "DATE"
+     ],
+     [
+      76,
+      85,
+      "ID"
+     ],
+     [
+      91,
+      131,
+      "ADDRESS"
+     ],
+     [
+      135,
+      148,
+      "PHONE"
+     ],
+     [
+      153,
+      167,
+      "PATIENT"
+     ],
+     [
+      178,
+      191,
+      "PHONE"
+     ],
+     [
+      206,
+      216,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "admin_memo",
+   "dataset": "v1-dev",
+   "split": "dev",
+   "doc_type": "non_phi",
+   "entity_free": true,
+   "documents": 28,
+   "in_bundles": 0,
+   "spans_by_type": {},
+   "example": {
+    "doc_id": "admin_memo-00003",
+    "text": "Internal Memo - Psychiatry Department\nOPD timings will change to 9:00 AM - 1:00 PM during the holidays.\nPatients due for review should be rebooked within a month. Abdomen is soft and non-tender with no organomegaly. Wood's lamp examination was negative. Joy and interest in daily activities are reduced.\nRoom 14 and Room 15 will be used for triage until further notice.\n- Nursing Administration",
+    "spans": []
+   }
+  },
+  {
+   "id": "appt_email",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "appointment",
+   "entity_free": false,
+   "documents": 138,
+   "in_bundles": 173,
+   "spans_by_type": {
+    "CNIC": 67,
+    "DATE": 138,
+    "EMAIL": 138,
+    "HOSPITAL": 276,
+    "ID": 138,
+    "PATIENT": 138,
+    "PHONE": 138,
+    "STAFF": 276
+   },
+   "example": {
+    "doc_id": "appt_email-00002",
+    "text": "Subject: Appointment confirmation - Gastroenterology\n\nDear Mr. Khan,\n\nThis is to confirm your appointment at SFC on 7th December 2022 at 1:45 PM with Dr. Naveed Bajwa (Gastroenterology).\n\nYour patient ID is ADM461369. Please bring your CNIC (36388-7112408-5) and previous reports.\n\nIf you need to reschedule, email user8991@outlook.com or call +92-343-8084155.\n\nRegards,\nFaith Paracha\nPatient Services, SFC",
+    "spans": [
+     [
+      63,
+      67,
+      "PATIENT"
+     ],
+     [
+      109,
+      112,
+      "HOSPITAL"
+     ],
+     [
+      116,
+      133,
+      "DATE"
+     ],
+     [
+      154,
+      166,
+      "STAFF"
+     ],
+     [
+      207,
+      216,
+      "ID"
+     ],
+     [
+      242,
+      257,
+      "CNIC"
+     ],
+     [
+      315,
+      335,
+      "EMAIL"
+     ],
+     [
+      344,
+      359,
+      "PHONE"
+     ],
+     [
+      371,
+      384,
+      "STAFF"
+     ],
+     [
+      403,
+      406,
+      "HOSPITAL"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "appt_list",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "appointment",
+   "entity_free": false,
+   "documents": 145,
+   "in_bundles": 162,
+   "spans_by_type": {
+    "DATE": 145,
+    "HOSPITAL": 145,
+    "ID": 435,
+    "PATIENT": 484,
+    "STAFF": 145
+   },
+   "example": {
+    "doc_id": "appt_list-00003",
+    "text": "Ravi View Surgical Hospital - Dermatology clinic list for 16.10.2024\nConsultant: Dr Areeba Baig\n3:15 AM  Farnan, Ebony  MRN LAB19-84270\n6:15 AM  Dar, Hina  MRN ADM170341\n6:00 PM  Rose, Arslan  MRN #3761490",
+    "spans": [
+     [
+      0,
+      27,
+      "HOSPITAL"
+     ],
+     [
+      58,
+      68,
+      "DATE"
+     ],
+     [
+      84,
+      95,
+      "STAFF"
+     ],
+     [
+      105,
+      118,
+      "PATIENT"
+     ],
+     [
+      124,
+      135,
+      "ID"
+     ],
+     [
+      145,
+      154,
+      "PATIENT"
+     ],
+     [
+      160,
+      169,
+      "ID"
+     ],
+     [
+      179,
+      191,
+      "PATIENT"
+     ],
+     [
+      197,
+      205,
+      "ID"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "appt_sms",
+   "dataset": "v1-dev",
+   "split": "dev",
+   "doc_type": "appointment",
+   "entity_free": false,
+   "documents": 104,
+   "in_bundles": 107,
+   "spans_by_type": {
+    "DATE": 104,
+    "HOSPITAL": 51,
+    "PATIENT": 104,
+    "PHONE": 104,
+    "STAFF": 104
+   },
+   "example": {
+    "doc_id": "appt_sms-00001",
+    "text": "Reminder: Mr. Cruz, your appointment with Dr. Yousaf is on 15/08/2019 at 4:15 PM. Reply Y to confirm or call 0345 2332569.",
+    "spans": [
+     [
+      14,
+      18,
+      "PATIENT"
+     ],
+     [
+      46,
+      52,
+      "STAFF"
+     ],
+     [
+      59,
+      69,
+      "DATE"
+     ],
+     [
+      109,
+      121,
+      "PHONE"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "dis_formal",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "discharge_summary",
+   "entity_free": false,
+   "documents": 145,
+   "in_bundles": 167,
+   "spans_by_type": {
+    "CNIC": 70,
+    "DATE": 553,
+    "HOSPITAL": 145,
+    "ID": 145,
+    "PATIENT": 209,
+    "STAFF": 145
+   },
+   "example": {
+    "doc_id": "dis_formal-00022",
+    "text": "Bright Path Medical Center\nDepartment of Cardiology\nDischarge Summary\nPatient Name: Guy Ghani\nMRN: 1751-2079-13\nDate of Birth: 09-07-1954\nAge/Sex: 65/male\nAdmitted: 02-04-2020  Discharged: 15-04-2020\nFinal Diagnosis: acute gastroenteritis\nHospital Course:\nPresented with joint pain and swelling. Treatment included Paracetamol 1 g at bedtime. Recovery was uneventful.\nBlood cultures are pending. King's College criteria were not met. Rose spots were not observed. There is no pedal oedema.\nDischarge Medications:\n1. Paracetamol 1 g at bedtime\n2. Amlodipine 5 mg as needed\nFollow-up: Cardiology OPD on 05-06-2020.\nAttending Consultant: Umar Green, RN",
+    "spans": [
+     [
+      0,
+      26,
+      "HOSPITAL"
+     ],
+     [
+      84,
+      93,
+      "PATIENT"
+     ],
+     [
+      99,
+      111,
+      "ID"
+     ],
+     [
+      127,
+      137,
+      "DATE"
+     ],
+     [
+      165,
+      175,
+      "DATE"
+     ],
+     [
+      189,
+      199,
+      "DATE"
+     ],
+     [
+      601,
+      611,
+      "DATE"
+     ],
+     [
+      635,
+      645,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "dis_terse",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "discharge_summary",
+   "entity_free": false,
+   "documents": 133,
+   "in_bundles": 169,
+   "spans_by_type": {
+    "DATE": 399,
+    "HOSPITAL": 133,
+    "ID": 133,
+    "PATIENT": 223,
+    "PHONE": 158,
+    "STAFF": 133
+   },
+   "example": {
+    "doc_id": "dis_terse-00005",
+    "text": "D/C SUMMARY - Lakeside Laboratories\nPt: HOPE CHUKWU | MRN MRN-2022-049083 | 25F\nDOA 08/08/2023 DOD 18/08/2023\nDx: lower back pain\nc/o vomiting since morning x two weeks. Rx Atorvastatin 20 mg twice daily, Bisoprolol 2.5 mg TDS.\nVitals at d/c: BP 111/74, HR 113, T 99.9F\nF/U 24/09/2023 w/ Dr Hill",
+    "spans": [
+     [
+      14,
+      35,
+      "HOSPITAL"
+     ],
+     [
+      40,
+      51,
+      "PATIENT"
+     ],
+     [
+      58,
+      73,
+      "ID"
+     ],
+     [
+      84,
+      94,
+      "DATE"
+     ],
+     [
+      99,
+      109,
+      "DATE"
+     ],
+     [
+      274,
+      284,
+      "DATE"
+     ],
+     [
+      291,
+      295,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "edu_leaflet",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "non_phi",
+   "entity_free": true,
+   "documents": 268,
+   "in_bundles": 0,
+   "spans_by_type": {},
+   "example": {
+    "doc_id": "edu_leaflet-00011",
+    "text": "PATIENT INFORMATION: About bronchial asthma\n\nHope for full recovery was discussed with the family. Allergies: none known. Faith-based dietary preferences were respected.\n\nTake your medicines exactly as prescribed, for example Metformin 500 mg as needed.\n\nIf symptoms persist for more than 6 weeks, contact your doctor or visit the nearest emergency department.\n\nClinic hours: 8:00 AM - 2:00 PM, Monday to Saturday. Ward 4 visiting time is after 7:45 PM.\n\nHunter's canal block was performed for analgesia. Iris examination was unremarkable.",
+    "spans": []
+   }
+  },
+  {
+   "id": "lab_narrative",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "lab_report",
+   "entity_free": false,
+   "documents": 150,
+   "in_bundles": 152,
+   "spans_by_type": {
+    "DATE": 450,
+    "HOSPITAL": 150,
+    "ID": 254,
+    "PATIENT": 150,
+    "STAFF": 150
+   },
+   "example": {
+    "doc_id": "lab_narrative-00006",
+    "text": "Results for Sethi, Zara (MRN #8311996, DOB 1964-04-29) collected on 2022-08-21 are as follows: haemoglobin 10.2 g/dL, creatinine 2.81 mg/dL, fasting glucose 74 mg/dL. Dr. Sadia Zaidi has been informed. Grace period of one week was given before the repeat test. Iris examination was unremarkable. Will review in clinic with the results. Report generated 2022-08-22 - Jhelum Valley Medical Complex.",
+    "spans": [
+     [
+      12,
+      23,
+      "PATIENT"
+     ],
+     [
+      29,
+      37,
+      "ID"
+     ],
+     [
+      43,
+      53,
+      "DATE"
+     ],
+     [
+      68,
+      78,
+      "DATE"
+     ],
+     [
+      171,
+      182,
+      "STAFF"
+     ],
+     [
+      353,
+      363,
+      "DATE"
+     ],
+     [
+      366,
+      395,
+      "HOSPITAL"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "lab_sms",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "lab_report",
+   "entity_free": false,
+   "documents": 136,
+   "in_bundles": 168,
+   "spans_by_type": {
+    "HOSPITAL": 68,
+    "ID": 136,
+    "PATIENT": 68,
+    "PHONE": 136,
+    "STAFF": 73
+   },
+   "example": {
+    "doc_id": "lab_sms-00025",
+    "text": "Dear Javeria, your lab report (MRN-2019-710704) is now available. Collect from reception or call +44 20 7946 0527.",
+    "spans": [
+     [
+      5,
+      12,
+      "PATIENT"
+     ],
+     [
+      31,
+      46,
+      "ID"
+     ],
+     [
+      97,
+      113,
+      "PHONE"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "opd_bullets",
+   "dataset": "v1-dev",
+   "split": "dev",
+   "doc_type": "opd_note",
+   "entity_free": false,
+   "documents": 97,
+   "in_bundles": 108,
+   "spans_by_type": {
+    "CNIC": 55,
+    "DATE": 262,
+    "HOSPITAL": 97,
+    "PATIENT": 97,
+    "PHONE": 97,
+    "STAFF": 97
+   },
+   "example": {
+    "doc_id": "opd_bullets-00010",
+    "text": "Clinic Visit Summary\n- Name: Koch, Leah\n- DOB: 26/2/1942\n- CNIC: 66917-7642121-6\n- Phone: +923351515539\n- Visit date: 10/12/2024\n- Clinic: Evergreen Medical Centre\n- Clinician: Katherine Sawyer\n- Presenting complaint: chest pain on exertion\n- Assessment: osteoarthritis of the knee\n- Plan: Metformin 500 mg, as needed",
+    "spans": [
+     [
+      29,
+      39,
+      "PATIENT"
+     ],
+     [
+      47,
+      56,
+      "DATE"
+     ],
+     [
+      65,
+      80,
+      "CNIC"
+     ],
+     [
+      90,
+      103,
+      "PHONE"
+     ],
+     [
+      118,
+      128,
+      "DATE"
+     ],
+     [
+      139,
+      163,
+      "HOSPITAL"
+     ],
+     [
+      177,
+      193,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "opd_prose",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "opd_note",
+   "entity_free": false,
+   "documents": 153,
+   "in_bundles": 144,
+   "spans_by_type": {
+    "DATE": 153,
+    "HOSPITAL": 60,
+    "PATIENT": 213,
+    "PHONE": 72,
+    "STAFF": 153
+   },
+   "example": {
+    "doc_id": "opd_prose-00008",
+    "text": "Om Borra, a 59-year-old male from Sialkot, was seen in clinic today (23/3/2022). He reports burning micturition for 48 hours. Known case of type 2 diabetes mellitus. On examination BP was 140/85 mmHg and pulse 80 bpm. Rose spots were not observed. Fluid balance was reviewed and found satisfactory. Impression: viral hepatitis B. Started on Salbutamol inhaler TDS. Contact number on file: +44 20 7946 0475. - Donald Andrews, MBBS",
+    "spans": [
+     [
+      0,
+      8,
+      "PATIENT"
+     ],
+     [
+      69,
+      78,
+      "DATE"
+     ],
+     [
+      389,
+      405,
+      "PHONE"
+     ],
+     [
+      409,
+      423,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "opd_soap",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "opd_note",
+   "entity_free": false,
+   "documents": 151,
+   "in_bundles": 178,
+   "spans_by_type": {
+    "DATE": 302,
+    "HOSPITAL": 151,
+    "ID": 151,
+    "PATIENT": 151,
+    "STAFF": 151
+   },
+   "example": {
+    "doc_id": "opd_soap-00135",
+    "text": "OPD Note | Zarghoon Surgical Hospital\nDate: 12/03/2026   Time: 12:00 PM\nPatient: Tracy Johnson, 36y M, MRN LAB25-96390\nS: blurred vision since yesterday.\nO: BP 169/61, pulse 67/min, temp 98.9F, SpO2 91%.\nFrank blood was not seen on rectal examination. Rose spots were not observed. Black stools were denied.\nA: gestational diabetes.\nP: Amlodipine 5 mg BD for two weeks. Review on 01/26/2027.\nSeen by: Dr. Saima Ansari (Neurology)",
+    "spans": [
+     [
+      11,
+      37,
+      "HOSPITAL"
+     ],
+     [
+      44,
+      54,
+      "DATE"
+     ],
+     [
+      81,
+      94,
+      "PATIENT"
+     ],
+     [
+      107,
+      118,
+      "ID"
+     ],
+     [
+      380,
+      390,
+      "DATE"
+     ],
+     [
+      405,
+      417,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "prog_nursing",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "progress_note",
+   "entity_free": false,
+   "documents": 134,
+   "in_bundles": 162,
+   "spans_by_type": {
+    "DATE": 134,
+    "ID": 134,
+    "PATIENT": 134,
+    "PHONE": 70,
+    "STAFF": 134
+   },
+   "example": {
+    "doc_id": "prog_nursing-00010",
+    "text": "NURSING NOTE 30/10/2024 2:45 PM\nPt Hassan Gillani (MRN IP-2015/6244) resting comfortably. Vitals: T 102.6, P 77, BP 108/60, SpO2 95%.\nWill review in clinic with the results. Allergies: none known.\nAmlodipine 5 mg given as charted.\n- Muhammad Farhan Zaidi, RN",
+    "spans": [
+     [
+      13,
+      23,
+      "DATE"
+     ],
+     [
+      35,
+      49,
+      "PATIENT"
+     ],
+     [
+      55,
+      67,
+      "ID"
+     ],
+     [
+      233,
+      254,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "prog_ward",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "progress_note",
+   "entity_free": false,
+   "documents": 135,
+   "in_bundles": 160,
+   "spans_by_type": {
+    "DATE": 135,
+    "PATIENT": 206,
+    "STAFF": 270
+   },
+   "example": {
+    "doc_id": "prog_ward-00101",
+    "text": "Ward round - Female Medical Ward, 25th July 2020\nAhmed, bed 4: she is still febrile today. BP 112/92, HR 63.\nWill review in clinic with the results. Amber-coloured urine was noted in the catheter bag. Bill for the procedure was forwarded to accounts.\nPlan: continue Pantoprazole 40 mg; repeat bloods tomorrow.\nG. Butt (on behalf of Huma Ahmed)",
+    "spans": [
+     [
+      34,
+      48,
+      "DATE"
+     ],
+     [
+      49,
+      54,
+      "PATIENT"
+     ],
+     [
+      310,
+      317,
+      "STAFF"
+     ],
+     [
+      332,
+      342,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "rad_brief",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "radiology_report",
+   "entity_free": false,
+   "documents": 137,
+   "in_bundles": 156,
+   "spans_by_type": {
+    "DATE": 274,
+    "ID": 137,
+    "PATIENT": 137,
+    "STAFF": 274
+   },
+   "example": {
+    "doc_id": "rad_brief-00012",
+    "text": "NETRA SAVANT 0662-3597-61 24th May 2024\nCXR: clear lung fields.\nDict. Dr Wilson / typed T. Rana 27th May 2024",
+    "spans": [
+     [
+      0,
+      12,
+      "PATIENT"
+     ],
+     [
+      13,
+      25,
+      "ID"
+     ],
+     [
+      26,
+      39,
+      "DATE"
+     ],
+     [
+      73,
+      79,
+      "STAFF"
+     ],
+     [
+      88,
+      95,
+      "STAFF"
+     ],
+     [
+      96,
+      109,
+      "DATE"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "rad_report",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "radiology_report",
+   "entity_free": false,
+   "documents": 145,
+   "in_bundles": 150,
+   "spans_by_type": {
+    "DATE": 435,
+    "HOSPITAL": 145,
+    "ID": 290,
+    "PATIENT": 145,
+    "STAFF": 290
+   },
+   "example": {
+    "doc_id": "rad_report-00013",
+    "text": "Sunflower Hospital\nDEPARTMENT OF RADIOLOGY\nPatient: Asma Sethi   MRN: PT-540789   DOB: Oct 13\nExam: Ultrasound abdomen   Accession: MRN-2024-690610\nDate of exam: Sep 2\nReferring physician: Laiba Chaudhry\nFINDINGS:\nFindings are in keeping with COPD exacerbation.\nWill review in clinic with the results. Bill for the procedure was forwarded to accounts. Plan discussed with the team on the morning round.\nIMPRESSION:\nFollow-up imaging in one week is recommended.\nReported by: Dr. Rimsha Wattoo, Consultant Radiologist, on 02-09-2023",
+    "spans": [
+     [
+      0,
+      18,
+      "HOSPITAL"
+     ],
+     [
+      52,
+      62,
+      "PATIENT"
+     ],
+     [
+      70,
+      79,
+      "ID"
+     ],
+     [
+      87,
+      93,
+      "DATE"
+     ],
+     [
+      132,
+      147,
+      "ID"
+     ],
+     [
+      162,
+      167,
+      "DATE"
+     ],
+     [
+      189,
+      203,
+      "STAFF"
+     ],
+     [
+      478,
+      491,
+      "STAFF"
+     ],
+     [
+      520,
+      530,
+      "DATE"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ref_email",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "referral",
+   "entity_free": false,
+   "documents": 143,
+   "in_bundles": 165,
+   "spans_by_type": {
+    "DATE": 286,
+    "EMAIL": 286,
+    "HOSPITAL": 286,
+    "ID": 143,
+    "PATIENT": 286,
+    "PHONE": 143,
+    "STAFF": 286
+   },
+   "example": {
+    "doc_id": "ref_email-00014",
+    "text": "From: sana_afridi@mail.com\nTo: i.ali@hotmail.com\nSubject: Referral - B. Liston (LAB22-12542)\n\nHi Iqra,\n\nCould you please see Liston (54F) at Al-Noor Hospital sometime after 19-03-2022? Seen on 28-02-2022 for difficulty sleeping.\n\nSmoking cessation was discussed. Rose spots were not observed. Hunter's canal block was performed for analgesia.\n\nWorking diagnosis is bronchial asthma. Patient phone: +92 55 5889179.\n\nThanks,\nSana\nIndus Valley Maternity Home",
+    "spans": [
+     [
+      6,
+      26,
+      "EMAIL"
+     ],
+     [
+      31,
+      48,
+      "EMAIL"
+     ],
+     [
+      69,
+      78,
+      "PATIENT"
+     ],
+     [
+      80,
+      91,
+      "ID"
+     ],
+     [
+      97,
+      101,
+      "STAFF"
+     ],
+     [
+      125,
+      131,
+      "PATIENT"
+     ],
+     [
+      141,
+      157,
+      "HOSPITAL"
+     ],
+     [
+      173,
+      183,
+      "DATE"
+     ],
+     [
+      193,
+      203,
+      "DATE"
+     ],
+     [
+      398,
+      412,
+      "PHONE"
+     ],
+     [
+      423,
+      427,
+      "STAFF"
+     ],
+     [
+      428,
+      455,
+      "HOSPITAL"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ref_form",
+   "dataset": "v1-dev",
+   "split": "dev",
+   "doc_type": "referral",
+   "entity_free": false,
+   "documents": 102,
+   "in_bundles": 117,
+   "spans_by_type": {
+    "ADDRESS": 102,
+    "CNIC": 102,
+    "DATE": 102,
+    "HOSPITAL": 204,
+    "PATIENT": 204,
+    "PHONE": 102,
+    "STAFF": 102
+   },
+   "example": {
+    "doc_id": "ref_form-00015",
+    "text": "PATIENT REFERRAL SLIP\nReferring facility: BHC\nReferring doctor: Dr. Iqra Khan   Contact: +92 41 9310495\nReferred to: Evergreen Clinic (Psychiatry)\nPatient name: SAMAKSH BAVA\nGuardian/NOK: NEELIMA SARAN (daughter)\nCNIC: 50623-4589948-3\nAddress: 362-E, Jinnah Town, Quetta, Pakistan\nReason for referral: acute appendicitis\nUrgency: Routine\nDate: 22.07.2022",
+    "spans": [
+     [
+      42,
+      45,
+      "HOSPITAL"
+     ],
+     [
+      68,
+      77,
+      "STAFF"
+     ],
+     [
+      89,
+      103,
+      "PHONE"
+     ],
+     [
+      117,
+      133,
+      "HOSPITAL"
+     ],
+     [
+      161,
+      173,
+      "PATIENT"
+     ],
+     [
+      188,
+      201,
+      "PATIENT"
+     ],
+     [
+      219,
+      234,
+      "CNIC"
+     ],
+     [
+      244,
+      280,
+      "ADDRESS"
+     ],
+     [
+      344,
+      354,
+      "DATE"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ref_letter",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "referral",
+   "entity_free": false,
+   "documents": 149,
+   "in_bundles": 176,
+   "spans_by_type": {
+    "ADDRESS": 149,
+    "DATE": 298,
+    "EMAIL": 217,
+    "HOSPITAL": 298,
+    "ID": 149,
+    "PATIENT": 149,
+    "PHONE": 298,
+    "STAFF": 447
+   },
+   "example": {
+    "doc_id": "ref_letter-00033",
+    "text": "Kingsbridge Diagnostic Centre\nPlot 696, Block K, G-9/3, Islamabad\nPhone: +92 21 39780073 | Email: contact33@gmail.com\nDate: 12/24/2020\nTo: John Chukwu, Dermatology, Sunrise Medical Complex\nRe: Carl Griffiths, DOB 08/05/1967, MRN HRS/22/48336\nDear Dr. Chukwu,\nThank you for seeing this 53-year-old male with lower back pain radiating to the leg.\nI would be grateful for your opinion regarding pulmonary tuberculosis. Current medication: Ibuprofen 400 mg as needed.\nThe patient can be contacted on +92-311-3032021 or carl_griffiths@proton.me.\nKind regards,\nDr. Hafsa Dar\nMD",
+    "spans": [
+     [
+      0,
+      29,
+      "HOSPITAL"
+     ],
+     [
+      30,
+      65,
+      "ADDRESS"
+     ],
+     [
+      73,
+      88,
+      "PHONE"
+     ],
+     [
+      98,
+      117,
+      "EMAIL"
+     ],
+     [
+      124,
+      134,
+      "DATE"
+     ],
+     [
+      139,
+      150,
+      "STAFF"
+     ],
+     [
+      165,
+      188,
+      "HOSPITAL"
+     ],
+     [
+      193,
+      207,
+      "PATIENT"
+     ],
+     [
+      213,
+      223,
+      "DATE"
+     ],
+     [
+      229,
+      241,
+      "ID"
+     ],
+     [
+      251,
+      257,
+      "STAFF"
+     ],
+     [
+      496,
+      511,
+      "PHONE"
+     ],
+     [
+      515,
+      539,
+      "EMAIL"
+     ],
+     [
+      559,
+      568,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "rx_refill",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "prescription",
+   "entity_free": false,
+   "documents": 145,
+   "in_bundles": 168,
+   "spans_by_type": {
+    "CNIC": 100,
+    "DATE": 290,
+    "ID": 100,
+    "PATIENT": 145,
+    "PHONE": 145,
+    "STAFF": 290
+   },
+   "example": {
+    "doc_id": "rx_refill-00016",
+    "text": "Refill request received on 12/04/2024 from Hunter Kapadia (091-9884987) for Insulin glargine 10 units. Last prescribed by Dr. Zoya Ahmed on Jul 12. Patient asked to book a review first. Patient ID MR50300360; CNIC on file 17270-2578007-7. Processed by Hope Griffith, pharmacy desk.",
+    "spans": [
+     [
+      27,
+      37,
+      "DATE"
+     ],
+     [
+      43,
+      57,
+      "PATIENT"
+     ],
+     [
+      59,
+      70,
+      "PHONE"
+     ],
+     [
+      126,
+      136,
+      "STAFF"
+     ],
+     [
+      140,
+      146,
+      "DATE"
+     ],
+     [
+      197,
+      207,
+      "ID"
+     ],
+     [
+      222,
+      237,
+      "CNIC"
+     ],
+     [
+      252,
+      265,
+      "STAFF"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "rx_slip",
+   "dataset": "v1-train",
+   "split": "train",
+   "doc_type": "prescription",
+   "entity_free": false,
+   "documents": 142,
+   "in_bundles": 147,
+   "spans_by_type": {
+    "ADDRESS": 142,
+    "DATE": 224,
+    "HOSPITAL": 142,
+    "PATIENT": 142,
+    "PHONE": 142,
+    "STAFF": 142
+   },
+   "example": {
+    "doc_id": "rx_slip-00017",
+    "text": "Indus Valley Medical Complex\n6 Kenneth Gully, St. Davidview, QLD, 2699 | +92 41 6429038\nDr. Sadia Ansari\nMBBS, MCPS | Orthopaedics\nPatient: Hritik Mahajan    Age: 19    Date: 12.03.2024\nRx\n1. Azithromycin 500 mg - OD x a month\n2. Ondansetron 4 mg - twice daily\nNext visit: 5/4/2024",
+    "spans": [
+     [
+      0,
+      28,
+      "HOSPITAL"
+     ],
+     [
+      29,
+      70,
+      "ADDRESS"
+     ],
+     [
+      73,
+      87,
+      "PHONE"
+     ],
+     [
+      92,
+      104,
+      "STAFF"
+     ],
+     [
+      140,
+      154,
+      "PATIENT"
+     ],
+     [
+      175,
+      185,
+      "DATE"
+     ],
+     [
+      273,
+      281,
+      "DATE"
+     ]
+    ]
+   }
+  }
+ ]
+}

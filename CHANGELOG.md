@@ -4,6 +4,28 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — plan 003 Part B (synthetic dataset catalog)
+- `privymed-catalog build` (`privymed.catalog`) writes `web/src/static/catalog.json` from the frozen manifests.
+  - It opens only train and dev, after checking their hashes and totals against the manifest.
+  - Sealed test-ID and the test-OOD drafts contribute only their manifest totals and hash. Their files are never opened (tested with a spy) and their family names are not copied.
+- Catalog pages on the public site and in the workspace:
+  - the datasets table and 24 template families, with search, filters, sort and URL state;
+  - a dataset page with the span distribution, families, noise profiles, provenance and access;
+  - a family page with one example document.
+  - Tests guard against hard-coded numbers in the page source.
+- `GET /api/datasets/available` and `GET /api/datasets/{id}/download`:
+  - train and dev only, and only while the file matches its hash;
+  - a sign-in is required when `PRIVYMED_REQUIRE_LOGIN=1`;
+  - deployments without data serve nothing instead of failing.
+- Independent review by the ECC `python-reviewer` (0 critical, 2 high, 7 medium) and `react-reviewer` (0 critical, 2 high, 7 medium, 7 low). All high and medium findings are fixed with tests. The main ones:
+  - the API could fail to start without a repository root;
+  - openness was decided by a substring and is now an explicit allowlist, with open paths refused when they match a sealed file;
+  - failed manifest loads now fail closed, and the hash cache is bounded;
+  - downloads are gated by the login flag;
+  - search is debounced, and focus is kept when a filter chip is removed;
+  - URL parameters are validated;
+  - two copy claims that were not backed by tests or data were reworded.
+
 ### Changed — plan 003 Part A (workspace redesign; no API or behaviour change)
 - Navy design system (`docs/DESIGN.md`): new tokens, with every text colour pair at 4.5:1 or better (`scripts/contrast.py`, 26 pairs); a brand mark showing a redacted line of text; the institute and account in a navy sidebar; a mobile top bar and drawer (focus moves in, Escape closes, focus returns, hidden when closed).
 - Each role has its own Overview: the main action, "Needs attention" (accounts awaiting a password change, entity types the policy leaves in), recent activity, the policy in effect and totals. Every value comes from existing endpoints.

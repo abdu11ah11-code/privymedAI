@@ -29,6 +29,8 @@ uv run privymed-serve                # http://127.0.0.1:8000
 | `GET /api/systems` | Systems (with their dev results), redaction modes, text limit, disclaimer |
 | `GET /api/examples` | Hand-written synthetic example notes (not from the benchmark) |
 | `POST /api/redact` | `{text, system: hybrid\|onnx\|regex, mode: mask\|label\|surrogate, indexed}` returns spans, redacted text, replacement offsets, counts and timings |
+| `GET /api/datasets/available` | Ids of the open datasets this server can serve: train and dev, when the file is present and matches its manifest hash (plan 003). Empty for anonymous callers when login is required |
+| `GET /api/datasets/{id}/download` | The JSONL file of an open dataset (`v1-train`, `v1-dev`); 404 for sealed, unknown, missing or changed files, 401 without a session when login is required |
 | `GET /api/openapi.json` | API schema (the Swagger UI is disabled because it loads third-party scripts) |
 
 - **Offsets** are Python code points into the submitted text. The UI converts them to UTF-16 before slicing (`web/src/offsets.ts`, tested with astral characters).
@@ -37,6 +39,32 @@ uv run privymed-serve                # http://127.0.0.1:8000
   - `onnx` is RoBERTa without rules. It shares the hybrid's ONNX session, so one model is in memory.
   - `regex` is the rule baseline.
   - No system needs PyTorch at run time.
+
+## Synthetic dataset catalog (plan 003, Part B)
+
+`#/datasets` on the public site and `#/workspace/datasets` in the workspace list PrivyMed's own generated corpora.
+
+- **Where the numbers come from.** `uv run privymed-catalog build` reads the frozen manifests in `data/manifests` and the train and dev files, and writes `web/src/static/catalog.json`. The pages only display that file, and a test fails if `Datasets.tsx` contains a hard-coded number. Another test rebuilds the catalog from the data and compares it with the committed file. That test is skipped where the git-ignored data is absent.
+- **Sealed splits.**
+  - Test-ID shows only the document, span and family totals and the SHA-256 recorded in its manifest.
+  - The test-OOD drafts show only their hash, marked "In review".
+  - Neither file is opened (tested with a spy on `Path.open`), their family names are not copied, and neither can be downloaded, even when the file is present and intact (tested).
+- **Open splits.** Train and dev show:
+  - per-type span counts;
+  - noise levels and multi-document bundles;
+  - every template family, with one example document each;
+  - provenance: the generator commit, Faker and Python versions, the seed and the regeneration command.
+
+  The example documents are synthetic, and dev examples are visible to developers anyway (rule 3 restricts only the test sets).
+- **Downloads.** Downloads are served only for train and dev, and only while the file still matches its manifest hash. A request names an id, never a path. Deployments without the generated data (the Docker image, the static Space, an installed package without the repository) offer the regeneration command instead; with the Faker and Python versions shown under Provenance the file should be byte-identical. The download routes are public on the demo, but with `PRIVYMED_REQUIRE_LOGIN=1` they need a signed-in account, as `/api/redact` does. The catalog pages stay public, since they show only synthetic metadata.
+- **What counts as open.** A split is open only if all of the following hold:
+  - its manifest version is a frozen release (`v` followed by digits);
+  - its name is `train` or `dev`;
+  - its file is `<split>.jsonl` inside `data/`;
+  - that file is not also listed by a sealed entry.
+
+  Everything else is sealed or in review. Malformed manifests disable downloads; they do not cause a server error.
+- **Committed examples.** `catalog.json` deliberately includes one generated train or dev document per family, an exception to "no generated datasets in git". They are synthetic, there are 24 of them, and they let the static Space show an example without data files.
 
 ## Privacy and robustness design
 

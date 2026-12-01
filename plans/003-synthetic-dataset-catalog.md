@@ -5,7 +5,7 @@
   - navy/blue colours;
   - Part A first.
 
-  Part A (workspace redesign) DONE 2026-12-01, after a critique-and-refine pass the owner requested: [`docs/DESIGN.md`](../docs/DESIGN.md), CHANGELOG. Part B (catalog) not started.
+  Part A (workspace redesign) DONE 2026-12-01, after a critique-and-refine pass the owner requested: [`docs/DESIGN.md`](../docs/DESIGN.md), CHANGELOG. Part B (catalog) DONE 2026-12-01: `privymed-catalog build`, `#/datasets`, downloads for train/dev. Static Space: no download, regeneration command instead.
 - Idea from: owner, 2026-12-01 (O2 in `IDEAS.md`). The source brief is [`003-dataset-catalog-brief.md`](003-dataset-catalog-brief.md), with the board [`003-design-reference.png`](003-design-reference.png).
 - This plan is a reshaped version of the brief. The brief describes a platform where institutes upload real data and researchers download it. That conflicts with `CLAUDE.md` and the O1 assessment (see "What we keep from the brief and what we drop" below). This plan keeps the brief's design direction and its catalog experience. It uses only data that the project generates itself.
 

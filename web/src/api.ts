@@ -89,6 +89,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const getSystems = () => request<SystemsResponse>("/api/systems");
+// Plan 003 Part B: which open datasets this server can serve (none on deployments without data).
+export const getAvailableDatasets = () => request<{ downloadable: string[] }>("/api/datasets/available");
+export const datasetDownloadUrl = (id: string) => `/api/datasets/${encodeURIComponent(id)}/download`;
 export const getExamples = () => request<Example[]>("/api/examples");
 export const redact = (body: { text: string; system: string; mode: Mode; indexed: boolean }) =>
   request<RedactResponse>("/api/redact", {
