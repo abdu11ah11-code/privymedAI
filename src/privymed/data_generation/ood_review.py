@@ -17,6 +17,10 @@ Review protocol (see ``ood.py`` for why the gold starts from planted values):
 * **Sources are hidden.** The UI shows each flag's span, suggested label and kind, never which
   system or pattern proposed it, so the reviewer cannot defer to a trusted system. The sources
   are saved with each decision (``flag_sources``) for the report.
+* **Protocol v3 (2026-12-04): who reviews.** The full review is done by Claude (Anthropic)
+  through ``scripts/ood_claude_review.py``; each record names its ``reviewer``. The owner's
+  blind labels on the stratified sample are an **independent audit**: they are never shown to
+  the reviewer (no blind-pass flags), and disagreements are reported, not fed into the gold.
 * **Systems stay frozen.** The first saved decision records a fingerprint of every evaluated
   system (``systems_fingerprint``); ``freeze`` refuses if it has changed, and writes it to the
   manifest for the Milestone 8 run to check.
@@ -76,6 +80,8 @@ MANIFEST = Path("data/manifests/ood_v1.json")
 REPORT = Path("reports/data/ood_v1_review.json")
 BLIND_N = 20
 BLIND_SEED = 4242
+PROTOCOL = "v3: full review by Claude (Anthropic); owner blind labels = independent audit"
+REVIEWERS = ("owner", "claude")
 BLIND_METHOD = "stratified-by-style round-robin, seeded style order and within-style order (v2)"
 # What "the evaluated systems" are, for the frozen-systems rule: their code and configuration,
 # plus every checkpoint the pre-registration names and the ONNX export the hybrid runs on.
@@ -383,26 +389,9 @@ class ReviewStore:
         self.lock = threading.Lock()
 
     def flags_for(self, doc_id: str) -> list[dict[str, Any]]:
-        """Stored flags plus, for blind-sample notes, blind spans the planted gold lacks."""
-        flags = [dict(f) for f in self.flags.get(doc_id, [])]
-        blind = self.records.get(doc_id, {}).get("blind_spans")
-        if blind:
-            planted = self.docs[doc_id].spans
-            gold = {(s.start, s.end, s.label.value) for s in planted}
-            for s, e, lab in blind:
-                if (s, e, lab) in gold:
-                    continue
-                overlaps = any(s < g.end and g.start < e for g in planted)
-                f: dict[str, Any] = {"start": s, "end": e, "label": lab,
-                                     "kind": "boundary" if overlaps else "add",
-                                     "reasons": ["blind pass"]}  # fmt: skip
-                f["id"] = flag_id(f)
-                same = next((x for x in flags if x["id"] == f["id"]), None)
-                if same is None:
-                    flags.append(f)
-                elif "blind pass" not in same["reasons"]:
-                    same["reasons"] = sorted([*same["reasons"], "blind pass"])
-        return flags
+        """The stored flags. Protocol v3: the owner's blind spans are an independent audit of
+        the reviewed gold, so they are never shown to the reviewer as flags."""
+        return [dict(f) for f in self.flags.get(doc_id, [])]
 
     def save(self, doc_id: str, update: dict[str, Any]) -> dict[str, Any]:
         doc = self.docs[doc_id]
@@ -410,8 +399,10 @@ class ReviewStore:
             rec = dict(self.records.get(doc_id, {"doc_id": doc_id}))
             rec["draft_sha256"] = self.draft_sha
             if "blind_spans" in update:
-                if "status" in rec:
-                    raise ValueError("blind pass after full review")
+                # Protocol v3: the owner's audit may follow Claude's review; the blind screen
+                # receives the note text only, so the reviewed labels stay unseen.
+                if "blind_spans" in rec:
+                    raise ValueError("blind pass already saved for this note")
                 rec["blind_spans"] = _checked(doc, update["blind_spans"])
                 rec["blind_seconds"] = float(update.get("seconds", 0))
             if "status" in update:
@@ -422,6 +413,12 @@ class ReviewStore:
                     ids = {f["id"] for f in self._flags_with(doc_id, rec)}
                     if set(decisions) != ids or not set(decisions.values()) <= set(DECISIONS):
                         raise ValueError("every flag must be accepted or dismissed")
+                reviewer = update.get("reviewer", "owner")
+                if reviewer not in REVIEWERS:
+                    raise ValueError("unknown reviewer")
+                rec["reviewer"] = reviewer
+                if reviewer == "claude":
+                    rec["reviewer_model"] = str(update.get("reviewer_model", ""))[:64]
                 rec["status"] = update["status"]
                 rec["reason"] = str(update.get("reason", ""))[:200]
                 rec["spans"] = _checked(doc, update.get("spans", []))
@@ -513,10 +510,17 @@ def create_app(root: Path) -> Any:
                             for k, v in store.records.items()}}  # fmt: skip
 
     @app.get("/api/doc/{doc_id}")
-    def get_doc(doc_id: str) -> dict[str, Any]:
+    def get_doc(doc_id: str, blind: bool = False) -> dict[str, Any]:
         if doc_id not in store.docs:
             raise HTTPException(404, "unknown document")
         d = store.docs[doc_id]
+        if blind:  # the audit screen: text only, no planted values, flags or reviewed labels
+            if doc_id not in store.blind:
+                raise HTTPException(404, "not a blind-sample note")
+            own = store.records.get(doc_id, {}).get("blind_spans")
+            return {"doc_id": doc_id, "text": d.text, "style": d.metadata.get("style"),
+                    "planted": [], "flags": [], "blind": True,
+                    "record": {"blind_spans": own} if own is not None else None}  # fmt: skip
         return {
             "doc_id": doc_id,
             "text": d.text,
@@ -611,8 +615,14 @@ def review_report(store: ReviewStore) -> dict[str, Any]:
         "flags_by_reason": dict(sorted(by_reason.items())),
         "flags_accepted_by_reason": dict(sorted(accepted_by_reason.items())),
         "flag_decisions_by_kind": dict(sorted(by_kind.items())),
+        "reviewers": dict(
+            sorted(Counter(store.records[k].get("reviewer", "owner") for k in accepted).items())
+        ),
         "blind_pass": {
-            "note": "same reviewer: blind pass vs. their final gold (not independent)",
+            "note": (
+                "owner audit: the owner's blind labels vs. the final gold reviewed by Claude; "
+                "independent (blind labels were never shown to the reviewer)"
+            ),
             "docs": sum(1 for k in store.blind if "blind_spans" in store.records.get(k, {})),
             "strict_vs_final": _prf(blind_pred, blind_gold),
             "final_gold_chars_found_blind": chars_found,
@@ -720,6 +730,9 @@ def freeze(root: Path, force: bool = False, allow_dirty: bool = False) -> dict[s
         "generator": {k: gen.get(k) for k in ("prompt_version", "model", "model_digest", "git")},
         "config": gen.get("config"),
         "review": {
+            "protocol": PROTOCOL,
+            "reviewer": "Claude (Anthropic) under the documented protocol",
+            "audit": "owner's blind labels on the stratified blind sample",
             "blind_n": BLIND_N,
             "blind_seed": BLIND_SEED,
             "blind_method": BLIND_METHOD,
