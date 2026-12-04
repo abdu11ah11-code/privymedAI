@@ -81,6 +81,27 @@ The owner could not do the full review, so it is done by **Claude (Anthropic)**,
   - The owner's sample (20 notes) measures agreement, not the error of the remaining 181 notes.
   - The Milestone 8 sensitivity analysis (planted-only vs. final gold) shows how much the review changed the results.
 
+### Reviewer conventions (applied in the v3 review)
+
+`docs/ANNOTATION_GUIDE.md` is the rule book. Where it left a case open, the review applied these choices consistently across all 201 notes. They are recorded here so the owner's audit and later readers can see them; the owner may disagree with any of them, and the audit reports such disagreements.
+
+- **Names**
+  - Named people who are not staff (relatives, the "brother" given a name, a named cousin) → `PATIENT`. Planted spans that the generator labelled `STAFF` for such people were relabelled.
+  - Surname or first name alone ("Mr. Bell", "Dr. Lodhi", "Nurse Sarah", "Dr. W.") → `PATIENT` or `STAFF` by role. Misspelt repeats of a planted name ("Rabia Gillian") count as the name.
+  - Excluded from the span: titles (Dr., Mr., Nurse), credentials (MD, RN), roles and a possessive `'s`. A trailing initial keeps its full stop ("MAHNOOR M.").
+  - When the role is unclear, the label follows the sentence ("Mr. Powell appeared agitated during the screening" → `PATIENT`).
+- **Dates**
+  - Every calendar date → `DATE`, including dates not about the patient (expiry dates, report dates) and written-out forms ("October fourth", "January 15th").
+  - Month with year ("June 2026", "Dec-2019", "06/2023") → `DATE`. Day of month alone ("on 15th") → `DATE`.
+  - Not dates: bare years, "early 2024", seasons, weekdays, relative expressions ("yesterday", "next week"), times of day, durations and ages. Surrounding words ("the", "of", "approximately") stay outside the span.
+- **Identifiers (`ID`)**
+  - Case, incident, police-file, log-entry and prescription numbers → `ID`, without a leading `#`, `No.` or `ID#`. A partial card number ("ending in 9842") → `ID`.
+  - Not identifiers: vaccine batch and lot numbers, room and bed numbers, ambulance unit numbers, doses and vital-sign readings.
+- **Places**
+  - A street, an intersection or a sector smaller than a city → `ADDRESS`. A city or region alone → not labelled.
+  - Facility names not planted by the generator ("Regional Trauma Centre", "Highgate Heart Institute", a clinic website domain) → `HOSPITAL`. Generic words ("the hospital", "facility", "Patient Relations Office", department names) → not labelled.
+- **Text noise:** speaker labels such as "Patient:" and "Doctor:", chat timestamps, Roman-Urdu filler words, drug names and medical abbreviations (SpO2, NPO, ECG, MI) were dismissed.
+
 ## How to review (owner)
 
 ```powershell
