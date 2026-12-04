@@ -263,17 +263,74 @@ def test_store_validates_spans_and_flag_decisions(root: Path) -> None:
     store.save(store.order[-1], {"status": "rejected", "reason": "unusable"})  # no decisions
 
 
-def test_blind_spans_become_flags_for_adjudication(root: Path) -> None:
+def test_blind_audit_spans_are_never_shown_to_the_reviewer(root: Path) -> None:
+    """Protocol v3: the owner's blind labels audit the reviewed gold independently."""
     store = ood_review.ReviewStore(root)
     k = store.blind[0]
+    before = store.flags_for(k)
     store.save(k, {"blind_spans": [[3, 14, "PATIENT"], [81, 93, "PHONE"], [42, 50, "DATE"]]})
-    blind = {
-        (f["start"], f["end"], f["kind"])
-        for f in store.flags_for(k)
-        if "blind pass" in f["reasons"]
-    }
-    assert (81, 93, "add") in blind and (42, 50, "boundary") in blind
-    assert not any(s == 3 for s, _, _ in blind)  # identical to planted: no flag
+    assert store.flags_for(k) == before
+
+
+def test_audit_labels_may_follow_the_review_and_the_blind_screen_gets_text_only(root: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    client = TestClient(ood_review.create_app(root))
+    store = ood_review.ReviewStore(root)
+    k = store.blind[0]
+    body = {"status": "accepted", "spans": FULL, "flag_decisions": _decide_all(store, k),
+            "reviewer": "claude", "reviewer_model": "claude-opus-5-5"}  # fmt: skip
+    assert client.post(f"/api/doc/{k}", json=body).status_code == 200
+    blind = client.get(f"/api/doc/{k}?blind=1").json()
+    assert blind["planted"] == [] and blind["flags"] == [] and blind["record"] is None
+    assert "spans" not in str(blind)  # the reviewed labels are not sent
+    assert (
+        client.post(f"/api/doc/{k}", json={"blind_spans": [[3, 14, "PATIENT"]]}).status_code == 200
+    )
+    again = client.post(f"/api/doc/{k}", json={"blind_spans": [[3, 14, "PATIENT"]]})
+    assert again.status_code == 422  # one audit per note
+    not_blind = next(x for x in store.order if x not in store.blind)
+    assert client.get(f"/api/doc/{not_blind}?blind=1").status_code == 404
+
+
+def test_each_record_names_its_reviewer(root: Path) -> None:
+    store = ood_review.ReviewStore(root)
+    k = next(x for x in store.order if x not in store.blind)
+    decisions = _decide_all(store, k)
+    with pytest.raises(ValueError, match="unknown reviewer"):
+        store.save(k, {"status": "accepted", "spans": FULL, "flag_decisions": decisions,
+                       "reviewer": "someone"})  # fmt: skip
+    store.save(k, {"status": "accepted", "spans": FULL, "flag_decisions": decisions,
+                   "reviewer": "claude", "reviewer_model": "claude-opus-5-5"})  # fmt: skip
+    rec = ood_review.ReviewStore(root).records[k]
+    assert rec["reviewer"] == "claude" and rec["reviewer_model"] == "claude-opus-5-5"
+
+
+def test_claude_review_script_applies_decisions_like_the_ui(root: Path) -> None:
+    import importlib.util
+
+    from privymed.config import find_repo_root
+
+    spec = importlib.util.spec_from_file_location(
+        "ood_claude_review", find_repo_root() / "scripts/ood_claude_review.py"
+    )
+    assert spec and spec.loader
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    store = ood_review.ReviewStore(root)
+    k = next(x for x in store.order if x not in store.blind)
+    flags = store.flags_for(k)
+    verdicts = {str(i): ("A" if f["kind"] == "add" else "X") for i, f in enumerate(flags)}
+    add_back = [["Dr. Imran Malik", 1, "STAFF", "Imran Malik"]]
+    update = script.decide(store, {"doc": k, "flags": verdicts, "remove": [1], "add": add_back})
+    assert update["reviewer"] == "claude"
+    assert [27, 38, "STAFF"] in update["spans"]  # removed, then added back by text
+    store.save(k, update)
+    with pytest.raises(ValueError, match="decide every flag"):
+        script.decide(store, {"doc": k, "flags": {}})
+    with pytest.raises(ValueError, match="overlaps"):
+        script.decide(store, {"doc": k, "flags": verdicts,
+                              "add": [["Pt Ayesha", 1, "PATIENT", "Ayesha"]]})  # fmt: skip
 
 
 def _complete(store: ood_review.ReviewStore) -> None:
@@ -401,6 +458,8 @@ def test_blind_selection_is_recorded_in_the_manifest(root: Path) -> None:
     assert review["blind_method"] == ood_review.BLIND_METHOD
     assert review["blind_ids"] == store.blind
     assert review["blind_per_style"] == {"operation": ood_review.BLIND_N}
+    assert review["protocol"] == ood_review.PROTOCOL
+    assert review["reviewer"].startswith("Claude (Anthropic)")
 
 
 REVISED = [[3, 14, "PATIENT"], [42, 50, "DATE"], [81, 93, "PHONE"]]  # STAFF removed, DATE cut

@@ -122,7 +122,7 @@ const toU16 = ([s, e, l]) => ({start: cpToU16(doc.text, s), end: cpToU16(doc.tex
 async function openDoc(i, force = false) {
   if (dirty && !force && !confirm("Discard unsaved changes on this note?")) return;
   idx = Math.max(0, Math.min(order.length - 1, i));
-  doc = await api(`/api/doc/${order[idx]}`);
+  doc = await api(`/api/doc/${order[idx]}${blindMode ? "?blind=1" : ""}`);  // audit: text only
   const rec = doc.record || {};
   if (blindMode) { spans = (rec.blind_spans || []).map(toU16); flags = []; decisions = {}; }
   else {

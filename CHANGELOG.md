@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed — test-OOD review protocol v3 (owner decision, 2026-12-04)
+- The full test-OOD review is done by Claude (Anthropic) with `scripts/ood_claude_review.py`. It shows notes as the UI does: no flag sources and no audit labels. Each review record says who decided it (`reviewer`, `reviewer_model`).
+- The owner's blind labels on the 20-note stratified sample are an independent audit:
+  - they are never shown to the reviewer as flags;
+  - disagreements are reported, not adjudicated into the gold;
+  - the blind screen now receives the note text only;
+  - audit labels may follow the review.
+- Wording on every test-OOD result: "Gold labels reviewed by Claude (Anthropic) under the documented protocol; a random sample of 20 notes checked by the owner, agreement X%". The manifest records the protocol, the reviewer and the audit.
+
 ### Changed — test-OOD review protocol (before the review starts)
 - The review UI no longer shows which system or pattern proposed a flag. The sources are saved with each decision (`flag_sources`).
 - The 20 blind-pass notes are stratified by style with seed 4242: a round-robin over the styles in a seeded order, with a seeded choice within each style. `freeze` records the seed, the method, the ids and the per-style counts.

@@ -65,6 +65,22 @@ Presidio is the noisiest proposer (its dev precision is the lowest of the six), 
 
 **The reviewer never sees a flag's source.** The review UI shows each flag's text, suggested label and kind (add or boundary), never which system or pattern proposed it. Otherwise the reviewer could defer to a system they trust. The sources are saved with every decision (`flag_sources` in the review record) and used only in the report and the Milestone 8 sensitivity analysis.
 
+## Who reviews (protocol v3, decided 2026-12-04)
+
+The owner could not do the full review, so it is done by **Claude (Anthropic)**, and the owner checks a sample. Every test-OOD result carries this wording: **"Gold labels reviewed by Claude (Anthropic) under the documented protocol; a random sample of 20 notes checked by the owner, agreement X%"**, where X is the strict F1 from `reports/data/ood_v1_review.json`.
+
+- **The full review (201 notes) is by Claude.** It runs through `scripts/ood_claude_review.py`, which shows each note exactly as the review UI does: planted spans, and flags without their source. Decisions are saved through the same store and validation, and each record says `reviewer: claude` with the model id. The annotation rules are unchanged.
+- **The owner's audit:** the owner labels the 20 stratified blind-sample notes from scratch in the review UI. The blind screen receives the note text only: no planted values, no flags and no reviewed labels.
+- **Independence:**
+  - The owner's audit labels are never shown to the reviewer; under earlier protocols they became flags, and now they don't.
+  - Disagreements are reported, not fed into the gold.
+  - So the agreement figure is a genuine check of the reviewed gold by a second, independent annotator.
+- **Why the reviewer may read test notes now:** the rule against reading test notes protects the systems from being tuned on test data. The systems are frozen and fingerprinted from the first saved review decision (below), so nothing read during the review can change what is scored. Claude is not one of the evaluated systems; the evaluated LLM is Qwen 3.5 4B.
+- **Limits of this design:**
+  - An AI reviewer may share blind spots with the AI-written notes or with the detectors.
+  - The owner's sample (20 notes) measures agreement, not the error of the remaining 181 notes.
+  - The Milestone 8 sensitivity analysis (planted-only vs. final gold) shows how much the review changed the results.
+
 ## How to review (owner)
 
 ```powershell
@@ -92,6 +108,8 @@ uv run privymed-review serve   # opens the review UI on http://127.0.0.1:8765
    - Times and durations are not dates.
 
 **Effort (an estimate, not measured):** about 2–3 hours with ~5 flags per note, assuming around 30–45 s per note and about 1 min per blind note. The UI records the actual time per note, and the review report sums it.
+
+**Under protocol v3** the owner's part is only step 1, the blind audit of 20 notes (about 20 minutes, also an estimate). It can come before or after Claude's review. Steps 2–4 describe the full review, now done by Claude.
 
 ## Frozen systems, from review start to final results
 
@@ -136,13 +154,13 @@ It then writes:
   - flag decisions per source and kind;
   - the blind-pass figures described below.
 
-### What the blind pass does and does not measure
+### What the blind pass (owner audit) does and does not measure
 
-Both passes are by the **same reviewer**, and the final gold includes the reviewer's adjudication of their own blind spans. So the blind pass is **not** an independent inter-annotator agreement and cannot measure the final gold's own error. It reports:
+Under protocol v3 the blind pass is the **owner's independent audit** of the gold reviewed by Claude. The owner never sees the reviewed labels, and the reviewer never sees the owner's. Earlier protocols had one person do both, so the blind pass could not measure the gold's error. Now it measures agreement between two independent annotators on 20 notes. It still cannot measure the error of notes outside the sample, or errors both annotators share. It reports:
 
 - agreement between the fresh pass and the final gold (strict P/R/F1, and gold characters found);
 - how many spans the fresh pass found that neither the planted values nor any flag proposed, and how many of those were kept. A high number would mean the proposal pipeline misses PII;
-- blind spans that have no overlap in the final gold (rejected in adjudication).
+- blind spans that have no overlap in the final gold (disagreements; under v3 they are reported, not adjudicated into the gold).
 
 ## Dropped notes
 
@@ -196,7 +214,8 @@ Only 1 voice-memo note survived generation. The rule, fixed before the review:
   - boundary errors in the planted gold could not be surfaced;
   - the voice-memo prompt failed for 11 of 12 notes.
 - **Nobody had reviewed or read the first draft.** Regenerating with the fixed generator (prompt ood-gen-v1.1) cost machine time only. The current figures are in `reports/data/ood_v1_generation.json`.
-- **NOT VERIFIED (a statement of practice, not checkable from the repository):** the developer did not read test-set notes. Generation QA used a separate seed (999), and only counts were inspected.
+- **NOT VERIFIED (a statement of practice, not checkable from the repository):** before the review, the developer did not read test-set notes. Generation QA used a separate seed (999), and only counts were inspected.
+- **From 2026-12-04 the test-OOD notes are read by Claude (the developer) as the reviewer** (protocol v3). This happens only after the evaluated systems were frozen and fingerprinted, so it cannot influence what is scored. The test-ID notes remain unread.
 
 ## Known limitations
 
@@ -204,4 +223,5 @@ Only 1 voice-memo note survived generation. The rule, fixed before the review:
 - **The generator is the same model as an evaluated system.** Qwen 3.5 4B also runs as the LLM baseline (prompt v2), so it may find text it wrote itself easier (self-familiarity). Results for the LLM baseline on test-OOD must be read with this in mind. A second generator model is a planned extension (`plans/IDEAS.md`).
 - **Name pools are shared with train** (finite pools; ADR-007). Name *formats* and document styles are new.
 - **The reviewer decides each proposal,** even though the proposals come from all evaluated systems; system outputs are never accepted automatically. PII that no system, no pattern and no reviewer notices cannot be in the gold. The blind pass gives a partial view of this.
+- **The reviewer is an AI model** (Claude, protocol v3), checked by the owner on a 20-note sample. It is a different model family from the evaluated LLM and from the note writer (both Qwen). It can still share blind spots with AI-written text, and the gold is described as such wherever test-OOD results appear.
 - **The drafts and the review exist only locally** (git-ignored) and cannot be regenerated exactly: LLM output, and human judgement. Only their hashes are committed, so keep backups.
