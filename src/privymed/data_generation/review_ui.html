@@ -94,7 +94,7 @@
   </aside>
 </main>
 <script type="module">
-import { LABELS, acceptFlag, addRange, buildSegments, cpToU16, openFlags, trimRange, u16ToCp } from "/review_core.mjs";
+import { LABELS, acceptFlag, addRange, buildSegments, cpToU16, openFlags, selectionProblem, trimRange, u16ToCp } from "/review_core.mjs";
 
 let state, order = [], idx = 0, doc = null, spans = [], flags = [], decisions = {}, blindMode = false;
 let selected = null;   // {kind:"span", i} | {kind:"flag", id} | {kind:"range", start, end}
@@ -215,7 +215,10 @@ textEl.addEventListener("mouseup", () => {
   if (a === null || b === null) return;
   if (a > b) [a, b] = [b, a];
   [a, b] = trimRange(doc.text, a, b);
-  if (b > a) { selected = {kind: "range", start: a, end: b}; render(); }
+  if (b <= a) return;
+  const problem = selectionProblem(doc.text, a, b);  // e.g. a triple-click selects the whole note
+  if (problem) { sel.removeAllRanges(); selected = null; setErr(problem); render(); return; }
+  setErr(""); selected = {kind: "range", start: a, end: b}; render();
 });
 
 function applyLabel(label) {
@@ -247,6 +250,8 @@ const payloadSpans = () => spans.map(sp => [u16ToCp(doc.text, sp.start), u16ToCp
 
 async function save(status = "accepted", reason = "") {
   if (saving) return;
+  if (blindMode && spans.length === 0
+      && !confirm("No labels on this note. An audit note can be saved only once. Save it with no labels?")) return;
   saving = true; render();
   const seconds = (performance.now() - started) / 1000;
   const body = blindMode ? {blind_spans: payloadSpans(), seconds}

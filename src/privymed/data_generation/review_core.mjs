@@ -32,6 +32,16 @@ export function trimRange(text, a, b) {
   return [a, b];
 }
 
+// Mirrors ood_review.MAX_SPAN_CHARS / span_problem (a test keeps them equal). A triple-click
+// selects the whole note; such a selection must be refused, not labelled.
+export const MAX_SPAN_CHARS = 100;
+
+export function selectionProblem(text, a, b) {
+  if (b - a > MAX_SPAN_CHARS) return `Selection too long (${b - a} characters; one value is at most ${MAX_SPAN_CHARS}). Drag or double-click over a single value — don't triple-click.`;
+  if (text.slice(a, b).includes("\n")) return "Selection crosses a line break — select one value at a time.";
+  return null;
+}
+
 const overlaps = (a, b) => a.start < b.end && b.start < a.end;
 
 /**

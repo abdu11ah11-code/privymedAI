@@ -2,11 +2,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  MAX_SPAN_CHARS,
   acceptFlag,
   addRange,
   buildSegments,
   cpToU16,
   openFlags,
+  selectionProblem,
   trimRange,
   u16ToCp,
 } from "../../src/privymed/data_generation/review_core.mjs";
@@ -51,4 +53,13 @@ test("labelling over an open flag resolves it instead of locking the note (revie
   assert.equal(openFlags(flags, r.decisions).length, 0);
   const refused = addRange(r.spans, [], {}, 5, 7, "DATE");
   assert.ok(refused.error);
+});
+
+test("selections over a whole passage or a line break are refused (triple-click bug)", () => {
+  const t = "Name: Ayesha Khan\nDOB: 3rd of January, 2024 " + "x".repeat(120);
+  assert.equal(selectionProblem(t, 6, 17), null);
+  assert.match(selectionProblem(t, 6, 30), /line break/);
+  assert.match(selectionProblem(t, 0, t.length), /too long/);
+  assert.equal(selectionProblem("a".repeat(MAX_SPAN_CHARS), 0, MAX_SPAN_CHARS), null);
+  assert.match(selectionProblem("a".repeat(MAX_SPAN_CHARS + 1), 0, MAX_SPAN_CHARS + 1), /too long/);
 });

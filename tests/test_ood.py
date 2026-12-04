@@ -272,6 +272,40 @@ def test_blind_audit_spans_are_never_shown_to_the_reviewer(root: Path) -> None:
     assert store.flags_for(k) == before
 
 
+def test_store_refuses_whole_passage_spans(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A triple-click selects the whole note; such a span must never be saved (2026-12-04)."""
+    store = ood_review.ReviewStore(root)
+    k = store.blind[0]
+    monkeypatch.setattr(ood_review, "MAX_SPAN_CHARS", 50)
+    with pytest.raises(ValueError, match="too long"):
+        store.save(k, {"blind_spans": [[3, 62, "PATIENT"]]})  # 59 characters
+    assert "blind_spans" not in store.records.get(k, {})  # nothing written, so it can be redone
+    store.save(k, {"blind_spans": [[3, 14, "PATIENT"]]})
+
+
+def test_span_problem_flags_long_and_multiline_spans() -> None:
+    text = "Name: Ayesha Khan\nDOB: 3rd of January, 2024 " + "x" * 120
+    assert ood_review.span_problem(text, 6, 17) is None
+    assert "line break" in str(ood_review.span_problem(text, 6, 30))
+    assert "too long" in str(ood_review.span_problem(text, 0, len(text)))
+    assert ood_review.MAX_SPAN_CHARS == 100
+
+
+def test_ui_limit_matches_the_server_limit() -> None:
+    from privymed.config import find_repo_root
+
+    core = (find_repo_root() / "src/privymed/data_generation/review_core.mjs").read_text("utf-8")
+    assert f"export const MAX_SPAN_CHARS = {ood_review.MAX_SPAN_CHARS};" in core
+
+
+def test_review_page_is_not_cached(root: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    client = TestClient(ood_review.create_app(root))
+    for path in ("/", "/review_core.mjs"):
+        assert client.get(path).headers["cache-control"] == "no-store"
+
+
 def test_audit_labels_may_follow_the_review_and_the_blind_screen_gets_text_only(root: Path) -> None:
     from fastapi.testclient import TestClient
 
