@@ -469,8 +469,27 @@ class ReviewStore:
         }
 
 
+# Longest gold span in train/dev is 69 characters and none crosses a line break. A longer
+# selection is a mis-selection: a triple-click selects the whole note (owner audit, 2026-12-04).
+MAX_SPAN_CHARS = 100
+
+
+def span_problem(text: str, start: int, end: int) -> str | None:
+    """Why a reviewer span cannot be one PII value, or None. Mirrored in review_core.mjs."""
+    if end - start > MAX_SPAN_CHARS:
+        n = end - start
+        return f"selection too long ({n} characters; one value is at most {MAX_SPAN_CHARS})"
+    if "\n" in text[start:end]:
+        return "selection crosses a line break; select one value at a time"
+    return None
+
+
 def _checked(doc: Document, spans: Sequence[Sequence[Any]]) -> list[list[Any]]:
     """Validate reviewer spans with the gold invariants (bounds, no overlap, trimmed)."""
+    for s, e, _ in spans:
+        problem = span_problem(doc.text, int(s), int(e))
+        if problem:
+            raise ValueError(problem)
     parsed = [
         Span(start=int(s), end=int(e), label=EntityType(lab), source="reviewed")
         for s, e, lab in spans
@@ -495,13 +514,17 @@ def create_app(root: Path) -> Any:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     here = Path(__file__).parent
 
+    no_cache = {"Cache-Control": "no-store"}  # a fixed UI must reach an already-open browser
+
     @app.get("/")
     def index() -> Any:
-        return FileResponse(here / "review_ui.html", media_type="text/html")
+        return FileResponse(here / "review_ui.html", media_type="text/html", headers=no_cache)
 
     @app.get("/review_core.mjs")
     def core() -> Any:
-        return FileResponse(here / "review_core.mjs", media_type="text/javascript")
+        return FileResponse(
+            here / "review_core.mjs", media_type="text/javascript", headers=no_cache
+        )
 
     @app.get("/api/state")
     def state() -> dict[str, Any]:

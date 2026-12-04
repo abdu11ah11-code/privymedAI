@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
   - the blind screen now receives the note text only;
   - audit labels may follow the review.
 - Wording on every test-OOD result: "Gold labels reviewed by Claude (Anthropic) under the documented protocol; a random sample of 20 notes checked by the owner, agreement X%". The manifest records the protocol, the reviewer and the audit.
+- Fixed: in the review UI a triple-click selected the whole note, and that one span then blocked every other label (the first owner audit saved one whole-note span per note and was discarded). Selections over 100 characters or across a line break are now refused in the UI and by the server (longest train/dev gold span: 69 characters). Saving an audit note with no labels asks first. The page is served with `Cache-Control: no-store`, so an open browser gets fixes.
 - Claude's review of all 201 notes is complete; the labelling conventions it applied where the annotation guide left a case open are listed in `docs/OOD.md`. The review file itself stays out of git (backed up separately). The owner's audit (18 of 20 notes left) and the freeze are still to do.
 
 ### Changed — test-OOD review protocol (before the review starts)
