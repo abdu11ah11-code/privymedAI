@@ -64,6 +64,6 @@ _Last updated: 2026-11-29 (end of Milestone 10)_
 - Static Space (in-browser inference) and public model repo live (Milestone 11, `docs/DEPLOY.md`); a full run in a real browser is NOT VERIFIED until the owner checks it.
 
 ## Next task
-- **Milestone 2b — owner review (in progress):** 199 test-OOD drafts and 315 flags are ready. Run `uv run privymed-review serve` (http://127.0.0.1:8765): 20 blind notes first, then every note. Instructions: `docs/OOD.md`. Then `uv run privymed-review freeze`.
+- **Milestone 2b — test-OOD review (protocol v3, `docs/OOD.md`):** Claude has reviewed all 201 notes (`scripts/ood_claude_review.py`; the conventions it applied are listed in `docs/OOD.md`). **Remaining owner step:** the blind audit of the other 18 of 20 sample notes. Run `uv run privymed-review serve` (http://127.0.0.1:8765); the blind screen shows the note text only. Then `uv run privymed-review freeze`, which needs all 20 audit notes and an unchanged systems fingerprint.
 - **Milestone 2b:** test-OOD set — Qwen-written notes in unseen styles, pre-labelled by regex/Presidio/RoBERTa, corrected by the owner (~1–2 h of hand-checking; show disagreements, measure agreement on a from-scratch sample).
 - Or **Milestone 11:** deployment to a Hugging Face Space (needs the owner's HF account).

@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
   - the blind screen now receives the note text only;
   - audit labels may follow the review.
 - Wording on every test-OOD result: "Gold labels reviewed by Claude (Anthropic) under the documented protocol; a random sample of 20 notes checked by the owner, agreement X%". The manifest records the protocol, the reviewer and the audit.
+- Claude's review of all 201 notes is complete; the labelling conventions it applied where the annotation guide left a case open are listed in `docs/OOD.md`. The review file itself stays out of git (backed up separately). The owner's audit (18 of 20 notes left) and the freeze are still to do.
 
 ### Changed — test-OOD review protocol (before the review starts)
 - The review UI no longer shows which system or pattern proposed a flag. The sources are saved with each decision (`flag_sources`).
