@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 MANIFEST_DIR = Path("data") / "manifests"
 DEFAULT_OUT = Path("web") / "src" / "static" / "catalog.json"
 OPEN_SPLITS = frozenset({"train", "dev"})  # the only split files this module may open
-_RELEASE = re.compile(r"v\d+")  # frozen releases; anything else (drafts, reviews) stays sealed
+_RELEASE = re.compile(r"(?:ood_)?v\d+")  # frozen releases; drafts and reviews stay in review
 SCHEMA_VERSION = 1
 _SPLIT_ORDER = {"train": 0, "dev": 1, "test_id": 2}
 
@@ -123,7 +123,7 @@ def _sealed_entry(e: _Entry) -> dict[str, Any]:
         "version": e.version,
         "split": e.split,
         "access": "sealed" if _RELEASE.fullmatch(e.version) else "in_review",
-        "documents": e.info.get("documents"),
+        "documents": e.info.get("documents", e.info.get("docs")),  # ood manifests say "docs"
         "spans": e.info.get("spans"),
         "families": len(families) if isinstance(families, list) else None,
         "sha256": sha,
