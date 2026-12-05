@@ -432,3 +432,15 @@ CATALOG_JSON = REPO / "web" / "src" / "static" / "catalog.json"
 )
 def test_committed_catalog_matches_the_data() -> None:
     assert json.loads(CATALOG_JSON.read_text(encoding="utf-8")) == catalog.build_catalog(REPO)
+
+
+def test_frozen_ood_release_is_sealed_not_in_review(root: Path) -> None:
+    frozen = {
+        "version": "ood_v1",
+        "files": {"test_ood": {"path": "data/synthetic/ood_v1/test_ood.jsonl",
+                               "sha256": "e" * 64, "docs": 3}},
+    }  # fmt: skip
+    (root / "data/manifests/ood_v1.json").write_text(json.dumps(frozen), encoding="utf-8")
+    entry = _dataset(catalog.build_catalog(root), "ood_v1-test_ood")
+    assert entry["access"] == "sealed" and entry["documents"] == 3
+    assert catalog.downloadable_file(root, "ood_v1-test_ood") is None
