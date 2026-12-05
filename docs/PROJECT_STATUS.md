@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-29 (end of Milestone 10)_
+_Last updated: 2026-12-06 (end of Milestone 8)_
 
 ## Environment
 - Windows 11 Pro · Ryzen 7 170 (8C/16T) · 15.3 GB RAM · RTX 4050 Laptop 6 GB (driver 591.62, CUDA 13.1 capable) · 145 GB free
@@ -33,6 +33,7 @@ _Last updated: 2026-11-29 (end of Milestone 10)_
 - **Milestone 9** — ONNX (`docs/ONNX.md`, E-009, dev, clean commit `7e568f0`): ONNX fp32 identical to PyTorch on all 600 dev documents, ~1.3x faster on CPU, 737 vs 1,262 MB peak memory without PyTorch; int8 4x smaller (125 MB), ~2.1x faster, 331 MB, but 18 vs 13 leaked characters (one hospital missed) despite higher F1, and batch-dependent (runs one window per call); browser WASM int8 p50 0.47 s/doc (1 thread). Independent review: 1 critical, 7 important, 11 minor — all fixed.
 - **Plan 002 (web redesign phase 5)** — five server-enforced roles, sign-in by email, forced first-login password change, institutional applications with operator approval (`docs/WEB.md`, `docs/THREAT_MODEL.md`). Independent review (ECC security, Python and React reviewers): 0 critical, 6 important, 16 minor — fixed or documented as accepted risks. The new screens are NOT VERIFIED in a real browser or with a screen reader.
 - **Plan 003 Part A (workspace redesign)** — navy design system (`docs/DESIGN.md`), role-specific overviews, readable and mobile-stacking tables, settings as explained choices; no API change. Three review passes on real screenshots (headless Edge, 1440/834/390 px). Independent React review: 0 critical, 2 high, 9 medium, 7 low; high and medium findings fixed. NOT VERIFIED: axe scan, screen reader, Firefox/Safari. Part B (synthetic dataset catalog) done: `privymed-catalog build` from the frozen manifests (sealed splits never opened), catalog pages, and hash-checked train/dev downloads; independent Python and React reviews fixed. Checked in headless Edge (1440/390 px, server and static builds).
+- **Milestone 8** — one-time final evaluation (E-012, `reports/eval/final/m8_final.json`, clean commit `284dc24`, systems fingerprint unchanged since the test-OOD review began). Strict F1 test-ID / test-OOD: DeBERTa 0.995 / 0.852, hybrid 0.989 / 0.832, RoBERTa 0.985 / 0.807, Qwen LLM 0.930 / 0.820, regex 0.907 / 0.513, Presidio 0.679 / 0.5305. Missed PII characters on test-OOD: DeBERTa 1.0%, hybrid 1.2%, RoBERTa 1.3%, LLM 5.9%. Sensitivity analysis: rankings stable across the three golds (Kendall tau ≥ 0.867); the one swap (hybrid vs LLM on planted-only gold) is not distinguishable. test-OOD gold reviewed by Claude (Anthropic) under the documented protocol; a random sample of 20 notes checked by the owner, agreement 77.7%.
 - **Milestone 10** — web application (`docs/WEB.md`): FastAPI + React, hybrid on ONNX (600/600 dev documents identical to the PyTorch hybrid, E-010), mask / label / surrogate modes; no request text in logs, errors or caches (exception firewall tested with a real uvicorn server). Independent review: 1 critical, 4 important, 10 minor — all fixed.
 
 ## Dataset status — v1 (frozen)
@@ -45,7 +46,7 @@ _Last updated: 2026-11-29 (end of Milestone 10)_
 - Generated from commit `03e0263` (clean tree). Manifest: `data/manifests/v1.json`. Report: `reports/data/v1_report.md`.
 - Validation: **0 errors, 0 warnings**. Max structural similarity eval vs train: 0.088 (leak threshold 0.25).
 - Regenerate: `uv run privymed-generate --config configs/data_v1.yaml` (byte-identical; verified twice).
-- Test-OOD set: NOT IMPLEMENTED (Milestone 2b).
+- Test-OOD set `ood_v1`: frozen (201 notes, 2,638 gold spans; `data/manifests/ood_v1.json`).
 
 ## Known limitations (documented, not bugs)
 - Test-ID is an *in-format* benchmark: all test formats occur in train (ADR-003 protocol).
@@ -58,13 +59,11 @@ _Last updated: 2026-11-29 (end of Milestone 10)_
 - 813 passed, 3 skipped (Python); 15 passed (frontend, vitest) (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
 
 ## Model status
-- Regex, Presidio, 9 transformer checkpoints and the Qwen LLM and the hybrid evaluated on dev only. Checkpoints in `models/` (git-ignored; reproducible with `bash scripts/run_m4_grid.sh`). Test splits untouched.
+- Regex, Presidio, 9 transformer checkpoints and the Qwen LLM and the hybrid developed on dev only; the six pre-registered systems were evaluated once on both test sets at Milestone 8 (E-012). Checkpoints in `models/` (git-ignored; reproducible with `bash scripts/run_m4_grid.sh`). The test sets must not be used again for development.
 
 ## Deployment status
 - Static Space (in-browser inference) and public model repo live (Milestone 11, `docs/DEPLOY.md`); a full run in a real browser is NOT VERIFIED until the owner checks it.
 
 ## Next task
-- **Milestone 2b — test-OOD frozen (protocol v3, `docs/OOD.md`):** 201 notes, 2,638 gold spans; manifest `data/manifests/ood_v1.json`, report `reports/data/ood_v1_review.json`. Gold labels reviewed by Claude (Anthropic) under the documented protocol; a random sample of 20 notes checked by the owner, agreement 77.7% (strict F1; precision 0.827, recall 0.733; 2,889 of 3,363 gold characters found).
-- **Next: Milestone 8** — the one-time final evaluation on test-ID and test-OOD, including the pre-registered sensitivity analysis.
-- **Milestone 2b:** test-OOD set — Qwen-written notes in unseen styles, pre-labelled by regex/Presidio/RoBERTa, corrected by the owner (~1–2 h of hand-checking; show disagreements, measure agreement on a from-scratch sample).
-- Or **Milestone 11:** deployment to a Hugging Face Space (needs the owner's HF account).
+- **Milestone 12:** portfolio completion (README, report, screenshots), every number traceable to a results file.
+- The static Space still shows "five systems" until it is rebuilt from this commit.

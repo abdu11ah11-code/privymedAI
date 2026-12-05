@@ -446,3 +446,62 @@ The fp32 result shows the port itself is exact: tokenizer, windowing, decoding, 
 - **Public model repo:** `faceabdu11aahh/privymed-roberta-onnx`. It holds fp32 and int8 ONNX, the tokenizer, the label map, the export and train records with SHA-256 hashes, and the model card.
 - **Static Space:** `faceabdu11aahh/privymed`, a static build of commit `504d774`. The page, JS, CSS and WebAssembly are served from the Space; the WASM file redirects to `*.hf.co` with CORS allowed and `application/wasm`. Hugging Face allows the Space's origin on model downloads. A strict CSP meta tag allows network access only to Hugging Face.
 - **NOT VERIFIED:** the full in-browser run (download, inference, redaction) in a real browser. It was tested under Node only; the owner's browser check is pending.
+
+## E-012 — Milestone 8 final evaluation, test-ID (v1) and test-OOD (ood_v1)
+
+- **Date:** 2026-12-05/06. **One run**, commit `284dc24` (clean tree), systems fingerprint `f0ec1bc45e57…` equal to the one frozen in `data/manifests/ood_v1.json` before the test-OOD review started. Both manifests verified (SHA-256) before any test file was read.
+- **Command:** `uv run privymed-final`. **Report:** `reports/eval/final/m8_final.json`. The script refuses a dirty tree, a changed fingerprint or a second run. Rehearsed on dev (`reports/eval/final/m8_dryrun_dev.json`, re-run after the test run so the record covers all five): the five non-LLM systems reproduce their earlier dev scores (regex 0.9798, Presidio 0.7309, RoBERTa 0.9838, DeBERTa 0.9945, hybrid 0.9942). The LLM path was not rehearsed through this script; it is the same runner code as E-006.
+- **Systems:** the six pre-registered configurations (`configs/selected_models.yaml`): regex, Presidio, RoBERTa `roberta_s7`, DeBERTa `deberta_s42`, Qwen 3.5 4B prompt v2 (Ollama 0.40.21), hybrid (`roberta_s7` + rules A, B, C).
+- **test-OOD gold:** reviewed by Claude (Anthropic) under the documented protocol; a random sample of 20 notes checked by the owner, agreement 77.7%.
+- Strict micro F1 with the 95% document bootstrap (1,000 resamples, seed 0). "Missed" = gold PII characters not covered by any prediction.
+
+### Headline results
+
+| System | test-ID strict F1 [95% CI] | test-ID missed chars (of 198,012) | test-OOD strict F1 [95% CI] | test-OOD missed chars (of 36,262) |
+|---|---|---:|---|---:|
+| Regex | 0.9071 [0.9023, 0.9121] | 28,441 (14.4%) | 0.5127 [0.4915, 0.5365] | 19,445 (53.6%) |
+| Presidio | 0.6793 [0.6733, 0.6855] | 25,155 (12.7%) | 0.5305 [0.5047, 0.5566] | 6,538 (18.0%) |
+| RoBERTa | 0.9850 [0.9824, 0.9874] | 54 | 0.8074 [0.7843, 0.8299] | 462 (1.3%) |
+| **DeBERTa** | **0.9952 [0.9940, 0.9963]** | **15** | **0.8515 [0.8312, 0.8704]** | **354 (1.0%)** |
+| Qwen LLM | 0.9301 [0.9251, 0.9346] | 9,525 (4.8%) | 0.8200 [0.7987, 0.8404] | 2,146 (5.9%) |
+| Hybrid | 0.9890 [0.9871, 0.9909] | 19 | 0.8318 [0.8087, 0.8540] | 418 (1.2%) |
+
+- **In format (test-ID),** the transformers and the hybrid stay close to their dev scores (RoBERTa 0.984 → 0.985, hybrid 0.994 → 0.989, DeBERTa 0.9945 → 0.9952). Regex falls from 0.980 on dev to 0.907. A likely explanation, NOT VERIFIED (no error analysis is run on test): test-ID families use wordings the rules were not written for, since rule cues come from train/dev only, by design.
+- **Out of format (test-OOD),** every system drops. The order of the trained systems is unchanged: DeBERTa, then the hybrid, then RoBERTa, but no transformer is near its in-format score. The LLM drops least (0.930 → 0.820) yet misses four to six times more characters than the transformers. Regex collapses (recall 0.372).
+- **The hybrid over RoBERTa:** +0.004 strict F1 in format and +0.024 out of format, with fewer missed characters on both sets. **DeBERTa,** the pre-registered accuracy variant, is the best system on both sets; the hybrid (deployed in the web app) is second.
+
+### Latency and throughput (same laptop, see Environment in PROJECT_STATUS)
+
+Per-document p50, 3 repeated runs on the first 100 test-ID notes (LLM: 20), torch fixed at 8 CPU threads; the 5 warm-up notes are also in the timed sample; throughput from the scored whole-split run on test-ID (batched for the transformer systems).
+
+| System | Device | p50 ms/doc (3 runs) | Throughput, docs/s |
+|---|---|---|---:|
+| Regex | CPU | 0.64 (0.640, 0.651, 0.631) | 1,133 |
+| Presidio | CPU (spaCy) | 37.6 | 22.9 |
+| RoBERTa | RTX 4050 | 13.9 | 47.4 |
+| DeBERTa | RTX 4050 | 33.5 | 23.2 |
+| Qwen LLM | RTX 4050 via Ollama | 3,880 (3,883, 3,865, 3,880) | 0.2 |
+| Hybrid | RTX 4050 + CPU rules | 23.5 | 13.2 |
+
+Exact per-run values are in the report. The LLM had 0 parse failures (test-ID 68 of 12,118 mentions hallucinated, test-OOD 13 of 2,036).
+
+### Pre-registered sensitivity analysis (test-OOD, three golds)
+
+| System | Planted only | Planted + review adds | Final gold |
+|---|---|---|---|
+| DeBERTa | 0.8191 (rank 1) | 0.8500 (1) | 0.8515 (1) |
+| Hybrid | 0.7983 (3) | 0.8303 (2) | 0.8318 (2) |
+| Qwen LLM | 0.8108 (2) | 0.8185 (3) | 0.8200 (3) |
+| RoBERTa | 0.7730 (4) | 0.8059 (4) | 0.8074 (4) |
+| Presidio | 0.5022 (5) | 0.5290 (5) | 0.5305 (5) |
+| Regex | 0.4868 (6) | 0.5121 (6) | 0.5127 (6) |
+
+- Kendall's tau against the final-gold ranking: strict F1 0.867 (planted only) and 1.0 (planted + adds); characters missed 1.0 on both.
+- The only pair ordered differently is **hybrid vs LLM on the planted-only gold:** F1 difference −0.0125, paired 95% CI [−0.0301, 0.0057]. The CI includes 0, so the two are **not distinguishable** on that gold. Under the pre-registered reading, the headline needs no caveat.
+- **Review-added spans:** 187 final-gold spans overlap no planted value. Each source had proposed exactly that span (same start, end and label) as a flag: DeBERTa 154, RoBERTa 153, hybrid 152, Presidio 117, review pattern 107, regex 89, LLM 87, name word 63. The trained systems' own proposals account for most added spans, so part of their gain from planted to final gold came through their own flags.
+
+### Limits
+
+- Synthetic data only; the test-OOD notes were written by a local LLM in unseen styles, and their gold was reviewed by Claude with a 20-note owner audit (77.7% agreement), not by multiple human annotators.
+- Each latency figure is from one laptop and one session; the scores are deterministic, the timings are not.
+- These results do not show suitability for real clinical data and make no compliance claim.
