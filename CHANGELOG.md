@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — Milestone 8 final evaluation (E-012)
+- `privymed-final` ran once on test-ID and test-OOD (clean commit `284dc24`, systems fingerprint unchanged). Report: `reports/eval/final/m8_final.json`. Strict F1 test-ID / test-OOD: DeBERTa 0.995 / 0.852, hybrid 0.989 / 0.832, RoBERTa 0.985 / 0.807, Qwen LLM 0.930 / 0.820, regex 0.907 / 0.513, Presidio 0.679 / 0.5305.
+- Pre-registered sensitivity analysis: one pair ordered differently across the three test-OOD golds (hybrid vs LLM, planted-only gold), paired CI includes 0.
+- Landing page: "six systems compared" (was "five"; DeBERTa is the sixth).
+- Catalog: the frozen `ood_v1` release is listed as sealed with its document count.
+
 ### Changed — test-OOD review protocol v3 (owner decision, 2026-12-04)
 - The full test-OOD review is done by Claude (Anthropic) with `scripts/ood_claude_review.py`. It shows notes as the UI does: no flag sources and no audit labels. Each review record says who decided it (`reviewer`, `reviewer_model`).
 - The owner's blind labels on the 20-note stratified sample are an independent audit:

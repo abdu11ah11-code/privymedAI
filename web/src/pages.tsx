@@ -57,7 +57,7 @@ const CAPABILITIES: Array<{ title: string; text: string; status: Status; icon: R
   { title: "Entity detection", text: "Nine types: patient and staff names, dates, phone numbers, emails, CNICs, record IDs, addresses and hospitals.", status: "implemented", icon: <ScanSearch size={18} /> },
   { title: "Hybrid detection engine", text: "A fine-tuned RoBERTa token classifier refined by three rules, each justified by a measured error pattern.", status: "implemented", icon: <FileSearch size={18} /> },
   { title: "Automated redaction", text: "Mask, label or realistic surrogate values — text outside detected entities is preserved byte for byte.", status: "implemented", icon: <FileText size={18} /> },
-  { title: "Transparent evaluation", text: "Five systems compared on the same synthetic benchmark; every number reproducible from the repository.", status: "implemented", icon: <ClipboardCheck size={18} /> },
+  { title: "Transparent evaluation", text: "Six systems compared on the same synthetic benchmark; every number reproducible from the repository.", status: "implemented", icon: <ClipboardCheck size={18} /> },
   { title: "Institutional workspaces", text: "Isolated institutes, five roles from owner to viewer, policies enforced on the server; institutions apply online.", status: "implemented", icon: <Users size={18} /> },
   { title: "Auditability", text: "Every signed-in redaction and admin action is logged — counts only, never document text.", status: "implemented", icon: <ShieldCheck size={18} /> },
   { title: "Human review & correction", text: "Inspect detections, mark false positives and add missed entities before export, in one session.", status: "planned", icon: <ClipboardCheck size={18} /> },
