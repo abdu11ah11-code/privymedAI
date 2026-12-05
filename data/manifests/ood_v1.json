@@ -1,0 +1,101 @@
+{
+  "version": "ood_v1",
+  "files": {
+    "test_ood": {
+      "path": "data/synthetic/ood_v1/test_ood.jsonl",
+      "sha256": "9a72119c8f565699cf8b95387abe86eb9b1a3a0714b2c20933481078343fba52",
+      "docs": 201
+    },
+    "test_ood_planted": {
+      "path": "data/synthetic/ood_v1/test_ood_planted.jsonl",
+      "sha256": "78917c7ffb7284c4c3c6d575cd0587c64134be2b1233d226830ead36b8ee4bd1",
+      "docs": 201
+    },
+    "test_ood_planted_adds": {
+      "path": "data/synthetic/ood_v1/test_ood_planted_adds.jsonl",
+      "sha256": "ed6c20f91a68d6a41fca406c6130df908326f6d5484778ff48cf05b85b6fa34d",
+      "docs": 201
+    },
+    "ood_draft": {
+      "path": "data/synthetic/ood_v1/draft.jsonl",
+      "sha256": "c84c0dc056f7c90808f8f4cfff69c44a95ca7ff6360f3edf196a5bcc71e7b60d"
+    }
+  },
+  "systems_fingerprint": "f0ec1bc45e5754237007b5e8e839797f822ab08cfb441b00afd654b1269d64ae",
+  "review_started": "2026-12-01T23:34:09+00:00",
+  "review_sha256": "eef719f262cd88a76a806b3400ce766c5bf6ef422c94e66184c1871ec8c0f263",
+  "flags_sha256": "88e367a8d30866c45cc4e6c28225cdffd7fca21f2e5738b782fdfb60ad9e90d6",
+  "generator": {
+    "prompt_version": "ood-gen-v1.1",
+    "model": "qwen3.5:4b",
+    "model_digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+    "git": {
+      "commit": "9336ae1",
+      "dirty": false
+    }
+  },
+  "config": {
+    "version": "ood_v1",
+    "size": 216,
+    "seed": 2026,
+    "split_seed": 7,
+    "pk_ratio": 0.6,
+    "ood_format_share": 0.5,
+    "model": "qwen3.5:4b",
+    "temperature": 0.9
+  },
+  "review": {
+    "protocol": "v3: full review by Claude (Anthropic); owner blind labels = independent audit",
+    "reviewer": "Claude (Anthropic) under the documented protocol",
+    "audit": "owner's blind labels on the stratified blind sample",
+    "blind_n": 20,
+    "blind_seed": 4242,
+    "blind_method": "stratified-by-style round-robin, seeded style order and within-style order (v2)",
+    "blind_ids": [
+      "ood_v1_0003",
+      "ood_v1_0004",
+      "ood_v1_0041",
+      "ood_v1_0064",
+      "ood_v1_0066",
+      "ood_v1_0069",
+      "ood_v1_0071",
+      "ood_v1_0074",
+      "ood_v1_0122",
+      "ood_v1_0145",
+      "ood_v1_0146",
+      "ood_v1_0157",
+      "ood_v1_0162",
+      "ood_v1_0168",
+      "ood_v1_0171",
+      "ood_v1_0173",
+      "ood_v1_0178",
+      "ood_v1_0187",
+      "ood_v1_0197",
+      "ood_v1_0206"
+    ],
+    "blind_per_style": {
+      "ambulance": 1,
+      "complaint": 1,
+      "consent_record": 2,
+      "death_review": 1,
+      "ed_triage": 1,
+      "fitness_cert": 1,
+      "home_visit": 1,
+      "labour_record": 1,
+      "medicolegal": 1,
+      "operation": 1,
+      "pharmacy_log": 1,
+      "physio_diary": 1,
+      "psychiatry": 1,
+      "roman_urdu": 1,
+      "telemedicine": 1,
+      "vaccination": 1,
+      "voice_memo": 1,
+      "whatsapp": 2
+    }
+  },
+  "git": {
+    "commit": "aa86ce8",
+    "dirty": false
+  }
+}
