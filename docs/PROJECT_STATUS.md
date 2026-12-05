@@ -64,6 +64,7 @@ _Last updated: 2026-11-29 (end of Milestone 10)_
 - Static Space (in-browser inference) and public model repo live (Milestone 11, `docs/DEPLOY.md`); a full run in a real browser is NOT VERIFIED until the owner checks it.
 
 ## Next task
-- **Milestone 2b — test-OOD review (protocol v3, `docs/OOD.md`):** Claude has reviewed all 201 notes (`scripts/ood_claude_review.py`; the conventions it applied are listed in `docs/OOD.md`). **Remaining owner step:** the blind audit of the other 18 of 20 sample notes. Run `uv run privymed-review serve` (http://127.0.0.1:8765); the blind screen shows the note text only. Then `uv run privymed-review freeze`, which needs all 20 audit notes and an unchanged systems fingerprint.
+- **Milestone 2b — test-OOD frozen (protocol v3, `docs/OOD.md`):** 201 notes, 2,638 gold spans; manifest `data/manifests/ood_v1.json`, report `reports/data/ood_v1_review.json`. Gold labels reviewed by Claude (Anthropic) under the documented protocol; a random sample of 20 notes checked by the owner, agreement 77.7% (strict F1; precision 0.827, recall 0.733; 2,889 of 3,363 gold characters found).
+- **Next: Milestone 8** — the one-time final evaluation on test-ID and test-OOD, including the pre-registered sensitivity analysis.
 - **Milestone 2b:** test-OOD set — Qwen-written notes in unseen styles, pre-labelled by regex/Presidio/RoBERTa, corrected by the owner (~1–2 h of hand-checking; show disagreements, measure agreement on a from-scratch sample).
 - Or **Milestone 11:** deployment to a Hugging Face Space (needs the owner's HF account).

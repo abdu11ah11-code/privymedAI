@@ -1,0 +1,59 @@
+{
+  "docs": 201,
+  "accepted": 201,
+  "rejected": 0,
+  "final_spans": 2638,
+  "planted_kept": 2446,
+  "planted_removed": 5,
+  "spans_added_in_review": 192,
+  "flags_by_reason": {
+    "deberta": 238,
+    "extension": 64,
+    "hybrid": 337,
+    "llm": 189,
+    "name word": 76,
+    "pattern": 193,
+    "presidio": 597,
+    "regex": 166,
+    "roberta": 341
+  },
+  "flags_accepted_by_reason": {
+    "deberta": 155,
+    "extension": 0,
+    "hybrid": 153,
+    "llm": 88,
+    "name word": 63,
+    "pattern": 108,
+    "presidio": 118,
+    "regex": 90,
+    "roberta": 154
+  },
+  "flag_decisions_by_kind": {
+    "add:accepted": 160,
+    "add:dismissed": 613,
+    "boundary:accepted": 1,
+    "boundary:dismissed": 239
+  },
+  "reviewers": {
+    "claude": 200,
+    "owner": 1
+  },
+  "blind_pass": {
+    "note": "owner audit: the owner's blind labels vs. the final gold reviewed by Claude; independent (blind labels were never shown to the reviewer)",
+    "docs": 20,
+    "strict_vs_final": {
+      "tp": 181,
+      "pred": 219,
+      "gold": 247,
+      "precision": 0.8265,
+      "recall": 0.7328,
+      "f1": 0.7768
+    },
+    "final_gold_chars_found_blind": 2889,
+    "final_gold_chars": 3363,
+    "blind_spans_not_proposed_by_planted_or_flags": 0,
+    "of_which_kept_in_final": 0,
+    "blind_spans_with_no_overlap_in_final": 5
+  },
+  "review_minutes": 82.8
+}
