@@ -51,6 +51,12 @@ function useCan() {
   return (p: string) => Boolean(me?.user.permissions.includes(p as never));
 }
 
+/** False when the server runs with PRIVYMED_UPLOADS=0 (launch plan 1.5). */
+function useUploads() {
+  const { me } = useAuth();
+  return me?.uploads !== false;
+}
+
 // ------------------------------------------------------------------ small pieces
 
 export function AccessBadge({ d }: { d: Pick<LibDataset, "access" | "access_state" | "status"> }) {
@@ -338,6 +344,7 @@ function AccessPanel({ d, reload }: { d: LibDetail; reload: () => void }) {
 }
 
 function ManagePanel({ d, reload }: { d: LibDetail; reload: () => void }) {
+  const uploads = useUploads();
   const navigate = useNavigate();
   const [declared, setDeclared] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -360,7 +367,7 @@ function ManagePanel({ d, reload }: { d: LibDetail; reload: () => void }) {
       <div className="stack">
         {err && <Alert tone="danger">{err}</Alert>}
         <div className="row">
-          <Link className="btn btn-secondary btn-sm" to={`/workspace/upload?dataset=${d.id}`}><Upload size={14} aria-hidden /> Add files</Link>
+          {uploads && <Link className="btn btn-secondary btn-sm" to={`/workspace/upload?dataset=${d.id}`}><Upload size={14} aria-hidden /> Add files</Link>}
           {d.status === "published" && (
             <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void run(() => unpublishLibDataset(d.id), reload)}>Unpublish</button>
           )}
@@ -651,6 +658,18 @@ function Stepper({ step }: { step: number }) {
 }
 
 export function UploadWizard() {
+  if (!useUploads()) {
+    return (
+      <>
+        <PageHead title="Upload dataset" />
+        <Alert tone="info">Dataset uploads are turned off on this server. Existing datasets and files can still be browsed, downloaded and deleted.</Alert>
+      </>
+    );
+  }
+  return <Wizard />;
+}
+
+function Wizard() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const existing = Number(params.get("dataset")) || null;
@@ -886,6 +905,7 @@ export function UploadWizard() {
 // ------------------------------------------------------------------ file library
 
 function LibraryFiles() {
+  const uploads = useUploads();
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState<LibraryResult | null>(null);
   const [text, setText] = useState(params.get("q") ?? "");
@@ -934,7 +954,7 @@ function LibraryFiles() {
     <Panel
       title="Files"
       sub={data ? `${formatBytes(data.used_bytes)} of ${formatBytes(data.quota_bytes)} used by your institute.` : undefined}
-      actions={<Link className="btn btn-primary btn-sm" to="/workspace/upload"><Upload size={14} aria-hidden /> Upload dataset</Link>}
+      actions={uploads && <Link className="btn btn-primary btn-sm" to="/workspace/upload"><Upload size={14} aria-hidden /> Upload dataset</Link>}
       flush
     >
       <div className="panel-body filters-body">
@@ -1013,13 +1033,14 @@ function LibraryFiles() {
 }
 
 function LibraryDatasets() {
+  const uploads = useUploads();
   const [data, setData] = useState<BrowseResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     browseDatasets({ mine: true }).then(setData).catch((e) => setErr(msg(e)));
   }, []);
   return (
-    <Panel title="Your institute's datasets" actions={<Link className="btn btn-primary btn-sm" to="/workspace/upload"><Upload size={14} aria-hidden /> Upload dataset</Link>} flush>
+    <Panel title="Your institute's datasets" actions={uploads && <Link className="btn btn-primary btn-sm" to="/workspace/upload"><Upload size={14} aria-hidden /> Upload dataset</Link>} flush>
       {err && <div className="panel-body"><Alert tone="danger">{err}</Alert></div>}
       {!data && !err && <div className="panel-body"><Skeleton /></div>}
       {data && data.items.length === 0 && <Empty title="No datasets yet" icon={<Database size={18} />}>Upload a synthetic dataset to publish it for other institutes.</Empty>}

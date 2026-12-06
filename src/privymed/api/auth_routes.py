@@ -61,6 +61,7 @@ from privymed.api.accounts import (
     normalise_email,
     same,
 )
+from privymed.api.library import uploads_enabled
 from privymed.config import find_repo_root
 from privymed.logging_utils import get_logger
 
@@ -211,6 +212,7 @@ def _me(user: User, csrf: str) -> dict[str, Any]:
         "institute": {"id": user.institute_id, "name": user.institute},
         "policy": store().get_policy(user.institute_id).to_dict(),
         "csrf": csrf,
+        "uploads": uploads_enabled(),
     }
 
 

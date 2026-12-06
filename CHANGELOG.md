@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — setting to turn dataset uploads off (launch plan 1.5)
+- Owner decision: uploads are off in hospital deployments; the dataset library is for synthetic data on the demo only. The Dockerfile (on-premises install) sets `PRIVYMED_UPLOADS=0`.
+- `PRIVYMED_UPLOADS` = `0`, `false`, `off` or `no` (any case): creating datasets and uploading files answer 403; `/api/me` reports `uploads`; the UI hides Upload dataset and Add files and the upload page explains why. Existing datasets and files stay browsable, downloadable and deletable. Documented in `docs/DEPLOY.md`, `docs/WEB.md`, `docs/THREAT_MODEL.md`. Tests: `test_uploads_can_be_turned_off`, `test_uploads_off_values`, `test_uploads_on_values`, `test_dockerfile_turns_uploads_off`; checked in headless Edge with uploads off.
+
 ### Added — institute datasets (plan 005)
 - Institutes publish **synthetic** datasets on the server app; researchers at other institutes find, save and request them. Pages: Explore datasets, dataset detail (tabs), Saved, Access requests, Upload dataset (four-step wizard), File library (bulk delete). Owners and admins see pending requests on the Overview.
 - API under `/api/library` (`library.py`, `library_routes.py`); new tables `datasets`, `dataset_files`, `saved_datasets`, `access_requests`; permissions `manage_datasets`, `decide_requests`, `request_access`; admin-log actions by id.

@@ -21,6 +21,8 @@ All under /api/library and all need a session (state changes also need X-CSRF-To
 
 Anything the user may not see answers 404, so ids of other institutes' drafts are not
 revealed. File names travel in a header, never in a URL, and are never logged.
+
+With PRIVYMED_UPLOADS=0, POST /datasets and POST /datasets/{id}/files answer 403.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from privymed.api.accounts import AccountError, User
 from privymed.api.auth_routes import requires, signed_in, store
-from privymed.api.library import MAX_FILE_BYTES, Library, NotFoundError
+from privymed.api.library import MAX_FILE_BYTES, Library, NotFoundError, uploads_enabled
 from privymed.logging_utils import get_logger
 
 log = get_logger(__name__)
@@ -51,6 +53,11 @@ OptionalId = Annotated[int | None, Query(ge=1, le=MAX_ID)]
 
 def lib() -> Library:
     return Library.for_store(store())
+
+
+def _uploads_on() -> None:
+    if not uploads_enabled():
+        raise HTTPException(403, "dataset uploads are turned off on this server")
 
 
 class _Strict(BaseModel):
@@ -113,6 +120,7 @@ def browse(
 
 @router.post("/datasets")
 def create(body: DatasetIn, user: User = Depends(requires("manage_datasets"))) -> dict[str, int]:  # noqa: B008
+    _uploads_on()
     dataset_id = _call(lib().create, user, body.title, body.summary, body.specialty, body.access)
     log.info("dataset created id=%d institute=%d", dataset_id, user.institute_id)
     return {"id": dataset_id}
@@ -169,6 +177,7 @@ async def upload(
     request: Request,
     user: User = Depends(requires("manage_datasets")),  # noqa: B008
 ) -> dict[str, int]:
+    _uploads_on()
     # The name travels percent-encoded in a header, so no proxy access log records it in a URL.
     name = unquote(request.headers.get("x-file-name", ""))[:200]
     data = await request.body()  # bounded by PrivacyGuard (UPLOAD_BODY_BYTES)

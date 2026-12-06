@@ -228,7 +228,7 @@ export function WorkspaceLayout() {
         <nav aria-label="Workspace">
           {NAV.map((g) => {
             // While a password change is pending every page shows the same gate, so no links.
-            const items = me.user.must_change_password ? [] : g.items.filter((i) => !i.perm || me.user.permissions.includes(i.perm));
+            const items = me.user.must_change_password ? [] : g.items.filter((i) => (!i.perm || me.user.permissions.includes(i.perm)) && (i.to !== "/workspace/upload" || me.uploads));
             if (!items.length) return null;
             return (
               <div key={g.group}>

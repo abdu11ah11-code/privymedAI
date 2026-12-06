@@ -149,6 +149,7 @@ export interface Me {
   institute: { id: number; name: string };
   policy: Policy;
   csrf: string;
+  uploads: boolean; // false when the server runs with PRIVYMED_UPLOADS=0
 }
 
 export interface UserRow {
