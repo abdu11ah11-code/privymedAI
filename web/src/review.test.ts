@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addItem, fromDetected, isEdited, kept, reviewSegments, toggle, utf16ToCodePoint } from "./review";
+import { addItem, addText, fromDetected, isEdited, kept, reviewSegments, toggle, utf16ToCodePoint } from "./review";
 
 const TEXT = "Pt 😀 Ali Khan seen 01/02/2024\nby Dr. Sana.";
 const ali = TEXT.indexOf("Ali"); // UTF-16
@@ -44,6 +44,17 @@ describe("review", () => {
     expect(Array.isArray(re) && kept(re)).toEqual([{ start: aliCp, end: aliCp + 8, label: "STAFF" }]);
     const part = addItem(TEXT, removed, aliCp, aliCp + 3, "STAFF") as typeof merged;
     expect(part).toHaveLength(1);
+  });
+
+  it("adds every free occurrence of typed text (keyboard path)", () => {
+    const text = "Dr. Sana saw Sana at Sana Clinic.";
+    const items = addItem(text, [], 21, 32, "HOSPITAL") as ReturnType<typeof fromDetected>;
+    const r = addText(text, items, " Sana ", "STAFF");
+    expect(typeof r !== "string" && r.added).toBe(2);
+    expect(addText(text, items, "Bilal", "STAFF")).toMatch(/does not occur/);
+    expect(addText(text, items, "Sana Clinic", "STAFF")).toMatch(/already overlaps/);
+    expect(addText("Alison met Ali.", [], "Ali", "PATIENT")).toMatchObject({ added: 1 });
+    expect(addText("Alison", [], "Ali", "PATIENT")).toMatch(/whole word/);
   });
 
   it("trims additions and refuses bad selections", () => {

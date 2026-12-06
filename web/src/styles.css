@@ -73,6 +73,8 @@
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
+/* Links inside running text are underlined, not told apart by colour alone (WCAG 1.4.1; Phase 7 axe scan). */
+:is(p, dd, .muted, .empty) a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
 h1, h2, h3, h4 { margin: 0; line-height: 1.25; letter-spacing: -0.01em; }
 h1 { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; }
 h2 { font-size: 20px; font-weight: 620; }
@@ -482,10 +484,13 @@ code.hash { word-break: break-all; font-size: 12.5px; }
 .pane-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
 .pane-head h3 { margin: 0; font-size: 15px; }
 .pane .output { min-height: 220px; }
-.output.is-pending { opacity: 0.55; }
+.output.is-pending { border-style: dashed; border-color: var(--warning); }
 .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: var(--s2) var(--s3); border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--accent-soft); }
 .review-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 mark.ent[role="button"] { cursor: pointer; }
 mark.ent[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 mark.rv-removed { background: transparent; box-shadow: none; text-decoration: line-through; text-decoration-thickness: 2px; color: var(--text-3); }
 mark.rv-added { outline: 2px dashed currentColor; outline-offset: -1px; }
+.add-text { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.add-text input { flex: 1 1 180px; min-width: 0; height: 34px; }
+.add-text select { width: auto; height: 34px; }

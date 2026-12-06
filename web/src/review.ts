@@ -68,6 +68,38 @@ export function toggle(items: Item[], index: number): Item[] | string {
   return items.map((x, i) => (i === index ? { ...x, removed: !x.removed } : x));
 }
 
+const WORD = /[\p{L}\p{N}]/u;
+
+/** Keyboard path: add every whole-word occurrence of `value` (exact match, so "Ali" never
+ * tags "Alison") that overlaps no kept highlight. */
+export function addText(text: string, items: Item[], value: string, label: string): { items: Item[]; added: number } | string {
+  const needle = value.trim();
+  if (!needle) return "Type the text to add.";
+  let next = items;
+  let added = 0;
+  let found = 0;
+  for (let at = text.indexOf(needle); at !== -1; ) {
+    const before = text.slice(0, at).match(/.$/su)?.[0] ?? "";
+    const after = text.slice(at + needle.length).match(/^./su)?.[0] ?? "";
+    const whole = !(WORD.test(before) && WORD.test(needle[0])) && !(WORD.test(after) && WORD.test(needle.at(-1) ?? ""));
+    let step = 1; // after a refusal, a later overlapping occurrence may still be free
+    if (whole) {
+      found++;
+      const s = utf16ToCodePoint(text, at);
+      const r = addItem(text, next, s, s + [...needle].length, label);
+      if (typeof r !== "string") {
+        next = r;
+        added++;
+        step = needle.length;
+      }
+    }
+    at = text.indexOf(needle, at + step);
+  }
+  if (!found) return "That text does not occur in the note as a whole word (the match is exact, including case).";
+  if (!added) return "Every occurrence already overlaps a highlight, or the text is too long or spans lines.";
+  return { items: next, added };
+}
+
 /** Add a reviewer span over code points [start, end), trimmed. Returns an error message or the new items. */
 export function addItem(text: string, items: Item[], start: number, end: number, label: string): Item[] | string {
   const cps = [...text];

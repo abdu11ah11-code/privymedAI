@@ -273,7 +273,7 @@ function Access({ d, available }: { d: Dataset; available: { ids: string[] | nul
             : available.failed ? "Could not check for the file on this server. Regenerate it instead:" : "This server does not hold the generated data. Regenerate the file instead:"}
         </p>
       )}
-      {d.regenerate && <pre className="output cmd">{d.regenerate}</pre>}
+      {d.regenerate && <pre className="output cmd" tabIndex={0} aria-label="Regeneration command">{d.regenerate}</pre>}
       <p className="hint">One command regenerates every v1 split. With the Faker and Python versions under Provenance the file should be byte-identical; compare its SHA-256. A different hash means a different environment.</p>
     </div>
   );
@@ -368,7 +368,7 @@ export function FamilyDetail() {
           <Panel title="Example document" sub={example ? `One generated document (${example.doc_id}). Every name, number and place in it is invented.` : undefined}>
             {example ? (
               <>
-                <pre className="output">
+                <pre className="output" tabIndex={0} aria-label="Example document">
                   {segs.map((s, i) => s.label ? (
                     <mark key={i} className={`ent ent-${s.label}`}><span className="sr-only">[{s.label}: </span>{s.text}<span className="sr-only">]</span></mark>
                   ) : <span key={i}>{s.text}</span>)}
