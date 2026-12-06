@@ -374,6 +374,7 @@ export function Legal() {
 export function NotFound() {
   return (
     <div className="container section">
+      <h1 className="sr-only">Page not found</h1>
       <Empty title="Page not found"><Link to="/">Back to the home page</Link></Empty>
     </div>
   );

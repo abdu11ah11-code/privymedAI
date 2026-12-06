@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — accessibility and layout QA (redesign Phase 7)
+- `web/scripts/a11y.mjs`: axe-core (WCAG A/AA) and overflow scan at three widths, light and dark (coverage in `docs/WEB.md`). Result (`reports/ui/a11y_server.json`): 174 scans, 0 errors, 0 violations, 0 overflow, after three fixes.
+- Fixed: links inside running text are underlined (they were told apart by colour only); scrollable example documents are keyboard-focusable; the 404 page has a heading.
+- Review tool: missed entities can be added by typing the text (keyboard path; whole-word matches only); review messages go to a live region that is always present; the out-of-date Redacted panel is marked with a dashed border instead of being dimmed.
+- Independent review: 0 critical, 3 high (docs overstated coverage; a failed scan or blank page counted as clean; incomplete sign-in check), 3 medium, 3 low; fixed, and the hardened scan found the two extra problems above.
+
 ### Added — in-session review and correction (plan 004, redesign Phase 6)
 - Live on the static Space (rebuilt from `5bdeea8`, Space commit `22b87bc`).
 - The redaction tool shows Detected and Redacted side by side. Click a highlight to remove it, select missed text to add it, then **Apply corrections**; Copy/Download wait until corrections are applied. Nothing is stored.

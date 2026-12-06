@@ -47,7 +47,14 @@ uv run privymed-serve                # http://127.0.0.1:8000
 - **Signed in:** the institute policy still decides mode and numbering, and the server drops reviewed spans of excluded types. Each applied correction is one audited redaction (counts only) marked **reviewed**, so the audit shows when detection was skipped; nothing else about the corrections is stored. If the server drops or merges reviewed spans, the tool reloads them and says so.
 - **Static build:** reviewed spans skip the in-browser model.
 - Overlapping detections are merged before review (as the redactor merges them), and adding over a removed highlight replaces it, so no highlight can hide another.
-- **Not supported:** adding an entity by keyboard alone (removing works by keyboard). **NOT VERIFIED:** screen readers, touch selection on a real phone (checked in headless Edge with a programmatic selection).
+- **Keyboard:** highlights are buttons (Enter/Space removes or restores). To add without a mouse, type the missed text under the Detected panel and pick a type; every exact occurrence that overlaps no kept highlight is added.
+- **NOT VERIFIED:** screen readers, touch selection on a real phone (checked in headless Edge with a programmatic selection).
+
+## Accessibility and layout checks (redesign Phase 7)
+
+- `node web/scripts/a11y.mjs <baseUrl> <passwordFile> <out.json>` runs axe-core 4.14.1 (WCAG 2.0/2.1 A and AA, WCAG 2.2 AA rules) and a horizontal-overflow check at 1440, 834 and 390 px, in light and dark mode, on: every public page (including the demo with a result open, a dataset and a family detail page, the legal pages, the application status page and the 404 page); every workspace page as owner (including Process with a result open); and the overview for the other four roles. It checks each sign-in and that each page rendered, counts any failure as an error (exit code 1), and never counts a failed scan as clean. Signed-in pages need the five `demo_*` accounts in a throwaway `PRIVYMED_DB`. Not scanned: the first-login password change screen.
+- 2026-12-06, server build (`reports/ui/a11y_server.json`): 174 scans, **0 errors, 0 violations, 0 overflow**, after three fixes: links inside running text underlined (`link-in-text-block`, 3 pages), scrollable example documents made focusable (`scrollable-region-focusable`), and a heading on the 404 page.
+- An automated scan finds only part of the problems. **NOT VERIFIED:** a screen reader, real phones and tablets, Firefox and Safari, 200% zoom.
 
 ## Synthetic dataset catalog (plan 003, Part B)
 

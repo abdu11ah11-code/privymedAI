@@ -8,7 +8,7 @@ import { ApiError, type Example, type Mode, type RedactResponse, type SystemsRes
 import { useAuth } from "./auth";
 import { IS_STATIC, getExamples, getSystems, redact, subscribeStatus } from "./backend";
 import { segments } from "./offsets";
-import { addItem, fromDetected, isEdited, kept, reviewSegments, toggle, utf16ToCodePoint, type Item } from "./review";
+import { addItem, addText, fromDetected, isEdited, kept, reviewSegments, toggle, utf16ToCodePoint, type Item } from "./review";
 import { EntityChips, ENTITY_ORDER } from "./ui";
 
 export const LABELS = ENTITY_ORDER;
@@ -45,7 +45,11 @@ export default function RedactTool() {
   const [items, setItems] = useState<Item[]>([]); // plan 004: the reviewer's working spans
   const [applied, setApplied] = useState(""); // kept spans behind the current redacted text
   const [pick, setPick] = useState<{ start: number; end: number } | null>(null);
-  const [reviewMsg, setReviewMsg] = useState<string | null>(null);
+  const [reviewMsg, setReviewMsgRaw] = useState<{ text: string; ok: boolean; n: number } | null>(null);
+  // n changes on every message, so a repeated message is announced again.
+  const setReviewMsg = (text: string | null, ok = false) => setReviewMsgRaw((m) => (text ? { text, ok, n: (m?.n ?? 0) + 1 } : null));
+  const [addValue, setAddValue] = useState(""); // keyboard path: type the missed text
+  const [addLabel, setAddLabel] = useState("PATIENT");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
@@ -170,6 +174,17 @@ export default function RedactTool() {
     else setItems(next);
     setPick(null);
     window.getSelection()?.removeAllRanges();
+  };
+
+  const addTyped = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ran) return;
+    const label = pickLabels.includes(addLabel) ? addLabel : pickLabels[0];
+    const r = addText(ran.text, items, addValue, label);
+    if (typeof r === "string") return setReviewMsg(r);
+    setItems(r.items);
+    setAddValue("");
+    setReviewMsg(`Added ${r.added} occurrence${r.added === 1 ? "" : "s"} as ${label}.`, true);
   };
 
   const undoCorrections = () => setItems((cur) => cur.filter((i) => !i.added).map((i) => ({ ...i, removed: false })));
@@ -336,7 +351,7 @@ export default function RedactTool() {
                   <h3 id="detected-h">Detected</h3>
                   <span className="hint">{stale ? "Redact again to review" : "Click a highlight to remove it · select text to add one"}</span>
                 </div>
-                {reviewMsg && <div className="stale" role="alert">{reviewMsg}</div>}
+                <div className={reviewMsg?.ok ? "hint" : "stale"} role="status" aria-live="polite">{reviewMsg && <span key={reviewMsg.n}>{reviewMsg.text}</span>}</div>
                 <pre className="output" aria-labelledby="detected-h" tabIndex={0} ref={detectedRef}>
                   {reviewSegs.map((s, i) => {
                     if (s.item === null) return <span key={i} data-cp={s.start}>{s.text}</span>;
@@ -376,6 +391,14 @@ export default function RedactTool() {
                     <button type="button" className="btn btn-quiet btn-sm" onClick={() => setPick(null)}>Cancel</button>
                   </div>
                 )}
+                <form className="add-text" onSubmit={addTyped}>
+                  <label htmlFor="add-text-input" className="hint">Or type missed text</label>
+                  <input id="add-text-input" value={addValue} onChange={(e) => setAddValue(e.target.value)} disabled={stale} autoComplete="off" spellCheck={false} />
+                  <select aria-label="Type for the typed text" value={addLabel} onChange={(e) => setAddLabel(e.target.value)} disabled={stale}>
+                    {pickLabels.map((l) => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                  <button className="btn btn-secondary btn-sm" type="submit" disabled={stale || !addValue.trim()}>Add</button>
+                </form>
                 <div className="review-bar">
                   <span className="hint">
                     {removedN || addedN ? `${removedN} removed · ${addedN} added` : "No corrections"}
