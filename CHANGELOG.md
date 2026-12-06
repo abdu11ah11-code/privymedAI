@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed — static Space rebuilt
+- The public static Space was rebuilt from `571cd6c` (Space commit `9cef368`): the landing page now says six systems. The in-browser model and its dev results (E-011) are unchanged.
+
 ### Added — Milestone 12 portfolio
 - README rewritten: final results table (checked against `reports/eval/final/m8_final.json` by `tests/test_readme_results.py`), live links, repository map, reproduction commands, demo screenshot.
 - `docs/REPORT.md` (results report), `docs/PORTFOLIO.md` (resume bullets, interview questions), `docs/screenshots/`.
