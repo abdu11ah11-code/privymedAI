@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — institute datasets (plan 005)
+- Institutes publish **synthetic** datasets on the server app; researchers at other institutes find, save and request them. Pages: Explore datasets, dataset detail (tabs), Saved, Access requests, Upload dataset (four-step wizard), File library (bulk delete). Owners and admins see pending requests on the Overview.
+- API under `/api/library` (`library.py`, `library_routes.py`); new tables `datasets`, `dataset_files`, `saved_datasets`, `access_requests`; permissions `manage_datasets`, `decide_requests`, `request_access`; admin-log actions by id.
+- The library is the first part of PrivyMed that stores text: uploaded files go to `PRIVYMED_FILES` on disk. Publishing needs a recorded "synthetic only" declaration, which PrivyMed cannot verify. Security page, landing page, `docs/WEB.md` and `docs/THREAT_MODEL.md` updated.
+- `tests/test_plan005.py`: 26 tests. The upload wizard was driven end to end in headless Edge with synthetic train-split files; pages captured at 1440/834/390 px (not committed); axe scan extended to the new pages (`reports/ui/a11y_server.json`): 234 scans, 0 errors, 0 violations, 0 overflow.
+- Independent review: 0 critical, 1 high (files added to a published dataset were downloadable without a new declaration: the dataset now returns to draft), 4 medium (deletes failing on Windows, uploads blocking the server, file names in proxy logs, an overbroad storage claim), plus low findings; all fixed or documented as accepted risks.
+
 ### Changed — public landing page redesign
 - New landing page (`web/src/Landing.tsx`) to the owner's brief: hero with a real hybrid output on an invented note, the problem (regex vs hybrid on the same sentence), five steps, technology table from the final run, two real screenshots of the app, security and its limits, and a closing call to action.
 - Simpler navigation (Product, How it works, Technology, Documentation, Demo), a quieter notice bar, new footer, shield logo.

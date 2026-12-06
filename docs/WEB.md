@@ -53,7 +53,8 @@ uv run privymed-serve                # http://127.0.0.1:8000
 ## Accessibility and layout checks (redesign Phase 7)
 
 - `node web/scripts/a11y.mjs <baseUrl> <passwordFile> <out.json>` runs axe-core 4.14.1 (WCAG 2.0/2.1 A and AA, WCAG 2.2 AA rules) and a horizontal-overflow check at 1440, 834 and 390 px, in light and dark mode, on: every public page (including the demo with a result open, a dataset and a family detail page, the legal pages, the application status page and the 404 page); every workspace page as owner (including Process with a result open); and the overview for the other four roles. It checks each sign-in and that each page rendered, counts any failure as an error (exit code 1), and never counts a failed scan as clean. Signed-in pages need the five `demo_*` accounts in a throwaway `PRIVYMED_DB`. Not scanned: the first-login password change screen.
-- 2026-12-06, server build (`reports/ui/a11y_server.json`): 174 scans, **0 errors, 0 violations, 0 overflow**, after three fixes: links inside running text underlined (`link-in-text-block`, 3 pages), scrollable example documents made focusable (`scrollable-region-focusable`), and a heading on the 404 page.
+- 2026-12-06, plan 005 (`reports/ui/a11y_server.json`): with the dataset-library pages added (owner: explore, a dataset detail, saved, requests, upload, file library and its datasets tab; researcher: a dataset detail, saved, requests), 234 scans, **0 errors, 0 violations, 0 overflow**.
+- 2026-12-06, server build: 174 scans, **0 errors, 0 violations, 0 overflow**, after three fixes: links inside running text underlined (`link-in-text-block`, 3 pages), scrollable example documents made focusable (`scrollable-region-focusable`), and a heading on the 404 page.
 - An automated scan finds only part of the problems. **NOT VERIFIED:** a screen reader, real phones and tablets, Firefox and Safari, 200% zoom.
 
 ## Synthetic dataset catalog (plan 003, Part B)
@@ -82,6 +83,21 @@ uv run privymed-serve                # http://127.0.0.1:8000
   Everything else is sealed or in review. Malformed manifests disable downloads; they do not cause a server error.
 - **Committed examples.** `catalog.json` deliberately includes one generated train or dev document per family, an exception to "no generated datasets in git". They are synthetic, there are 24 of them, and they let the static Space show an example without data files.
 
+## Institute datasets (plan 005)
+
+Server app only (the static Space has no accounts). Institutes publish **synthetic** datasets; researchers at other institutes on the same server find, save and request them. Plan: [`plans/005-institute-datasets.md`](../plans/005-institute-datasets.md).
+
+- **Pages:** Explore datasets (search, filters, sort, pages), dataset detail (Overview, Files, Access, Institute tabs), Saved, Access requests (sent and, for owners/admins, incoming), Upload dataset (Details → Files → Access → Review), File library (files with bulk delete, and the institute's datasets). The Overview shows owners and admins pending requests.
+- **API:** `/api/library/...`, listed in `src/privymed/api/library_routes.py`. Anything a user may not see answers 404.
+- **Who:** owners and admins manage datasets and files and decide requests; owners, admins, reviewers and researchers can request access; every signed-in role can browse and save. Drafts are visible only to their own institute's owners and admins.
+- **Downloads:** members of the owning institute always; others when access is open, or after an approved request. Files are sent as attachments (`application/octet-stream`), never rendered.
+- **Files:** `.txt`, `.csv`, `.jsonl`, `.json`; UTF-8 without NUL bytes, parsed for their format; at most 2 MB (2,000,000 bytes) each, 50 per dataset, 200 MB per institute; no archives. The upload is the raw request body (only that path accepts more than the redaction body limit), handled off the event loop; the file name travels percent-encoded in the `X-File-Name` header, never in a URL, so access logs of PrivyMed or of a proxy in front of it do not record it.
+- **Storage:** this is the one part of PrivyMed that stores text. Files are written to `PRIVYMED_FILES` (default `files/` next to the database, git-ignored under `data/`) under their numeric id; deleting a file or dataset removes them (a file still open on Windows is left and its id logged as a warning). File names and contents are never logged.
+- **Synthetic only:** publishing needs the publisher to declare that every file is synthetic; the declaration (who, when) is stored and shown. Adding a file to a published dataset returns it to draft, so new files are never downloadable before a new declaration. PrivyMed cannot verify the claim.
+- **Seen across institutes:** for a published dataset, any signed-in user sees its title, summary, institute, file names, sizes and SHA-256 hashes, and the publisher's username; only downloads are gated. An approval covers files added later and cannot be revoked (unpublish or delete the dataset instead). The incoming-request list shows the latest 200.
+- **Admin log:** dataset created, updated, published, unpublished and deleted; file uploaded and deleted; request approved and rejected (ids only).
+- **Checked:** `tests/test_plan005.py` (permissions per role, visibility, publish rules, file validation and limits, cross-institute isolation, download rules, the request flow, saved items, no names or contents in server logs). The wizard was driven end to end in headless Edge with synthetic train-split files, and the new pages were captured at 1440, 834 and 390 px (screenshots not committed). The axe scan (`web/scripts/a11y.mjs`) covers the new pages; its output is `reports/ui/a11y_server.json`. NOT VERIFIED: a screen reader, real devices, Firefox and Safari, many concurrent uploads, and very large libraries.
+
 ## Privacy and robustness design
 
 - **Exception firewall.** `PrivacyGuard`, a pure ASGI middleware, wraps the application. Every exception is caught, only its class name is logged, and the client gets a generic 500. Without it, uvicorn logs full tracebacks, whose messages can contain request text; the independent review reproduced exactly that. A test runs a real uvicorn server in-process and checks every log record, and it fails if the guard is removed.
@@ -96,6 +112,7 @@ uv run privymed-serve                # http://127.0.0.1:8000
 - **Bounded CPU:** at most `PRIVYMED_MAX_CONCURRENT` detections run at once. Others wait up to `PRIVYMED_QUEUE_TIMEOUT` seconds, then get a 503.
 - **Headers on every response, errors included:** CSP `default-src 'self'` with no inline script or style, `base-uri 'none'`, `object-src 'none'`, and embedding allowed only from Hugging Face; `nosniff`; `no-referrer`; and `Cache-Control: no-store` on the API.
 - **Storage:**
+  - redaction stores no text (the dataset library above is the only part that stores files);
   - anonymous use sets no cookies and stores nothing;
   - signed-in users get one HttpOnly session cookie and nothing else (no tracking);
   - the page uses no browser storage and makes no third-party requests.

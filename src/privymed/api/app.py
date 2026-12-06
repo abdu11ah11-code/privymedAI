@@ -30,6 +30,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, MutableMapping
@@ -45,6 +46,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
 from privymed.api.examples import EXAMPLES
+from privymed.api.library import MAX_FILE_BYTES
 from privymed.config import find_repo_root
 from privymed.detectors.base import Detector
 from privymed.logging_utils import get_logger
@@ -56,6 +58,7 @@ log = get_logger(__name__)
 MAX_CHARS = 10_000  # per request; review M10-I2: ~3-4 s of CPU for the hybrid at this size
 MAX_REVIEWED_SPANS = 1_000  # plan 004; a 10,000-character note rarely has 300 entities
 MAX_BODY_BYTES = 4 * MAX_CHARS + 4_096 + 64 * MAX_REVIEWED_SPANS  # text, JSON, reviewed spans
+UPLOAD_BODY_BYTES = MAX_FILE_BYTES  # plan 005: one dataset file
 DISCLAIMER = (
     "Research prototype for SYNTHETIC clinical-style text. Do not enter real patient "
     "data. Not a certified de-identification tool; no regulatory compliance is claimed."
@@ -178,6 +181,9 @@ class BodyTooLarge(HTTPException):
         super().__init__(413, "request body too large")
 
 
+_UPLOAD_PATH = re.compile(r"^/api/library/datasets/\d+/files$")
+
+
 class PrivacyGuard:
     """Pure ASGI middleware: body limit, security headers, exception firewall, access log."""
 
@@ -206,19 +212,22 @@ class PrivacyGuard:
             await send(message)
 
         received = 0
+        # Plan 005: only the dataset file upload may send a body larger than a redaction.
+        upload = scope.get("method") == "POST" and _UPLOAD_PATH.match(path) is not None
+        limit = UPLOAD_BODY_BYTES if upload else MAX_BODY_BYTES
 
         async def limited_receive() -> Message:
             nonlocal received
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > MAX_BODY_BYTES:
+                if received > limit:
                     raise BodyTooLarge  # FastAPI re-raises HTTPException from body parsing
             return message
 
         try:
             length = dict(scope.get("headers", [])).get(b"content-length")
-            if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
+            if length is not None and (not length.isdigit() or int(length) > limit):
                 await _send_json(send_with_headers, 413, "request body too large")
             else:
                 await self.app(scope, limited_receive, send_with_headers)
@@ -334,10 +343,11 @@ app = FastAPI(
 app.add_middleware(PrivacyGuard)
 
 # Routers are imported after the app (they need `app`-independent imports only).
-from privymed.api import auth_routes, catalog_routes  # noqa: E402
+from privymed.api import auth_routes, catalog_routes, library_routes  # noqa: E402
 
 app.include_router(auth_routes.router)
 app.include_router(catalog_routes.router)
+app.include_router(library_routes.router)
 
 
 @app.exception_handler(RequestValidationError)

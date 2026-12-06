@@ -55,6 +55,10 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "manage_users": frozenset({"owner", "admin"}),
     "manage_policy": frozenset({"owner", "admin"}),
     "manage_admins": frozenset({"owner"}),
+    # Plan 005: institute datasets (synthetic only). Browsing and saving need only a session.
+    "manage_datasets": frozenset({"owner", "admin"}),
+    "decide_requests": frozenset({"owner", "admin"}),
+    "request_access": frozenset({"owner", "admin", "reviewer", "researcher"}),
 }
 MODES = ("mask", "label", "surrogate")
 SYSTEMS = ("hybrid", "onnx", "regex")
@@ -68,7 +72,12 @@ USERNAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,31}$")
 EMAIL = re.compile(r"^[a-z0-9._%+-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$")
 MAX_EMAIL = 254
 MAX_PENDING_APPLICATIONS = 500  # review P002-S2: bounds what a distributed spammer can store
-ADMIN_ACTIONS = ("policy_updated", "user_created", "user_deleted", "password_reset")
+ADMIN_ACTIONS = (
+    "policy_updated", "user_created", "user_deleted", "password_reset",
+    # plan 005 (ids only)
+    "dataset_created", "dataset_updated", "dataset_published", "dataset_unpublished",
+    "dataset_deleted", "file_uploaded", "file_deleted", "request_approved", "request_rejected",
+)  # fmt: skip
 OPERATOR_ACTOR = 0  # admin-log actor id for the operator CLI (no user account)
 ARGON2 = {"time_cost": 2, "memory_cost": 19_456, "parallelism": 1}  # OWASP: 19 MiB, t=2, p=1
 
@@ -127,6 +136,49 @@ CREATE TABLE IF NOT EXISTS applications (
     created TEXT NOT NULL,
     decided TEXT,
     institute_id INTEGER REFERENCES institutes(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS datasets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- ids never reused (review P005-M1)
+    institute_id INTEGER NOT NULL REFERENCES institutes(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    specialty TEXT NOT NULL,
+    access TEXT NOT NULL CHECK (access IN ('open', 'request')),
+    status TEXT NOT NULL CHECK (status IN ('draft', 'published')),
+    created TEXT NOT NULL,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    updated TEXT NOT NULL,
+    published TEXT,
+    declared_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    declared TEXT
+);
+CREATE TABLE IF NOT EXISTS dataset_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- ids never reused (review P005-M1)
+    dataset_id INTEGER NOT NULL REFERENCES datasets(id) ON DELETE CASCADE,
+    institute_id INTEGER NOT NULL REFERENCES institutes(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('txt', 'csv', 'jsonl', 'json')),
+    size INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    uploaded TEXT NOT NULL,
+    uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    UNIQUE (dataset_id, name)
+);
+CREATE TABLE IF NOT EXISTS saved_datasets (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    dataset_id INTEGER NOT NULL REFERENCES datasets(id) ON DELETE CASCADE,
+    saved TEXT NOT NULL,
+    PRIMARY KEY (user_id, dataset_id)
+);
+CREATE TABLE IF NOT EXISTS access_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- ids never reused (review P005-M1)
+    dataset_id INTEGER NOT NULL REFERENCES datasets(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'withdrawn')),
+    created TEXT NOT NULL,
+    decided TEXT,
+    decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS admin_events (
     id INTEGER PRIMARY KEY,

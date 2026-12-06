@@ -126,7 +126,9 @@ export interface Policy {
 
 // Plan 002: five roles; the server sends the caller's permissions, the UI never derives them.
 export type Role = "owner" | "admin" | "reviewer" | "researcher" | "viewer";
-export type Permission = "process" | "view_reports" | "view_audit" | "manage_users" | "manage_policy" | "manage_admins";
+export type Permission =
+  | "process" | "view_reports" | "view_audit" | "manage_users" | "manage_policy" | "manage_admins"
+  | "manage_datasets" | "decide_requests" | "request_access"; // plan 005
 export const ROLE_LABEL: Record<Role, string> = {
   owner: "Owner",
   admin: "Administrator",
@@ -217,3 +219,111 @@ export const submitApplication = (a: ApplicationIn) =>
   request<{ reference: string; token: string; status: string }>("/api/applications", json("POST", a));
 export const applicationStatus = (reference: string, token: string) =>
   request<{ status: "submitted" | "approved" | "rejected" }>("/api/applications/status", json("POST", { reference, token }));
+
+// ------------------------------------------------------------------ institute datasets (plan 005)
+export type AccessState = "own" | "open" | "approved" | "pending" | "rejected" | "none";
+export interface LibDataset {
+  id: number;
+  title: string;
+  summary: string;
+  specialty: string;
+  access: "open" | "request";
+  status: "draft" | "published";
+  institute: { id: number; name: string };
+  files: number;
+  bytes: number;
+  kinds: string[];
+  updated: string;
+  published: string | null;
+  saved: boolean;
+  access_state: AccessState;
+}
+export interface LibFile {
+  id: number;
+  name: string;
+  kind: string;
+  size: number;
+  sha256: string;
+  uploaded: string;
+}
+export interface LibDetail extends LibDataset {
+  file_list: LibFile[];
+  can_download: boolean;
+  manage: boolean;
+  declared: { at: string | null; by: string | null };
+}
+export interface Paged<T> {
+  total: number;
+  page: number;
+  page_size: number;
+  items: T[];
+}
+export interface BrowseResult extends Paged<LibDataset> {
+  facets: { specialties: string[]; institutes: Array<{ id: number; name: string }>; kinds: string[] };
+}
+export interface LibraryRow {
+  id: number;
+  name: string;
+  kind: string;
+  size: number;
+  uploaded: string;
+  dataset_id: number;
+  dataset: string;
+  status: "draft" | "published";
+  uploaded_by: string | null;
+}
+export interface LibraryResult extends Paged<LibraryRow> {
+  used_bytes: number;
+  quota_bytes: number;
+  datasets: Array<{ id: number; title: string; status: string }>;
+}
+export interface AccessRequest {
+  id: number;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "withdrawn";
+  created: string;
+  decided: string | null;
+  dataset_id: number;
+  dataset: string;
+  institute: string;
+  requester: string;
+  requester_institute: string;
+}
+export interface DatasetFields {
+  title: string;
+  summary: string;
+  specialty: string;
+  access: "open" | "request";
+}
+
+const qs = (params: Record<string, string | number | boolean | undefined>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "" && v !== false) p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+};
+const L = "/api/library";
+export const browseDatasets = (q: Record<string, string | number | boolean | undefined>) => request<BrowseResult>(`${L}/browse${qs(q)}`);
+export const getLibDataset = (id: number) => request<LibDetail>(`${L}/datasets/${id}`);
+export const createLibDataset = (f: DatasetFields) => request<{ id: number }>(`${L}/datasets`, json("POST", f));
+export const updateLibDataset = (id: number, f: Partial<DatasetFields>) => request<{ ok: boolean }>(`${L}/datasets/${id}`, json("PATCH", f));
+export const publishLibDataset = (id: number) => request<{ ok: boolean }>(`${L}/datasets/${id}/publish`, json("POST", { synthetic: true }));
+export const unpublishLibDataset = (id: number) => request<{ ok: boolean }>(`${L}/datasets/${id}/unpublish`, { method: "POST" });
+export const deleteLibDataset = (id: number) => request<{ ok: boolean }>(`${L}/datasets/${id}`, { method: "DELETE" });
+/** The file is sent as the raw body; its name goes percent-encoded in a header, never in a URL. */
+export const uploadLibFile = (id: number, file: File) =>
+  request<{ id: number }>(`${L}/datasets/${id}/files`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name) },
+    body: file,
+  });
+export const getLibrary = (q: Record<string, string | number | undefined>) => request<LibraryResult>(`${L}/files${qs(q)}`);
+export const deleteLibFiles = (ids: number[]) => request<{ deleted: number }>(`${L}/files/delete`, json("POST", { ids }));
+export const libFileUrl = (id: number) => `${L}/files/${id}/download`;
+export const getSaved = () => request<LibDataset[]>(`${L}/saved`);
+export const setSaved = (id: number, saved: boolean) => request<{ saved: boolean }>(`${L}/saved/${id}`, { method: saved ? "PUT" : "DELETE" });
+export const requestAccess = (id: number, reason: string) => request<{ id: number }>(`${L}/datasets/${id}/requests`, json("POST", { reason }));
+export const getMyRequests = () => request<AccessRequest[]>(`${L}/requests/mine`);
+export const withdrawRequest = (id: number) => request<{ ok: boolean }>(`${L}/requests/${id}/withdraw`, { method: "POST" });
+export const getIncoming = (status = "") => request<AccessRequest[]>(`${L}/requests/incoming${qs({ status })}`);
+export const decideRequest = (id: number, approve: boolean) => request<{ ok: boolean }>(`${L}/requests/${id}/decide`, json("POST", { approve }));

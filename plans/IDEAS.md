@@ -6,7 +6,7 @@ Add new ideas at the top of "Owner's ideas". Status: NEW · PLANNED · IN PROGRE
 
 | # | Idea | Status | Notes |
 |---|---|---|---|
-| O3 | Features from the owner's reference design: institutions upload datasets, saved items, access requests, a file library | NEW, after the landing redesign. Open question: synthetic-only uploads (CLAUDE.md rule 2; O2 was reshaped for this reason) or something else. Plan first, with screenshots before building | 2026-12-06 |
+| O3 | Features from the owner's reference design: institutions upload datasets, saved items, access requests, a file library | DONE 2026-12-06 as synthetic-only uploads (owner decision) → [`005-institute-datasets.md`](005-institute-datasets.md) | 2026-12-06 |
 | O2 | Dataset discovery SaaS: institutes upload datasets, researchers search, request access and download (brief: [`003-dataset-catalog-brief.md`](003-dataset-catalog-brief.md)) | PLANNED as a reshape → [`003-synthetic-dataset-catalog.md`](003-synthetic-dataset-catalog.md): catalog of synthetic data only, plus a workspace redesign. DONE 2026-12-01: Part A (redesign) and Part B (synthetic catalog) | 2026-12-01 |
 | O1 | Login for users and institutes: institutes upload their data, users get data | DONE: Option A (server app), security-reviewed → [`001-institute-policies.md`](001-institute-policies.md) | 2026-11-29 |
 

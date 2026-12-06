@@ -239,7 +239,7 @@ export function Home() {
             <div>
               <h3>How PrivyMed handles text</h3>
               <ul className="lp-list">
-                <li><Check size={16} aria-hidden /><span>Documents are processed in memory and never stored or written to logs.</span></li>
+                <li><Check size={16} aria-hidden /><span>Text you redact is processed in memory and never stored or written to logs. Dataset files that institutes upload are stored, and must be synthetic.</span></li>
                 <li><Check size={16} aria-hidden /><span>Each institute sets one policy for its users: entity types, replacement mode and detection system.</span></li>
                 <li><Check size={16} aria-hidden /><span>Five roles, from owner to viewer, enforced on the server.</span></li>
                 <li><Check size={16} aria-hidden /><span>An audit log records every signed-in redaction as counts only, never text.</span></li>
