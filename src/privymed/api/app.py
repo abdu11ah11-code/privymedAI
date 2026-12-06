@@ -42,18 +42,20 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError
 
 from privymed.api.examples import EXAMPLES
 from privymed.config import find_repo_root
 from privymed.detectors.base import Detector
 from privymed.logging_utils import get_logger
 from privymed.redaction import Mode, Redactor
+from privymed.schema import EntityType, Span, validate_spans_against_text
 
 log = get_logger(__name__)
 
 MAX_CHARS = 10_000  # per request; review M10-I2: ~3-4 s of CPU for the hybrid at this size
-MAX_BODY_BYTES = 4 * MAX_CHARS + 4_096  # UTF-8 worst case + JSON overhead
+MAX_REVIEWED_SPANS = 1_000  # plan 004; a 10,000-character note rarely has 300 entities
+MAX_BODY_BYTES = 4 * MAX_CHARS + 4_096 + 64 * MAX_REVIEWED_SPANS  # text, JSON, reviewed spans
 DISCLAIMER = (
     "Research prototype for SYNTHETIC clinical-style text. Do not enter real patient "
     "data. Not a certified de-identification tool; no regulatory compliance is claimed."
@@ -246,11 +248,19 @@ async def _send_json(send: Send, status: int, detail: str) -> None:
 
 
 # ------------------------------------------------------------------ schemas
+class SpanIn(BaseModel):
+    start: int  # code points, like SpanOut
+    end: int
+    label: str
+
+
 class RedactRequest(BaseModel):
     text: str
     system: SystemName = DEFAULT_SYSTEM
     mode: Mode = Mode.LABEL
     indexed: bool = False
+    # Plan 004: spans reviewed and corrected by the user; when given, detection is skipped.
+    spans: list[SpanIn] | None = Field(default=None, max_length=MAX_REVIEWED_SPANS)
 
 
 class SpanOut(BaseModel):
@@ -279,6 +289,22 @@ class RedactResponse(BaseModel):
     counts: dict[str, int]
     timing_ms: dict[str, float]
     policy_applied: bool = False  # True when a signed-in institute policy decided the result
+    reviewed: bool = False  # True when the request supplied reviewed spans (plan 004)
+
+
+def _reviewed_spans(text: str, spans: list[SpanIn]) -> list[Span]:
+    """Validate user-reviewed spans like system predictions: known labels, inside the text.
+
+    Overlaps are allowed (the redactor merges them, as it does for detector output)."""
+    try:
+        out = [
+            Span(start=s.start, end=s.end, label=EntityType(s.label), source="review")
+            for s in spans
+        ]
+        validate_spans_against_text(text, out)
+    except (ValidationError, ValueError):  # never echo offsets or text back
+        raise HTTPException(422, "reviewed spans are invalid") from None
+    return out
 
 
 # ------------------------------------------------------------------ app
@@ -387,12 +413,15 @@ def redact(req: RedactRequest, request: Request) -> RedactResponse:
             update={"system": policy.system, "mode": Mode(policy.mode), "indexed": policy.indexed}
         )
         allowed = set(policy.labels)
-    detector = get_detector(req.system)
+    reviewed = req.spans is not None
+    given = _reviewed_spans(req.text, req.spans) if req.spans is not None else None
+    if not reviewed:
+        get_detector(req.system)  # load before taking a slot (and 503 on a broken system)
     if not _slots.acquire(timeout=QUEUE_TIMEOUT_S):  # review M10-I2: bounded CPU use
         raise HTTPException(503, "server busy, please retry")
     try:
         t0 = time.perf_counter()
-        spans = detector.detect(req.text)
+        spans = given if given is not None else get_detector(req.system).detect(req.text)
         if allowed is not None:
             spans = [s for s in spans if s.label.value in allowed]
         t1 = time.perf_counter()
@@ -400,10 +429,13 @@ def redact(req: RedactRequest, request: Request) -> RedactResponse:
         t2 = time.perf_counter()
     finally:
         _slots.release()
-    log.info("redact system=%s mode=%s %s", req.system, req.mode.value, result.summary())
+    log.info(
+        "redact system=%s mode=%s reviewed=%s %s",
+        req.system, req.mode.value, reviewed, result.summary(),
+    )  # fmt: skip
     if sess is not None:
         auth_routes.store().record(
-            sess[0], req.system, req.mode.value, len(req.text), result.counts
+            sess[0], req.system, req.mode.value, len(req.text), result.counts, reviewed=reviewed
         )
     return RedactResponse(
         system=req.system,
@@ -428,6 +460,7 @@ def redact(req: RedactRequest, request: Request) -> RedactResponse:
         counts=result.counts,
         timing_ms={"detect": round((t1 - t0) * 1000, 2), "redact": round((t2 - t1) * 1000, 2)},
         policy_applied=sess is not None,
+        reviewed=reviewed,
     )
 
 

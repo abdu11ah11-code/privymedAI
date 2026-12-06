@@ -3,7 +3,7 @@
 // the model (int8 ONNX, ~125 MB) is downloaded once from the public model repo and kept in
 // the browser's Cache Storage; text never leaves the device.
 
-import type { Example, Mode, RedactResponse, SystemsResponse } from "../api";
+import type { Example, RedactBody, RedactResponse, SystemsResponse } from "../api";
 import { BrowserDetector, type ModelFiles } from "../infer/pipeline";
 import { redactText } from "../infer/redact";
 import examplesJson from "./examples.json";
@@ -107,12 +107,12 @@ export async function getExamples(): Promise<Example[]> {
   return examplesJson as Example[];
 }
 
-export async function redact(body: { text: string; system: string; mode: Mode; indexed: boolean }): Promise<RedactResponse> {
+export async function redact(body: RedactBody): Promise<RedactResponse> {
   if ([...body.text].length > MAX_CHARS) throw new Error(`text longer than ${MAX_CHARS} characters`);
   if (body.mode === "surrogate") throw new Error("Surrogate mode is available in the full app only.");
-  const det = await loadDetector();
   const t0 = performance.now();
-  const spans = await det.detect(body.text);
+  // Plan 004: reviewed spans skip the model (no download needed to apply corrections).
+  const spans = body.spans ? body.spans.map((s) => ({ ...s, score: 1 })) : await (await loadDetector()).detect(body.text);
   const t1 = performance.now();
   const r = redactText(body.text, spans, body.mode, body.indexed);
   const t2 = performance.now();
@@ -125,5 +125,6 @@ export async function redact(body: { text: string; system: string; mode: Mode; i
     replacements: r.replacements,
     counts: r.counts,
     timing_ms: { detect: Math.round(t1 - t0), redact: Math.round(t2 - t1) },
+    reviewed: body.spans !== undefined,
   };
 }

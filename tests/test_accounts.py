@@ -207,3 +207,42 @@ def test_admin_cli_creates_accounts(
     out = capsys.readouterr().out
     assert "Test Clinic: admin1 (admin)" in out and PW not in out
     auth_routes.set_store(None)
+
+
+def test_policy_still_applies_to_reviewed_spans(client: TestClient, db: AccountStore) -> None:
+    db.set_policy(
+        1, Policy(labels=("PATIENT", "STAFF"), mode="label", system="regex", indexed=False)
+    )
+    csrf = sign_in(client, "bilal")
+    start = NOTE.index("05/03/2024")
+    spans = [{"start": start, "end": start + 10, "label": "DATE"}]  # DATE is off in the policy
+    r = client.post(
+        "/api/redact",
+        json={"text": NOTE, "system": "regex", "spans": spans},
+        headers={"x-csrf-token": csrf},
+    )
+    body = r.json()
+    assert r.status_code == 200 and body["reviewed"] and body["policy_applied"]
+    assert body["spans"] == [] and body["redacted_text"] == NOTE
+    row = db.audit(1, limit=1)[0]
+    assert row["counts"] == {} and row["reviewed"] is True
+    client.post("/api/redact", json={"text": NOTE}, headers={"x-csrf-token": csrf})
+    assert db.audit(1, limit=1)[0]["reviewed"] is False
+
+
+def test_old_audit_tables_gain_the_reviewed_column(tmp_path: Path) -> None:
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.executescript(
+        "CREATE TABLE audit (id INTEGER PRIMARY KEY, at TEXT NOT NULL, institute_id INTEGER NOT "
+        "NULL, user_id INTEGER, system TEXT NOT NULL, mode TEXT NOT NULL, chars INTEGER NOT "
+        "NULL, counts TEXT NOT NULL);"
+        "INSERT INTO audit VALUES (1, 'x', 1, 1, 'regex', 'label', 3, '{}');"
+    )
+    con.close()
+    AccountStore(path)
+    con = sqlite3.connect(path)
+    assert con.execute("SELECT reviewed FROM audit").fetchone() == (0,)
+    con.close()

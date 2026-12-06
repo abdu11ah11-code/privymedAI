@@ -40,6 +40,15 @@ uv run privymed-serve                # http://127.0.0.1:8000
   - `regex` is the rule baseline.
   - No system needs PyTorch at run time.
 
+## Review and correction (plan 004)
+
+- **In the tool:** after Redact, the Detected and Redacted panels sit side by side (stacked below 900 px). Click a highlight (or Enter/Space on it) to remove a false positive; click again to restore. Select missed text and pick a type to add it; spaces are trimmed, and a selection over 200 characters, across a line break or overlapping a kept highlight is refused. **Apply corrections** redacts again with exactly the reviewed spans; until then the Redacted panel is marked out of date and Copy/Download are disabled.
+- **API:** `POST /api/redact` accepts `spans: [{start, end, label}]` (code points, at most 1,000). Detection is skipped, the spans are checked like predictions (known type, inside the text, start < end; overlaps are merged by the redactor) and a bad span gets a 422 that echoes nothing. The response has `reviewed: true`. The body limit grows by 64 bytes per allowed span.
+- **Signed in:** the institute policy still decides mode and numbering, and the server drops reviewed spans of excluded types. Each applied correction is one audited redaction (counts only) marked **reviewed**, so the audit shows when detection was skipped; nothing else about the corrections is stored. If the server drops or merges reviewed spans, the tool reloads them and says so.
+- **Static build:** reviewed spans skip the in-browser model.
+- Overlapping detections are merged before review (as the redactor merges them), and adding over a removed highlight replaces it, so no highlight can hide another.
+- **Not supported:** adding an entity by keyboard alone (removing works by keyboard). **NOT VERIFIED:** screen readers, touch selection on a real phone (checked in headless Edge with a programmatic selection).
+
 ## Synthetic dataset catalog (plan 003, Part B)
 
 `#/datasets` on the public site and `#/workspace/datasets` in the workspace list PrivyMed's own generated corpora.

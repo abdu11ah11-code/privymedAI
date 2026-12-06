@@ -1,6 +1,6 @@
 // The detect -> redact tool, shared by the public demo (/demo) and the workspace
 // (Process document). Signed-in users redact under their institute's policy.
-import { Download, FileUp } from "lucide-react";
+import { Download, FileUp, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { MODE_HELP, PolicyBar } from "./Account";
@@ -8,13 +8,11 @@ import { ApiError, type Example, type Mode, type RedactResponse, type SystemsRes
 import { useAuth } from "./auth";
 import { IS_STATIC, getExamples, getSystems, redact, subscribeStatus } from "./backend";
 import { segments } from "./offsets";
+import { addItem, fromDetected, isEdited, kept, reviewSegments, toggle, utf16ToCodePoint, type Item } from "./review";
 import { EntityChips, ENTITY_ORDER } from "./ui";
 
 export const LABELS = ENTITY_ORDER;
 const MAX_UPLOAD_BYTES = 200_000;
-
-type View = "highlighted" | "redacted";
-const VIEWS: View[] = ["highlighted", "redacted"];
 
 interface RunKey {
   text: string;
@@ -44,12 +42,16 @@ export default function RedactTool() {
   const [indexed, setIndexed] = useState(true);
   const [result, setResult] = useState<RedactResponse | null>(null);
   const [ran, setRan] = useState<RunKey | null>(null);
-  const [view, setView] = useState<View>("highlighted");
+  const [items, setItems] = useState<Item[]>([]); // plan 004: the reviewer's working spans
+  const [applied, setApplied] = useState(""); // kept spans behind the current redacted text
+  const [pick, setPick] = useState<{ start: number; end: number } | null>(null);
+  const [reviewMsg, setReviewMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
   const [loadStatus, setLoadStatus] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const detectedRef = useRef<HTMLPreElement>(null);
 
   useEffect(() => subscribeStatus(setLoadStatus), []);
   useEffect(() => {
@@ -77,6 +79,11 @@ export default function RedactTool() {
       }
       setResult(r);
       setRan(key);
+      const detected = fromDetected(r.spans);
+      setItems(detected);
+      setApplied(JSON.stringify(kept(detected)));
+      setPick(null);
+      setReviewMsg(null);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401 && me) {
         expire("Your session expired. Sign in again.");
@@ -88,6 +95,84 @@ export default function RedactTool() {
       setBusy(false);
     }
   }, [text, system, mode, indexed, busy, me, expire, navigate]);
+
+  const applyCorrections = useCallback(async () => {
+    if (!ran || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const spans = kept(items);
+      const r = await redact({ ...ran, spans });
+      if (me && !r.policy_applied) {
+        expire("Your session ended. Sign in again to redact under your institute's policy.");
+        navigate("/signin");
+        return;
+      }
+      setResult(r);
+      const order = (xs: { start: number; end: number; label: string }[]) =>
+        JSON.stringify(xs.map(({ start, end, label }) => ({ start, end, label })).sort((x, y) => x.start - y.start || x.end - y.end));
+      const back = r.spans.map(({ start, end, label }) => ({ start, end, label }));
+      if (order(back) !== order(spans)) {
+        // The server merged or dropped spans (e.g. a type the institute policy excludes).
+        setItems(fromDetected(back));
+        setApplied(JSON.stringify(kept(fromDetected(back))));
+        setReviewMsg("Some corrections were changed by the server (merged, or a type your institute's policy excludes).");
+      } else setApplied(JSON.stringify(spans));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401 && me) {
+        expire("Your session expired. Sign in again.");
+        navigate("/signin");
+        return;
+      }
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }, [ran, busy, items, me, expire, navigate]);
+
+  // Text selected in the Detected panel -> code-point range (segments carry data-cp).
+  // selectionchange (not mouseup) so touch selection works too. A collapsed selection never
+  // clears the pick: pressing a type button collapses it before the click lands.
+  const onSelect = useCallback(() => {
+    const sel = window.getSelection();
+    const pre = detectedRef.current;
+    if (!ran || !sel || sel.isCollapsed || sel.rangeCount === 0 || !pre) return;
+    if (!pre.contains(sel.anchorNode) || !pre.contains(sel.focusNode)) return;
+    // A boundary in screen-reader text inside a highlight snaps to that highlight's edge;
+    // one on an element (e.g. the whole panel after a triple-click) snaps to the text's ends.
+    const at = (node: Node, off: number, isEnd: boolean): number | null => {
+      const host = node instanceof Element ? node : node.parentElement;
+      const el = host?.closest<HTMLElement>("[data-cp]");
+      if (el && node.nodeType === Node.TEXT_NODE) return Number(el.dataset.cp) + utf16ToCodePoint(node.textContent ?? "", off);
+      const inner = host?.closest("mark")?.querySelector<HTMLElement>("[data-cp]");
+      if (inner) return Number(inner.dataset.cp) + (isEnd ? [...(inner.textContent ?? "")].length : 0);
+      if (host === pre) return isEnd ? [...ran.text].length : 0;
+      return null;
+    };
+    const range = sel.getRangeAt(0);
+    const a = at(range.startContainer, range.startOffset, false);
+    const b = at(range.endContainer, range.endOffset, true);
+    if (a === null || b === null) return;
+    setReviewMsg(null);
+    setPick({ start: Math.min(a, b), end: Math.max(a, b) });
+  }, [ran]);
+
+  useEffect(() => {
+    if (!result || stale) return;
+    document.addEventListener("selectionchange", onSelect);
+    return () => document.removeEventListener("selectionchange", onSelect);
+  });
+
+  const addPicked = (label: string) => {
+    if (!ran || !pick) return;
+    const next = addItem(ran.text, items, pick.start, pick.end, label);
+    if (typeof next === "string") setReviewMsg(next);
+    else setItems(next);
+    setPick(null);
+    window.getSelection()?.removeAllRanges();
+  };
+
+  const undoCorrections = () => setItems((cur) => cur.filter((i) => !i.added).map((i) => ({ ...i, removed: false })));
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -121,7 +206,7 @@ export default function RedactTool() {
     setTimeout(() => setCopyMsg(null), 2500);
   };
 
-  const highlighted = useMemo(() => (result && ran ? segments(ran.text, result.spans) : []), [result, ran]);
+  const reviewSegs = useMemo(() => (ran ? reviewSegments(ran.text, items) : []), [ran, items]);
   const redactedSegs = useMemo(
     () => (result ? segments(result.redacted_text, result.replacements.map((r) => ({ start: r.new_start, end: r.new_end, label: r.label }))) : []),
     [result],
@@ -131,11 +216,15 @@ export default function RedactTool() {
   const maxChars = meta?.max_chars ?? 10000;
   const current = meta?.systems.find((s) => s.name === system);
   const modes = meta?.modes ?? (["label", "mask", "surrogate"] as Mode[]);
+  const pending = result !== null && JSON.stringify(kept(items)) !== applied;
+  const pickLabels = me ? LABELS.filter((l) => me.policy.labels.includes(l)) : LABELS;
+  const removedN = items.filter((i) => i.removed).length;
+  const addedN = items.filter((i) => i.added).length;
 
   return (
     <>
     {me && <PolicyBar policy={me.policy} canEdit={me.user.permissions.includes("manage_policy")} />}
-    <div className="grid">
+    <div className={result ? "grid has-result" : "grid"}>
       <section className="card" aria-labelledby="input-h">
         <div className="card-head">
           <h2 id="input-h">Input</h2>
@@ -210,7 +299,7 @@ export default function RedactTool() {
           <button className="btn btn-primary" onClick={() => void run()} disabled={busy || !text.trim()} type="button">
             {busy ? "Redacting…" : "Redact"}
           </button>
-          <button className="btn btn-secondary" onClick={() => { setText(""); setResult(null); setRan(null); setError(null); }} type="button">
+          <button className="btn btn-secondary" onClick={() => { setText(""); setResult(null); setRan(null); setError(null); setItems([]); setPick(null); }} type="button">
             Clear
           </button>
           <span className="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
@@ -221,15 +310,6 @@ export default function RedactTool() {
       <section className="card" aria-labelledby="result-h">
         <div className="card-head">
           <h2 id="result-h">Result</h2>
-          {result && (
-            <div className="tabs" role="tablist" aria-label="Result view" onKeyDown={arrowNav(VIEWS, view, setView)}>
-              {VIEWS.map((v) => (
-                <button key={v} id={`tab-${v}`} role="tab" aria-selected={view === v} aria-controls="result-panel" tabIndex={view === v ? 0 : -1} className={view === v ? "on" : ""} onClick={() => setView(v)} type="button">
-                  {v === "highlighted" ? "Detected" : "Redacted"}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
         {loadStatus && <p className="empty" role="status">{loadStatus}</p>}
         {!result && !loadStatus && (
@@ -250,19 +330,89 @@ export default function RedactTool() {
             </div>
             {stale && <div className="stale">Input or settings changed — press Redact to update.</div>}
             <p className="sr-only" role="status">{result.replacements.length} entities redacted.</p>
-            <pre className="output" id="result-panel" role="tabpanel" aria-labelledby={`tab-${view}`} tabIndex={0}>
-              {(view === "highlighted" ? highlighted : redactedSegs).map((s, i) =>
-                s.label ? (
-                  <mark key={i} className={`ent ent-${s.label}`} title={s.label}>
-                    <span className="sr-only">[{s.label}: </span>
-                    {s.text}
-                    <span className="sr-only">]</span>
-                  </mark>
-                ) : (
-                  <span key={i}>{s.text}</span>
-                ),
-              )}
-            </pre>
+            <div className="panes">
+              <div className="pane" onKeyDown={(e) => { if (e.key === "Escape") setPick(null); }}>
+                <div className="pane-head">
+                  <h3 id="detected-h">Detected</h3>
+                  <span className="hint">{stale ? "Redact again to review" : "Click a highlight to remove it · select text to add one"}</span>
+                </div>
+                {reviewMsg && <div className="stale" role="alert">{reviewMsg}</div>}
+                <pre className="output" aria-labelledby="detected-h" tabIndex={0} ref={detectedRef}>
+                  {reviewSegs.map((s, i) => {
+                    if (s.item === null) return <span key={i} data-cp={s.start}>{s.text}</span>;
+                    const it = items[s.item];
+                    const idx = s.item;
+                    const state = it.removed ? "removed" : it.added ? "added" : "detected";
+                    const act = () => {
+                      if (stale) return;
+                      const next = toggle(items, idx);
+                      if (typeof next === "string") setReviewMsg(next);
+                      else { setItems(next); setReviewMsg(null); }
+                    };
+                    return (
+                      <mark
+                        key={i}
+                        className={`ent ent-${it.label} rv-${state}`}
+                        title={`${it.label} (${state}) — ${it.added ? "click to delete" : it.removed ? "click to restore" : "click to remove"}`}
+                        role="button"
+                        tabIndex={stale ? -1 : 0}
+                        aria-pressed={it.removed}
+                        onClick={act}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } }}
+                      >
+                        <span className="sr-only">[{it.label}, {state}: </span>
+                        <span data-cp={s.start}>{s.text}</span>
+                        <span className="sr-only">]</span>
+                      </mark>
+                    );
+                  })}
+                </pre>
+                {pick && !stale && (
+                  <div className="pick" role="group" aria-label="Add the selected text as">
+                    <span className="hint">Add as</span>
+                    {pickLabels.map((l) => (
+                      <button key={l} type="button" className="chip" onClick={() => addPicked(l)}>{l}</button>
+                    ))}
+                    <button type="button" className="btn btn-quiet btn-sm" onClick={() => setPick(null)}>Cancel</button>
+                  </div>
+                )}
+                <div className="review-bar">
+                  <span className="hint">
+                    {removedN || addedN ? `${removedN} removed · ${addedN} added` : "No corrections"}
+                    {result.reviewed ? " · redacted with your corrections" : ""}
+                  </span>
+                  <span className="row" style={{ gap: 8 }}>
+                    {isEdited(items) && (
+                      <button className="btn btn-quiet btn-sm" type="button" disabled={busy || stale} onClick={undoCorrections}>
+                        <RotateCcw size={14} aria-hidden /> Undo corrections
+                      </button>
+                    )}
+                    <button className="btn btn-primary btn-sm" type="button" disabled={!pending || busy || stale} onClick={() => void applyCorrections()}>
+                      Apply corrections
+                    </button>
+                  </span>
+                </div>
+              </div>
+              <div className="pane">
+                <div className="pane-head">
+                  <h3 id="redacted-h">Redacted</h3>
+                  {pending && <span className="stale">Out of date — apply corrections</span>}
+                </div>
+                <pre className={pending ? "output is-pending" : "output"} aria-labelledby="redacted-h" tabIndex={0}>
+                  {redactedSegs.map((s, i) =>
+                    s.label ? (
+                      <mark key={i} className={`ent ent-${s.label}`} title={s.label}>
+                        <span className="sr-only">[{s.label}: </span>
+                        {s.text}
+                        <span className="sr-only">]</span>
+                      </mark>
+                    ) : (
+                      <span key={i}>{s.text}</span>
+                    ),
+                  )}
+                </pre>
+              </div>
+            </div>
             <div className="result-foot">
               <div className="legend">
                 <EntityChips counts={result.counts} />
@@ -270,18 +420,14 @@ export default function RedactTool() {
               </div>
               <div className="meta">
                 <span>
-                  {result.replacements.length} entities · {result.timing_ms.detect.toFixed(0)} ms
+                  {result.replacements.length} entities{result.reviewed ? " · reviewed" : ` · ${result.timing_ms.detect.toFixed(0)} ms`}
                 </span>
-                {view === "redacted" && (
-                  <>
-                    <button className="btn btn-secondary btn-sm" onClick={() => void copy()} type="button">
-                      {copyMsg ?? "Copy"}
-                    </button>
-                    <button className="btn btn-secondary btn-sm" onClick={download} type="button">
-                      <Download size={14} aria-hidden /> .txt
-                    </button>
-                  </>
-                )}
+                <button className="btn btn-secondary btn-sm" onClick={() => void copy()} type="button" disabled={pending}>
+                  {copyMsg ?? "Copy"}
+                </button>
+                <button className="btn btn-secondary btn-sm" onClick={download} type="button" disabled={pending}>
+                  <Download size={14} aria-hidden /> .txt
+                </button>
               </div>
             </div>
           </>
