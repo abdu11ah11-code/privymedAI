@@ -2,10 +2,46 @@
 
 PrivyMed carries two version numbers (launch plan task 2.4):
 
-- **Release** (`1.0.0`): the application as a whole, in semantic versioning. Same as the package version in `pyproject.toml`; full change list in `CHANGELOG.md`.
-- **Detection model** (`v1.0`): the detectors, rules, prompts and checkpoints. A change to any of them is a new model version (`v1.1`, ...), developed and evaluated on dev only. The test sets were used once, at Milestone 8, and are spent, so an accuracy claim for a model after v1.0 needs a new evaluation set (launch plan rule 2, task 3.8).
+- **Release** (for example `1.1.0`): the application as a whole, in semantic versioning. Same as the package version in `pyproject.toml`; full change list in `CHANGELOG.md`.
+- **Detection model** (for example `v1.1`): the detectors, rules, prompts and checkpoints. A change to any of them is a new model version (`v1.1`, ...), developed and evaluated on dev only. The test sets were used once, at Milestone 8, and are spent, so an accuracy claim for a model after v1.0 needs a new evaluation set (launch plan rule 2, task 3.8).
 
 Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on every redaction result) and in the footer of the website and the workspace. The single source is `src/privymed/release.py`; `web/src/version.ts` repeats it and `tests/test_release.py` checks that every copy agrees.
+
+## 1.1.0, detection model v1.1 (2026-12-06)
+
+**v1.1 has no test-set numbers.** The test sets were used once, for v1.0 at Milestone 8, and are spent. v1.1 was developed and measured on dev only, so the test-ID and test-OOD results below v1.0 do not apply to v1.1. An accuracy claim for v1.1 needs a new evaluation set (launch plan task 3.8).
+
+**What changed:** two rules were added to the hybrid, on the server and in the in-browser demo (E-013, `docs/EXPERIMENTS.md`). The server's other systems ("RoBERTa only", "Regex rules") are unchanged from v1.0. Both fixes come from the owner's synthetic test note (`tests/fixtures/owner_test_note_2026-12-06.txt`), where v1.0 produced the outputs shown below.
+
+| Bug in v1.0 (owner's note) | Cause | v1.1 rule |
+|---|---|---|
+| "Rubina ji" became `[PATIENT_4]i` | The tokenizer splits "ji" into "j" + "i", and the model labelled only "j" | **D word snap:** a span edge inside a word moves to the edge of the word |
+| "Mayo Hospital Lahore" became `[HOSPITAL_3][ADDRESS_4]` | Not whitespace inside a span: "Lahore" split into "Lah" (labelled HOSPITAL) and "ore" (labelled ADDRESS) | **D:** both spans now cover "Lahore", and the longer one wins: `[HOSPITAL_3]` |
+| "V4-V6" became `[ID_3]-[ID_4]6` | "V6" split into "V" + "6", and ECG leads were tagged as ID | **D**, then **E code filter:** ID spans shaped like ECG leads or ICD-10 codes are dropped |
+| "ICD-10 E11.9" became `[ID_2]` | The model had never seen a clinical code: train and dev contain none | **E** |
+
+**Dev results** (600 documents, same evaluator; the hybrid on the server's ONNX fp32 backbone gives the same numbers as PyTorch):
+
+| Dev | v1.0 | v1.1 |
+|---|---|---|
+| Strict F1 | 0.9942 (6,811 correct, 55 false, 24 missed) | **0.9961** (6,817 correct, 36 false, 18 missed) |
+| Missed PII characters (of 105,050) | 8 | 7 |
+| In-browser demo (int8): strict F1, missed characters | 0.9918, 22 | 0.9927, 18 |
+
+- **All of the dev change comes from rule D.** Rule E changes nothing on dev, because dev has no clinical codes. Its only evidence is the owner's note and the regression tests.
+- **No gold span in train or dev starts or ends inside a word**, so rule D cannot cut a correct gold boundary. Rule D only moves an edge between two letters or digits, so it never adds or removes punctuation. Tests cover `Qureshi,`, `(0300 5561239)`, `Ayesha K.`, `LAB/24/00917` and an email followed by a full stop.
+- **Rule E and the rule-cue rule (CLAUDE.md rule 3).** The filter's pattern contains the literal "ICD", which occurs in neither train nor dev. This is allowed, for four reasons:
+  - Rule 3 governs cues that *detect* personal identifiers (`detectors/cues.py`, checked by `tests/test_cues.py`). Its purpose is to stop test-template wording from fitting the detectors to the test sets.
+  - Rule E only *removes* spans.
+  - "ICD" is part of the code's own text, not surrounding context.
+  - It came from the owner's note, not from test data, and the test sets are spent.
+- **Not fixed in v1.1, also seen in the owner's note:**
+  - "Bilal" in the Roman-Urdu line and the Urdu-script name are not detected (task 4.5, idea R14);
+  - numbered labels follow the exact text, so one person written three ways gets three numbers (`docs/REDACTION.md`; linking partial names is idea R3);
+  - the shared boundary trim drops the full stop of a final initial ("Ayesha K." becomes "Ayesha K", against the annotation guide). This has been so since v1.0. Nothing leaks, since the full stop is not PII, and dev has no such name, so it is invisible there. Logged as idea R15.
+- **Later:** putting clinical codes into the generator as text that is not PII, then retraining, is idea R13.
+
+**Reproducing v1.0:** pass `--param word_snap=0 --param code_filter=0` to `privymed-eval`. `privymed-final` pins both rules off, so its configuration stays the Milestone 8 one.
 
 ## 1.0.0, detection model v1.0 (2026-12-06)
 

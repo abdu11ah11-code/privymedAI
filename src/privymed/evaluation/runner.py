@@ -80,7 +80,8 @@ def _llm(**params: float | str) -> Detector:
 def _hybrid(**params: float | str) -> Detector:
     from privymed.hybrid.fusion import HybridDetector
 
-    unknown = set(params) - {"checkpoint", "name_filter", "regex_snap", "regex_add", "backend"}
+    rules = ("name_filter", "regex_snap", "regex_add", "word_snap", "code_filter")
+    unknown = set(params) - {"checkpoint", "backend", *rules}
     if unknown:
         raise ValueError(f"unknown hybrid params: {sorted(unknown)}")
     ckpt = params.get("checkpoint")
@@ -89,6 +90,8 @@ def _hybrid(**params: float | str) -> Detector:
         name_filter=_flag(params.get("name_filter", 1)),
         regex_snap=_flag(params.get("regex_snap", 1)),
         regex_add=_flag(params.get("regex_add", 1)),
+        word_snap=_flag(params.get("word_snap", 1)),
+        code_filter=_flag(params.get("code_filter", 1)),
         backend=str(params.get("backend", "torch")),
     )
 

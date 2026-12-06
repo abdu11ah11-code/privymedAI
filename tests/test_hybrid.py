@@ -71,8 +71,12 @@ def test_output_is_sorted_and_non_overlapping() -> None:
 def test_name_filter_keeps_single_letter_fragments_inside_words() -> None:
     text = "Appointment with Kiani on Monday. Reply Y to confirm."
     model = [s(17, 18, E.STAFF), s(18, 22, E.STAFF), s(40, 41, E.STAFF)]  # "K", "iani", "Y"
-    out = fuse(text, model, [], regex_snap=False, regex_add=False)
+    v10 = {"regex_snap": False, "regex_add": False, "word_snap": False}  # rule A alone
+    out = fuse(text, model, [], **v10)
     assert [text[x.start : x.end] for x in out] == ["K", "iani"]  # only standalone "Y" dropped
+    # Model v1.1 rule D joins the pieces into the whole word.
+    out = fuse(text, model, [], regex_snap=False, regex_add=False)
+    assert [text[x.start : x.end] for x in out] == ["Kiani"]
 
 
 # ------------------------------------------------------------------ M6 review regressions

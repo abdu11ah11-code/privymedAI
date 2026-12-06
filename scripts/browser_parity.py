@@ -49,7 +49,13 @@ def main() -> None:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--variant", choices=sorted(REFERENCES), default="int8")
-    variant = parser.parse_args().variant
+    parser.add_argument(
+        "--reports",
+        default="reports/eval",
+        help="reference report and output dir (model v1.1: reports/eval/v1.1)",
+    )
+    args = parser.parse_args()
+    variant, reports = args.variant, ROOT / args.reports
     reference = REFERENCES[variant]
     from privymed.evaluation.metrics import evaluate
     from privymed.evaluation.predictions import read_predictions
@@ -111,9 +117,7 @@ def main() -> None:
     only_py = sum(len({s.key for s in ref[d.doc_id]} - {s.key for s in js[d.doc_id]}) for d in docs)
     metrics = evaluate(docs, js)
     m = metrics.micro("strict")
-    ref_report = json.loads(
-        (ROOT / "reports/eval" / f"{reference}.json").read_text(encoding="utf-8")
-    )
+    ref_report = json.loads((reports / f"{reference}.json").read_text(encoding="utf-8"))
     report = {
         "split": "dev",
         "git": _git_state(ROOT),
@@ -134,7 +138,7 @@ def main() -> None:
             "gold_chars": ref_report["metrics"]["gold_chars"],
         },
     }  # fmt: skip
-    out = ROOT / f"reports/eval/browser_parity_dev_{variant}.json"
+    out = reports / f"browser_parity_dev_{variant}.json"
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(report, indent=1))
 

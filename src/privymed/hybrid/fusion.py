@@ -17,11 +17,34 @@ C ``regex_add``    Add regex spans of structured types that no model span overla
                    safety net for formats the model missed (0 such misses on dev, so its
                    value must be measured on test-OOD, not assumed).
 
+Model v1.1 (launch plan 1.4; developed on dev only, no test-set numbers):
+
+D ``word_snap``    Expand a model span whose start or end falls inside a word (letters or
+                   digits on both sides) to the whole word. The tokenizer splits words into
+                   pieces ("Lahore" -> "Lah" + "ore", "ji" -> "j" + "i", "V6" -> "V" + "6") and
+                   the model can label the pieces differently, which left "Rubina j" and
+                   "Mayo Hospital Lah" + "ore" in the owner's note
+                   (tests/fixtures/owner_test_note_2026-12-06.txt). No gold span in train
+                   (44,747) or dev (6,835) starts or ends inside a word.
+E ``code_filter``  Drop ID spans shaped like clinical codes: ICD-10 ("E11.9", "ICD-10 E11.9")
+                   and precordial ECG leads ("V4", "V4-V6"). Not personal identifiers. Train
+                   and dev contain no such codes and no gold ID of this shape (0 of 5,616 /
+                   203), so dev cannot measure the rule; the owner's note motivates it.
+                   Rule-cue rule (CLAUDE.md rule 3): the pattern contains the literal "ICD",
+                   which occurs in neither train nor dev. It is allowed because rule 3 governs
+                   cues that *detect* PII (``detectors/cues.py``, linted by tests/test_cues.py)
+                   and exists to stop test-template wording fitting the detectors to the test
+                   sets. This filter only *removes* spans; "ICD" is part of the code's own
+                   text, not surrounding context; it came from the owner's note, not from test
+                   data; and the test sets are spent (launch plan rule 2), so it cannot be
+                   tuned on them. It therefore does not live in ``cues.py``.
+
 Name/role decisions (PATIENT vs STAFF) are left to the model: regex is weaker there.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -40,6 +63,28 @@ MIN_NAME_LETTERS = 2
 
 
 NEIGHBOUR_GAP = 2  # characters; "B. Brown" -> "B" and "Brown" are 2 apart
+# Removes spans, never detects PII: not a rule cue (see rule E above; CLAUDE.md rule 3).
+CLINICAL_CODE = re.compile(
+    r"(?:ICD-?10:?\s*)?[A-Z][0-9]{2}(?:\.[0-9]{1,4})?"  # ICD-10: E11.9, I21.0, ICD-10 E11.9
+    r"|V[1-9]R?(?:\s*-\s*V[1-9]R?)?"  # precordial ECG leads: V4, V4R, V4-V6
+)
+
+
+def snap_to_words(text: str, span: Span) -> Span:
+    """Rule D: extend a span whose edge falls inside a word to the whole word."""
+    start, end = span.start, span.end
+    while start > 0 and text[start - 1].isalnum() and text[start].isalnum():
+        start -= 1
+    while end < len(text) and text[end - 1].isalnum() and text[end].isalnum():
+        end += 1
+    if (start, end) == (span.start, span.end):
+        return span
+    return Span(start=start, end=end, label=span.label, score=span.score, source=span.source)
+
+
+def is_clinical_code(text: str, span: Span) -> bool:
+    """Rule E: an ID span whose text is an ICD-10 code or an ECG lead."""
+    return span.label is E.ID and CLINICAL_CODE.fullmatch(text[span.start : span.end]) is not None
 
 
 def _implausible_standalone_name(text: str, span: Span, model: Sequence[Span]) -> bool:
@@ -90,8 +135,16 @@ def fuse(
     name_filter: bool = True,
     regex_snap: bool = True,
     regex_add: bool = True,
+    word_snap: bool = True,
+    code_filter: bool = True,
 ) -> list[Span]:
-    """Combine model and regex spans for one document (pure function, easy to test)."""
+    """Combine model and regex spans for one document (pure function, easy to test).
+
+    Rules D and E default on (model v1.1); v1.0 (Milestone 8) is ``word_snap=False,
+    code_filter=False``.
+    """
+    if word_snap:
+        model = [snap_to_words(text, m) for m in model]
     out: list[Span] = []
     for m in model:
         if name_filter and _implausible_standalone_name(text, m, model):
@@ -115,6 +168,8 @@ def fuse(
     for s in out:
         if not any(s.overlaps(k) for k in kept):
             kept.append(s)
+    if code_filter:
+        kept = [s for s in kept if not is_clinical_code(text, s)]
     return sorted(kept, key=lambda s: s.start)
 
 
@@ -139,6 +194,8 @@ class HybridDetector(Detector):
         name_filter: bool = True,
         regex_snap: bool = True,
         regex_add: bool = True,
+        word_snap: bool = True,
+        code_filter: bool = True,
         batch_size: int = 32,
         backend: str = "torch",
         threads: int | None = None,
@@ -165,7 +222,13 @@ class HybridDetector(Detector):
             self.model = TransformerDetector(ckpt, batch_size=batch_size)
         self.batch_size = batch_size
         self.regex = RegexDetector()
-        self.rules = {"name_filter": name_filter, "regex_snap": regex_snap, "regex_add": regex_add}
+        self.rules = {
+            "name_filter": name_filter,
+            "regex_snap": regex_snap,
+            "regex_add": regex_add,
+            "word_snap": word_snap,
+            "code_filter": code_filter,
+        }
 
     def _detect(self, text: str) -> list[Span]:
         return self._fuse_one(text, self.model.detect(text))

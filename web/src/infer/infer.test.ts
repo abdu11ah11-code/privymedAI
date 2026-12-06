@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelsToSpans, mergeWindows, nameFilter, trimBoundaries } from "./pipeline";
+import { CLINICAL_CODE, codeFilter, labelsToSpans, mergeWindows, nameFilter, resolveOverlaps, snapToWords, trimBoundaries } from "./pipeline";
 import { MASK_CHAR, mergeSpans, redactText } from "./redact";
 
 describe("trimBoundaries (port of detectors.base.trim_boundaries)", () => {
@@ -62,5 +62,49 @@ describe("redaction (port of redaction.engine, mask/label)", () => {
     expect(mergeSpans([{ start: 5, end: 9, label: "ID" }, { start: 5, end: 17, label: "PHONE" }])).toEqual([
       { start: 5, end: 17, label: "PHONE" },
     ]);
+  });
+});
+
+describe("model v1.1 rules (owner's note, launch plan 1.4)", () => {
+  const text = 'treated at Mayo Hospital Lahore in 2019. leads V4-V6. "Rubina ji ko subah" (ICD-10 E11.9) ref LAB/24/00917';
+  const at = (s: string, label: string, from = 0) => {
+    const start = text.indexOf(s, from);
+    return { start, end: start + s.length, label, score: 1 };
+  };
+  const show = (spans: { start: number; end: number; label: string }[]) => spans.map((s) => [text.slice(s.start, s.end), s.label]);
+  const run = (spans: ReturnType<typeof at>[]) => codeFilter(text, resolveOverlaps(nameFilter(text, spans.map((s) => snapToWords(text, s)))));
+
+  it("snaps a span ending inside a word to the whole word", () => {
+    expect(show(run([at("Rubina j", "PATIENT")]))).toEqual([["Rubina ji", "PATIENT"]]);
+  });
+  it("merges a word split between two labels into the longer span", () => {
+    const lah = text.indexOf("Mayo Hospital Lah");
+    expect(show(run([at("Mayo Hospital Lah", "HOSPITAL"), at("ore", "ADDRESS", lah)]))).toEqual([["Mayo Hospital Lahore", "HOSPITAL"]]);
+  });
+  it("drops ECG leads and ICD-10 codes tagged as ID, keeps real IDs", () => {
+    expect(show(run([at("V4", "ID"), at("V", "ID", text.indexOf("V4-") + 3), at("ICD-10 E11.9", "ID"), at("LAB/24/00917", "ID")]))).toEqual([
+      ["LAB/24/00917", "ID"],
+    ]);
+  });
+  it("matches the Python shapes", () => {
+    for (const v of ["E11.9", "ICD10: E11.9", "V4R", "V1 - V3"]) expect(CLINICAL_CODE.test(v)).toBe(true);
+    for (const v of ["SCH-2024-118392", "MR-123456", "AB1234567"]) expect(CLINICAL_CODE.test(v)).toBe(false);
+  });
+});
+
+describe("rule D never pulls punctuation into a span (same cases as tests/test_model_v11.py)", () => {
+  const cases: [string, string, string][] = [
+    ["Mrs. Qureshi, aged 56", "Qures", "Qureshi"],
+    ["call (0300 5561239) today", "(0300 5561239)", "(0300 5561239)"],
+    ["call (0300 5561239) today", "0300 55612", "0300 5561239"],
+    ["Seen by Ayesha K. today", "Ayesha K.", "Ayesha K."],
+    ["Seen by Ayesha K. today", "Ayesha K", "Ayesha K"],
+    ["Her lab ref is LAB/24/00917.", "LAB/24/009", "LAB/24/00917"],
+    ["Email rubina.qureshi68@example.com.", "rubina.qureshi68@example.co", "rubina.qureshi68@example.com"],
+  ];
+  it.each(cases)("%s: %s -> %s", (text, given, expected) => {
+    const start = text.indexOf(given);
+    const s = snapToWords(text, { start, end: start + given.length, label: "ID" });
+    expect(text.slice(s.start, s.end)).toBe(expected);
   });
 });

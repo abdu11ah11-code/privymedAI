@@ -505,3 +505,30 @@ Exact per-run values are in the report. The LLM had 0 parse failures (test-ID 68
 - Synthetic data only; the test-OOD notes were written by a local LLM in unseen styles, and their gold was reviewed by Claude with a 20-note owner audit (77.7% agreement), not by multiple human annotators.
 - Each latency figure is from one laptop and one session; the scores are deterministic, the timings are not.
 - These results do not show suitability for real clinical data and make no compliance claim.
+
+## E-013 — Detection model v1.1: word snap and clinical-code filter, dataset v1 / dev
+
+- **Date:** 2026-12-06. **Dev only.** The test sets were spent at Milestone 8 (E-012), so **v1.1 has no test-set numbers**, and the E-012 results describe v1.0, not v1.1.
+- **Why:** the owner's synthetic test note (`tests/fixtures/owner_test_note_2026-12-06.txt`) gave `[PATIENT_4]i`, `[HOSPITAL_3][ADDRESS_4]`, `[ID_3]-[ID_4]6` and `([ID_2])` on the v1.0 server app. Running the same file through the Python pipeline reproduces the download byte for byte, so upload, offset conversion and download are not involved. The cause is in the model output: the tokenizer splits words into pieces ("Lah" + "ore", "j" + "i", "V" + "6"), RoBERTa labelled the pieces of one word differently, and nothing made them agree. "ICD-10 E11.9" and "V4" were tagged as ID; train and dev contain no clinical codes at all.
+- **Rules (hybrid, `src/privymed/hybrid/fusion.py`; ported to `web/src/infer/pipeline.ts`):**
+  - **D `word_snap`:** a span edge inside a word (letters or digits on both sides) moves to the word's edge; the existing overlap step then keeps the longer span. No gold span in train (44,747) or dev (6,835) starts or ends inside a word.
+  - **E `code_filter`:** ID spans whose whole text is an ICD-10 code (`E11.9`, `ICD-10 E11.9`) or a precordial ECG lead (`V4`, `V4-V6`) are dropped. No gold ID in train (5,616) or dev (203) has that shape.
+- **Commands:** `uv run privymed-eval --system hybrid --split dev` with `--param word_snap=0 --param code_filter=0` for v1.0, without them for v1.1; `--param backend=onnx` for the server backbone; single-rule ablations with one rule off; `uv run python scripts/browser_parity.py --variant fp32|int8 --reports reports/eval/v1.1` after the matching Python reference runs (`--param backend=onnx|onnx-int8 --param regex_snap=0 --param regex_add=0`). Reports in `reports/eval/v1.1/`.
+
+### Results (dev, 600 documents, 6,835 gold spans, 105,050 gold PII characters)
+
+| System | Strict F1 v1.0 | Strict F1 v1.1 | Missed chars v1.0 | Missed chars v1.1 |
+|---|---|---|---:|---:|
+| Hybrid, PyTorch and ONNX fp32 (identical) | 0.9942 (TP 6,811, FP 55, FN 24) | **0.9961** (TP 6,817, FP 36, FN 18) | 8 | **7** |
+| In-browser fp32 (rule A only in v1.0; A, D, E in v1.1) | 0.9931 | 0.9950 | 13 | 12 |
+| In-browser int8 (the static demo) | 0.9918 | 0.9927 | 22 | 18 |
+
+- **Ablation:** D alone gives the whole change (0.9961); E alone changes nothing (0.9942), because dev has nothing for it to act on. E's evidence is the owner's note and the regression tests (`tests/test_model_v11.py`, `web/src/infer/infer.test.ts`).
+- **Browser port:** fp32 is identical to Python on 600/600 dev documents (0 spans only in either). int8 matches on 571/600 (v1.0: 564/600); the remaining differences are int8 kernel differences between ONNX Runtime and onnxruntime-web, as in E-011.
+- **Owner's note after v1.1:** "Rubina ji", "Mayo Hospital Lahore" (as one HOSPITAL), "V4-V6" and "ICD-10 E11.9" come out right. Still missed: "Bilal" in the Roman-Urdu line and the Urdu-script name (task 4.5, idea R14).
+
+### Limits
+
+- Dev was seen during development of v1.0 and v1.1. The dev gain is a check that the rules do no harm, not an unbiased estimate.
+- Rule E is a shape filter. A real identifier shaped like an ICD-10 code (a letter and two digits) would be dropped. None exists in train or dev, but other hospitals' formats are unknown. A learned fix is idea R13.
+- No test-set result exists for v1.1, and none will: the next accuracy claim needs a new evaluation set (task 3.8).
