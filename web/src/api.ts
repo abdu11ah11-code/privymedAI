@@ -11,6 +11,8 @@ export interface SystemInfo {
 }
 
 export interface SystemsResponse {
+  release: string;
+  model_version: string; // detection release (docs/RELEASES.md)
   default: string;
   systems: SystemInfo[];
   modes: Mode[];
@@ -51,6 +53,7 @@ export interface RedactResponse {
   timing_ms: { detect: number; redact: number };
   reviewed?: boolean;
   policy_applied?: boolean;
+  model_version?: string; // detection release that produced the result
 }
 
 // CSRF token of the current session: memory only (never localStorage), sent on every

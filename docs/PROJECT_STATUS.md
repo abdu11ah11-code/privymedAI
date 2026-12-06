@@ -63,7 +63,7 @@ Binding plan from 2026-12-06: [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). P
 - Ages > 89 are not annotated (out of schema).
 
 ## Tests
-- 942 passed, 3 skipped (Python); 34 passed (frontend, vitest) (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
+- 945 passed, 3 skipped (Python); 34 passed (frontend, vitest) (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
 
 ## Model status
 - Regex, Presidio, 9 transformer checkpoints and the Qwen LLM and the hybrid developed on dev only; the six pre-registered systems were evaluated once on both test sets at Milestone 8 (E-012). Checkpoints in `models/` (git-ignored; reproducible with `bash scripts/run_m4_grid.sh`). The test sets must not be used again for development.
@@ -72,6 +72,6 @@ Binding plan from 2026-12-06: [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). P
 - Static Space (in-browser inference) and public model repo live (Milestone 11, `docs/DEPLOY.md`); a full run in a real browser is NOT VERIFIED until the owner checks it.
 
 ## Next task
-- Launch plan Phase 2 (research release), see [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). Phase 1 task 1.4 (detection release v1.1, dev only) is still open and may run alongside Phase 2. Task 1.5 done: dataset uploads are off in hospital deployments (`PRIVYMED_UPLOADS=0`, set in the Dockerfile).
+- Launch plan Phase 2 (research release), see [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). Phase 1 task 1.4 (detection release v1.1, dev only) is still open and may run alongside Phase 2. Task 1.5 done: dataset uploads are off in hospital deployments (`PRIVYMED_UPLOADS=0`, set in the Dockerfile). Task 2.4 done: release 1.0.0, detection model v1.0 (= the Milestone 8 systems), shown in the API and UI; release notes in `docs/RELEASES.md`.
 - Optional: a screen-reader and real-device check by the owner.
 - Static Space rebuilt from `09fe138` on 2026-12-06 (Space commit `0ef2503`), with review and correction and the Phase 7 fixes; a full in-browser run is still NOT VERIFIED.

@@ -6,6 +6,7 @@
 import type { Example, RedactBody, RedactResponse, SystemsResponse } from "../api";
 import { BrowserDetector, type ModelFiles } from "../infer/pipeline";
 import { redactText } from "../infer/redact";
+import { MODEL_VERSION, RELEASE } from "../version";
 import examplesJson from "./examples.json";
 
 const MODEL_BASE =
@@ -85,6 +86,8 @@ function loadDetector(): Promise<BrowserDetector> {
 
 export async function getSystems(): Promise<SystemsResponse> {
   return {
+    release: RELEASE,
+    model_version: MODEL_VERSION,
     default: "browser",
     systems: [
       {
@@ -126,5 +129,6 @@ export async function redact(body: RedactBody): Promise<RedactResponse> {
     counts: r.counts,
     timing_ms: { detect: Math.round(t1 - t0), redact: Math.round(t2 - t1) },
     reviewed: body.spans !== undefined,
+    model_version: MODEL_VERSION,
   };
 }
