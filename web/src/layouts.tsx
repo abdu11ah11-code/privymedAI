@@ -30,8 +30,6 @@ export function PublicLayout() {
     ["/?s=product", "Product"],
     ["/?s=how", "How it works"],
     ["/?s=technology", "Technology"],
-    ["/security", "Security & Privacy"],
-    ["/datasets", "Datasets"],
     ["/docs", "Documentation"],
     ["/demo", "Demo"],
   ];
@@ -39,7 +37,7 @@ export function PublicLayout() {
     <>
       <a className="skip" href="#main">Skip to content</a>
       <div className="notice-bar">
-        Research prototype for <strong>synthetic</strong> clinical-style text. Do not enter real patient data. No regulatory compliance is claimed.
+        Research prototype · synthetic clinical-style text only · no regulatory compliance claimed
       </div>
       <header className="pub-header">
         <nav className={`pub-nav${open ? " open" : ""}`} aria-label="Main">
@@ -62,7 +60,7 @@ export function PublicLayout() {
             ) : (
               <Link className="btn btn-quiet" to="/signin">Sign in</Link>
             )}
-            <Link className="btn btn-primary" to="/apply">Request institutional access</Link>
+            <Link className="btn btn-primary" to="/apply">Request access</Link>
           </div>
         </nav>
       </header>
@@ -82,16 +80,17 @@ function Footer() {
           <div>
             <Logo />
             <p style={{ marginTop: 12, maxWidth: 340 }}>
-              A research prototype that detects and redacts personal information in synthetic clinical-style text.
-              Every reported number is reproducible from the public repository.
+              Detects and redacts personal information in clinical-style text. An open-source research prototype; every
+              reported number is reproducible from the public repository.
             </p>
           </div>
           <div>
             <h4>Product</h4>
             <ul>
-              <li><Link to="/?s=product">Capabilities</Link></li>
               <li><Link to="/?s=how">How it works</Link></li>
+              <li><Link to="/?s=technology">Technology</Link></li>
               <li><Link to="/demo">Demo</Link></li>
+              <li><Link to="/datasets">Synthetic datasets</Link></li>
               <li><Link to="/apply">Institutional access</Link></li>
             </ul>
           </div>
@@ -99,7 +98,8 @@ function Footer() {
             <h4>Resources</h4>
             <ul>
               <li><Link to="/docs">Documentation</Link></li>
-              <li><Link to="/security">Security &amp; Privacy</Link></li>
+              <li><Link to="/security">Security &amp; privacy</Link></li>
+              <li><a href={`${REPO}/blob/main/docs/REPORT.md`} target="_blank" rel="noreferrer noopener">Results report</a></li>
               <li><a href={REPO} target="_blank" rel="noreferrer noopener">Source code</a></li>
               <li><a href={`${REPO}/issues`} target="_blank" rel="noreferrer noopener">Contact / report a problem</a></li>
             </ul>
@@ -113,7 +113,7 @@ function Footer() {
             </ul>
           </div>
         </div>
-        <p>© 2026 PrivyMed research prototype · MIT licence · Not a medical device · No certification or compliance is claimed.</p>
+        <p>© 2026 PrivyMed · MIT licence · A research prototype for synthetic data: not a medical device, and no certification or compliance is claimed.</p>
       </div>
     </footer>
   );

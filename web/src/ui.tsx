@@ -145,11 +145,10 @@ export function Logo() {
   return (
     <span className="brand">
       <span className="brand-mark" aria-hidden>
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-          <rect x="2" y="3" width="14" height="1.8" rx="0.9" fill="#c7d2e3" />
-          <rect x="2" y="8.1" width="3.5" height="1.8" rx="0.9" fill="#c7d2e3" />
-          <rect x="7" y="7" width="9" height="4" rx="1" fill="#8ab4f8" />
-          <rect x="2" y="13.2" width="9" height="1.8" rx="0.9" fill="#c7d2e3" />
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M10 1.8 3.2 4.4v5.1c0 4.2 2.9 7.6 6.8 8.7 3.9-1.1 6.8-4.5 6.8-8.7V4.4L10 1.8Z" fill="#8ab4f8" />
+          <rect x="8.6" y="5.6" width="2.8" height="8.4" rx="0.7" fill="#0f2744" />
+          <rect x="5.8" y="8.4" width="8.4" height="2.8" rx="0.7" fill="#0f2744" />
         </svg>
       </span>
       PrivyMed
