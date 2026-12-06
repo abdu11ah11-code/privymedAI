@@ -1,6 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-06 (end of Milestone 12)_
+_Last updated: 2026-12-06 (launch plan adopted; Phase 2 current)_
+
+Binding plan from 2026-12-06: [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). PrivyMed is now a business; phases, gates and open tasks live there.
 
 ## Environment
 - Windows 11 Pro · Ryzen 7 170 (8C/16T) · 15.3 GB RAM · RTX 4050 Laptop 6 GB (driver 591.62, CUDA 13.1 capable) · 145 GB free
@@ -61,7 +63,7 @@ _Last updated: 2026-12-06 (end of Milestone 12)_
 - Ages > 89 are not annotated (out of schema).
 
 ## Tests
-- 813 passed, 3 skipped (Python); 15 passed (frontend, vitest) (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
+- 928 passed, 3 skipped (Python); 34 passed (frontend, vitest) (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
 
 ## Model status
 - Regex, Presidio, 9 transformer checkpoints and the Qwen LLM and the hybrid developed on dev only; the six pre-registered systems were evaluated once on both test sets at Milestone 8 (E-012). Checkpoints in `models/` (git-ignored; reproducible with `bash scripts/run_m4_grid.sh`). The test sets must not be used again for development.
@@ -70,5 +72,6 @@ _Last updated: 2026-12-06 (end of Milestone 12)_
 - Static Space (in-browser inference) and public model repo live (Milestone 11, `docs/DEPLOY.md`); a full run in a real browser is NOT VERIFIED until the owner checks it.
 
 ## Next task
-- All roadmap milestones are done. Optional: a screen-reader and real-device check by the owner.
+- Launch plan Phase 2 (research release), see [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). Phase 1 tasks 1.4 (detection release v1.1, dev only) and 1.5 (setting to disable dataset uploads) are still open and may run alongside Phase 2.
+- Optional: a screen-reader and real-device check by the owner.
 - Static Space rebuilt from `09fe138` on 2026-12-06 (Space commit `0ef2503`), with review and correction and the Phase 7 fixes; a full in-browser run is still NOT VERIFIED.
