@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 ### Added — accessibility and layout QA (redesign Phase 7)
+- Live on the static Space (rebuilt from `09fe138`, Space commit `0ef2503`).
 - `web/scripts/a11y.mjs`: axe-core (WCAG A/AA) and overflow scan at three widths, light and dark (coverage in `docs/WEB.md`). Result (`reports/ui/a11y_server.json`): 174 scans, 0 errors, 0 violations, 0 overflow, after three fixes.
 - Fixed: links inside running text are underlined (they were told apart by colour only); scrollable example documents are keyboard-focusable; the 404 page has a heading.
 - Review tool: missed entities can be added by typing the text (keyboard path; whole-word matches only); review messages go to a live region that is always present; the out-of-date Redacted panel is marked with a dashed border instead of being dimmed.
