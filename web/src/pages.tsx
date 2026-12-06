@@ -36,8 +36,7 @@ const SECURITY: Array<[string, string, Status]> = [
   ["Audit log", "Redactions and admin actions recorded as counts and fixed action names only.", "implemented"],
   ["Policy enforcement", "Entity types, mode and system set by the institute; the policy cannot switch names off (a reviewer can still remove a detected name during review).", "implemented"],
   ["Multi-factor authentication / SSO", "Not available.", "planned"],
-  ["Data retention controls", "Not needed today because nothing is retained; configurable retention would be required for a review queue.", "planned"],
-  ["Compliance certification", "None. PrivyMed makes no HIPAA, GDPR or other compliance claim.", "planned"],
+  ["Data retention", "Redacted text is never retained. Uploaded dataset files are kept until an owner or administrator deletes them; there is no automatic retention period.", "implemented"],
 ];
 
 function SecurityList() {

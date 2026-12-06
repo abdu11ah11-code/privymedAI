@@ -1,0 +1,65 @@
+# PrivyMed launch plan (agent instructions)
+
+Source: "PrivyMed: Market Readiness and Launch Plan", 2026-12-06. This file is binding for coding work in this repository.
+
+**Goal (owner decision 2026-12-06): PrivyMed becomes a business.** Current phase: **2 (research release)**. Gate 1 passed 2026-12-06.
+
+## Rules
+
+1. **Work in phase order.** Do not start a task from a later phase until the gate before it is marked passed in this file by the owner. Open tasks of an earlier phase may continue. If asked to do out-of-phase work, say which phase it belongs to and ask the owner to confirm.
+2. **The test sets are spent.** Milestone 8 (E-012) has run. Never run test-ID or test-OOD again (CLAUDE.md rule 3). Any change to detectors, rules, prompts or checkpoints is a new versioned release, developed and evaluated on dev only. An accuracy claim for a new release needs a new evaluation set (task 3.8).
+3. **No features outside this plan.** If an idea comes up, add it to `plans/IDEAS.md`, do not build it.
+4. **Owner tasks are not yours.** Tasks marked OWNER need the owner (meetings, lawyer, decisions). You may prepare material for them when asked, but never mark them done.
+5. **Claims.** Never claim compliance, certification, anonymisation or perfect accuracy (for example "HIPAA compliant", "GDPR compliant", "anonymised data", "certified", "100% accurate"). Disclaimers that deny these claims are allowed and should stay ("not a certified de-identification tool", "no compliance claim", "de-identification is not anonymisation"). Allowed positive wording: "detects and redacts personal identifiers in clinical text", "runs fully inside your network", "redaction stores no document text", "measured accuracy X on a published synthetic benchmark".
+6. **Each task:** tests pass, docs updated, show the diff and wait for approval before committing, then tick the box here in the same commit.
+
+## Phase 1: Evidence - DONE except 1.4 and 1.5 (both may run during Phase 2)
+
+- [x] 1.1 test-OOD gold review. Done differently from the plan: gold reviewed by Claude under the OOD.md protocol; owner checked a random 20 notes, agreement 77.7%. Disclosed in README and docs/REPORT.md
+- [x] 1.2 test-OOD frozen (201 notes, `data/manifests/ood_v1.json`)
+- [x] 1.3 Milestone 8 final run (E-012, `reports/eval/final/m8_final.json`, commit `284dc24`) with the sensitivity analysis; results in README and docs/REPORT.md
+- [ ] 1.4 Release v1.1 of the detection pipeline (dev only, never test):
+  - spans ending mid-token ("V4-V6" -> "[ID_3]-[ID_4]6", "Rubina ji" -> "[PATIENT_4]i"): snap to whole words
+  - spans including whitespace ("Mayo Hospital Lahore" -> "[HOSPITAL_3][ADDRESS_4]")
+  - clinical codes redacted as ID (ICD-10 "E11.9", ECG leads "V4", "V6")
+  - document the indexed-label limit (one person can get several numbers), or link partial names (idea R3)
+  - add the cases above as regression tests; report dev results as v1.1 in docs/EXPERIMENTS.md
+- [ ] 1.5 Setting to disable dataset uploads; documented as off for institute deployments. OWNER decision still open: do uploads stay in hospital deployments at all?
+
+**Gate 1:** Milestone 8 results published. [x] passed 2026-12-06 (owner)
+
+## Phase 2: Research release (target Dec 2026 to Feb 2027) - CURRENT
+
+- [x] 2.0 Bring the docs in line: ROADMAP.md row 2b (frozen), PROJECT_STATUS "Next task" and test counts, a link from both to this plan
+- [ ] 2.1 Two-page security and privacy summary (`docs/SECURITY_SUMMARY.md`) for a hospital IT head and ethics committee, from README, docs/WEB.md and docs/THREAT_MODEL.md. Must state plainly: what is stored (redaction: nothing; uploaded synthetic datasets: yes), what is not implemented (MFA, SSO, email, penetration test), the measured accuracy with its limits, and the review method of test-OOD
+- [ ] 2.2 Public release: rebuild the Hugging Face Space with the new landing page; all wording follows rule 5. OWNER: one full run of the Space in a real browser
+- [ ] 2.3 Performance benchmark on a typical CPU-only server (no GPU): notes per hour and memory for the hybrid. The laptop timings in E-012 are not enough for a hospital IT head
+- [ ] 2.4 Versioning: model and release version shown in the UI and API; release notes per version; v1.0 = the Milestone 8 systems
+- [ ] 2.5 Product decision (OWNER, agent prepares the comparison): which model the product ships. DeBERTa beats the hybrid on both test sets (test-OOD missed characters 1.0% vs 1.2%) but is slower and larger. Needs a DeBERTa ONNX export and the 2.3 benchmark (idea R4)
+- [ ] 2.6 Pilot pack (agent drafts, owner edits): one-page product sheet, pilot proposal (scope, duration, what the hospital provides, what PrivyMed provides, success criteria), and a demo script using synthetic notes only
+- [ ] 2.7 OWNER: lawyer (company registration with SECP, terms, privacy policy, data processing agreement, pilot agreement, liability and insurance)
+- [ ] 2.8 OWNER: list five teaching hospitals or research offices; get one pilot meeting
+
+**Gate 2 (owner marks):** one pilot agreement signed. [ ] passed
+
+## Phase 3: Paid pilot (target Mar to Jun 2027)
+
+- [ ] 3.1 On-premises package: one-command install (Docker), offline operation, update package, admin guide
+- [ ] 3.2 Batch processing: many documents per job, progress, retry, per-job report (counts only)
+- [ ] 3.3 Review workflow for batches: in-session review and correction already exists (plan 004); add a review queue, reviewer sign-off and a release certificate (model version, policy, reviewer, counts, date)
+- [ ] 3.4 Consistent surrogates per patient across a job, and date shifting that keeps intervals
+- [ ] 3.5 Input formats needed by the pilot hospital (decide with the owner: PDF, DOCX, CSV, HL7/FHIR, OCR)
+- [ ] 3.6 Encryption at rest for stored files, backups with a tested restore, malware scanning for uploads
+- [ ] 3.7 OWNER: external penetration test; agent fixes its findings
+- [ ] 3.8 Validation on the hospital's real notes, on their premises, under the agreement, with human annotators; validation report. This is the new evaluation set for any accuracy claim after v1.0
+
+**Gate 3 (owner marks):** works on real notes, one reference customer. [ ] passed
+
+## Phase 4: Commercial launch (target from Jul 2027)
+
+- [ ] 4.1 SSO (Azure AD / Google Workspace) and MFA
+- [ ] 4.2 Licence keys for on-premises installs
+- [ ] 4.3 Monitoring, alerts, status page, incident response plan, support process
+- [ ] 4.4 Versioned public API with keys and documentation
+- [ ] 4.5 Urdu-script and Roman-Urdu name detection (ideas R1; new evaluation set first)
+- [ ] 4.6 OWNER: pricing, sales material, 2 or 3 references

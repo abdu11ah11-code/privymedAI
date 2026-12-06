@@ -11,6 +11,17 @@ PrivyMed is a research prototype for de-identifying **synthetic** clinical-style
 5. **No compliance claims** (HIPAA, GDPR, clinical certification).
 6. Never commit secrets, generated datasets, or model weights (see `.gitignore`).
 
+## Binding plan: plans/LAUNCH_PLAN.md
+
+All work follows `plans/LAUNCH_PLAN.md`. Read it at session start.
+
+- **Phase order and gates.** Only tasks in the current phase; a later phase starts only after the owner marks its gate passed. Out-of-phase requests: name the phase and ask the owner.
+- **Test sets are spent.** Milestone 8 (E-012) has run; never run test-ID or test-OOD again. Any change to detectors, rules, prompts or checkpoints is a new versioned release, developed and evaluated on dev only. An accuracy claim for a new release needs a new evaluation set (task 3.8).
+- **No features outside the plan.** New ideas go to `plans/IDEAS.md`, not into code.
+- **OWNER tasks** are the owner's: prepare material when asked, never mark them done.
+- **Claims.** Never claim compliance, certification, anonymisation or perfect accuracy ("HIPAA compliant", "GDPR compliant", "anonymised data", "certified", "100% accurate") in code, docs, UI or the website. Disclaimers that deny these claims stay ("not a certified de-identification tool", "no compliance claim", "de-identification is not anonymisation"). Allowed positive wording is listed in the plan's rule 5.
+- **Each task:** tests pass, docs updated, show the diff, wait for approval, then commit and tick the box in the plan in the same commit.
+
 ## Architecture invariants
 
 - Character-offset `Span`s (`src/privymed/schema.py`) are the single source of truth for gold and predictions. BIO tags are derived only for transformer training.
