@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-12-06 (detection model v1.0)
+
+### Added — versioning (launch plan 2.4)
+- Release `1.0.0` and detection model `v1.0` (= the Milestone 8 systems). Single source `src/privymed/release.py`, repeated in `web/src/version.ts`; shown in `/api/health`, `/api/systems`, `model_version` on every redaction result, and the website and workspace footers (the static demo says "in-browser int8 variant"). Release notes per version in `docs/RELEASES.md`. `tests/test_release.py` checks that every copy agrees and that release notes exist for the current versions.
+
 ### Added — setting to turn dataset uploads off (launch plan 1.5)
 - Owner decision: uploads are off in hospital deployments; the dataset library is for synthetic data on the demo only. The Dockerfile (on-premises install) sets `PRIVYMED_UPLOADS=0`.
 - `PRIVYMED_UPLOADS` = `0`, `false`, `off` or `no` (any case): creating datasets and uploading files answer 403; `/api/me` reports `uploads`; the UI hides Upload dataset and Add files and the upload page explains why. Existing datasets and files stay browsable, downloadable and deletable. Documented in `docs/DEPLOY.md`, `docs/WEB.md`, `docs/THREAT_MODEL.md`. Tests: `test_uploads_can_be_turned_off`, `test_uploads_off_values`, `test_uploads_on_values`, `test_dockerfile_turns_uploads_off`; checked in headless Edge with uploads off.

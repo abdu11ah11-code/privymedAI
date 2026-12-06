@@ -35,7 +35,6 @@ import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, MutableMapping
 from contextlib import asynccontextmanager
-from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Literal
 
@@ -51,6 +50,7 @@ from privymed.config import find_repo_root
 from privymed.detectors.base import Detector
 from privymed.logging_utils import get_logger
 from privymed.redaction import Mode, Redactor
+from privymed.release import MODEL_VERSION, RELEASE
 from privymed.schema import EntityType, Span, validate_spans_against_text
 
 log = get_logger(__name__)
@@ -299,6 +299,7 @@ class RedactResponse(BaseModel):
     timing_ms: dict[str, float]
     policy_applied: bool = False  # True when a signed-in institute policy decided the result
     reviewed: bool = False  # True when the request supplied reviewed spans (plan 004)
+    model_version: str = MODEL_VERSION  # detection release that produced the result (plan 2.4)
 
 
 def _reviewed_spans(text: str, spans: list[SpanIn]) -> list[Span]:
@@ -334,7 +335,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="PrivyMed",
-    version=version("privymed"),
+    version=RELEASE,
     lifespan=lifespan,
     docs_url=None,  # Swagger UI loads third-party scripts; the schema stays available
     redoc_url=None,
@@ -364,7 +365,8 @@ async def validation_error(_request: Request, exc: RequestValidationError) -> JS
 def health() -> dict[str, Any]:
     return {
         "status": "ok",
-        "version": version("privymed"),
+        "version": RELEASE,
+        "model_version": MODEL_VERSION,
         "systems": {n: {"available": available(n), "loaded": n in _detectors} for n in SYSTEMS},
     }
 
@@ -372,6 +374,8 @@ def health() -> dict[str, Any]:
 @app.get("/api/systems")
 def systems() -> dict[str, Any]:
     return {
+        "release": RELEASE,
+        "model_version": MODEL_VERSION,
         "default": DEFAULT_SYSTEM,
         "systems": [
             {

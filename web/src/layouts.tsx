@@ -25,6 +25,7 @@ import { ChangePassword } from "./Account";
 import { useAuth } from "./auth";
 import { IS_STATIC } from "./backend";
 import { Alert, Logo } from "./ui";
+import { MODEL_VERSION, RELEASE } from "./version";
 
 export const REPO = "https://github.com/abdu11ah11-code/privymedAI";
 
@@ -123,6 +124,10 @@ function Footer() {
             </ul>
           </div>
         </div>
+        <p>
+          PrivyMed {RELEASE} · detection model v{MODEL_VERSION}{IS_STATIC ? " (in-browser int8 variant)" : ""} ·{" "}
+          <a href={`${REPO}/blob/main/docs/RELEASES.md`}>Release notes</a>
+        </p>
         <p>© 2026 PrivyMed · MIT licence · A research prototype for synthetic data: not a medical device, and no certification or compliance is claimed.</p>
       </div>
     </footer>
@@ -252,6 +257,7 @@ export function WorkspaceLayout() {
             <LogOut size={14} aria-hidden /> Sign out
           </button>
         </div>
+        <p className="ws-version">PrivyMed {RELEASE} · detection model v{MODEL_VERSION}</p>
       </aside>
       <div className="ws-main">
         <header className="ws-top">
