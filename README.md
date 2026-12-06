@@ -1,12 +1,44 @@
 # PrivyMed
 
-**Detecting and redacting personal information in clinical-style text — a reproducible comparison of rules, Microsoft Presidio, a fine-tuned transformer, a local LLM, and a hybrid system.**
+**Detecting and redacting personal information in clinical-style text: a reproducible comparison of rules, Microsoft Presidio, fine-tuned transformers, a local LLM and a hybrid system.**
 
 > ⚠️ **Research and educational prototype.** All data is synthetic. PrivyMed is not a certified clinical privacy product, makes no HIPAA/GDPR compliance claims, and automatic detection can miss sensitive information.
 
-## Status
+- **Live demo (in-browser inference; RoBERTa int8 + one rule, E-011):** https://huggingface.co/spaces/faceabdu11aahh/privymed. A full run in a real browser is NOT VERIFIED, and the Space predates the final results.
+- **Model (ONNX fp32 + int8):** https://huggingface.co/faceabdu11aahh/privymed-roberta-onnx
+- **Full results report:** [docs/REPORT.md](docs/REPORT.md)
 
-Milestone 1 (foundation) in progress. No models trained and no results measured yet — see [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+![Server web app demo: a synthetic discharge summary with the entities detected by the hybrid system](docs/screenshots/demo.png)
+
+## Final results (Milestone 8, one run on frozen test sets)
+
+Six systems, chosen on the dev split before any test data was read, scored once on two frozen test sets ([E-012](docs/EXPERIMENTS.md), `reports/eval/final/m8_final.json`). Strict micro F1 (exact boundaries and type) with 95% document-bootstrap intervals.
+
+| System | test-ID strict F1 [95% CI] | test-OOD strict F1 [95% CI] | PII characters missed, test-OOD |
+|---|---|---|---:|
+| Regex rules | 0.9071 [0.9023, 0.9121] | 0.5127 [0.4915, 0.5365] | 53.6% |
+| Microsoft Presidio | 0.6793 [0.6733, 0.6855] | 0.5305 [0.5047, 0.5566] | 18.0% |
+| RoBERTa-base (fine-tuned) | 0.9850 [0.9824, 0.9874] | 0.8074 [0.7843, 0.8299] | 1.3% |
+| **DeBERTa-v3-base (fine-tuned)** | **0.9952 [0.9940, 0.9963]** | **0.8515 [0.8312, 0.8704]** | **1.0%** |
+| Qwen 3.5 4B, local LLM (few-shot) | 0.9301 [0.9251, 0.9346] | 0.8200 [0.7987, 0.8404] | 5.9% |
+| Hybrid: RoBERTa + 3 rules | 0.9890 [0.9871, 0.9909] | 0.8318 [0.8087, 0.8540] | 1.2% |
+
+- **test-ID** (1,000 notes): template families never seen in training, in formats that occur in training.
+- **test-OOD** (201 notes): written by a local LLM in unseen styles. Gold labels reviewed by Claude (Anthropic) under the documented protocol ([docs/OOD.md](docs/OOD.md)); a random sample of 20 notes checked by the owner, agreement 77.7%.
+- **Hybrid backbone:** scored with the PyTorch RoBERTa. The web app runs the same checkpoint in ONNX, which matched PyTorch on all 600 dev notes (E-010); ONNX was not run on test.
+- **What it shows:** fine-tuned transformers are near-perfect in format but lose 14–18 F1 points on unseen styles. Rules collapse out of format. The LLM generalises best relative to its in-format score but misses the most characters among the learned systems. A pre-registered sensitivity analysis over three versions of the test-OOD gold left the ranking unchanged except for one swap whose confidence interval includes 0.
+
+## What is in the repository
+
+| Part | Where | Notes |
+|---|---|---|
+| Span schema and detector contract | `src/privymed/schema.py`, `detectors/base.py` | Character-offset spans are the single source of truth |
+| Synthetic data engine | `data_generation/` | 29 template families, Pakistani + international entities, splits by family ([ADR-003](docs/ARCHITECTURE.md)) |
+| Evaluator | `evaluation/` | Strict / boundary / partial / overlap matching, leak rate, bootstrap CIs ([docs/EVALUATION.md](docs/EVALUATION.md)) |
+| Systems | `detectors/`, `llm/`, `hybrid/` | Regex, Presidio, token classifiers, Ollama LLM, hybrid |
+| Redaction | `redaction/` | Mask, label or realistic-surrogate output; text outside spans kept byte for byte ([docs/REDACTION.md](docs/REDACTION.md)) |
+| ONNX | `onnx/` | fp32 identical to PyTorch on dev; int8 4x smaller ([docs/ONNX.md](docs/ONNX.md)) |
+| Web app | `api/`, `web/` | FastAPI + React, institute accounts and roles, no request text logged ([docs/WEB.md](docs/WEB.md)) |
 
 ## Entity schema
 
@@ -22,22 +54,27 @@ Milestone 1 (foundation) in progress. No models trained and no results measured 
 | ADDRESS | Street addresses and locations |
 | HOSPITAL | Hospitals, clinics, labs |
 
-## Quick start (development)
+## Reproduce
+
+Windows 11, Python 3.12 via [uv](https://docs.astral.sh/uv/), a 6 GB NVIDIA GPU for training.
 
 ```powershell
-uv sync                 # create .venv and install dependencies
-uv run pytest           # run tests
-uv run ruff check .     # lint
-uv run mypy             # type-check
+uv sync                                                  # install
+uv run privymed-generate --config configs/data_v1.yaml   # synthetic dataset v1 (byte-identical)
+uv run privymed-eval --system regex --split dev          # any system on dev
+bash scripts/run_m4_grid.sh                              # train the 9 transformer runs
+uv run privymed-serve                                    # web app (see docs/WEB.md)
+uv run pytest; uv run ruff check .; uv run mypy          # checks
 ```
+
+The test sets are sealed: the evaluation runner refuses them without `--final`, and the one-time final run (`privymed-final`) has already been done.
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Experiments log](docs/EXPERIMENTS.md)
-- [Project status](docs/PROJECT_STATUS.md)
-- [Changelog](CHANGELOG.md)
+- [Results report](docs/REPORT.md) · [Experiments log](docs/EXPERIMENTS.md) · [Evaluation protocol](docs/EVALUATION.md)
+- [Architecture and decisions](docs/ARCHITECTURE.md) · [Annotation guide](docs/ANNOTATION_GUIDE.md) · [test-OOD set](docs/OOD.md)
+- [Web app](docs/WEB.md) · [Threat model](docs/THREAT_MODEL.md) · [Deployment](docs/DEPLOY.md)
+- [Roadmap](docs/ROADMAP.md) · [Project status](docs/PROJECT_STATUS.md) · [Changelog](CHANGELOG.md)
 
 ## License
 

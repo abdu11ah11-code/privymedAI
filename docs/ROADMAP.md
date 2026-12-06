@@ -17,7 +17,7 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 | 9 | ONNX optimisation | DONE | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
 | 10 | Web application | DONE | FastAPI + React features working; API tests; no input logging |
 | 11 | Deployment | DONE (static Space + model repo; browser run awaiting the owner's check) | Live HF Space verified; model on HF Hub; health check; disclaimer |
-| 12 | Portfolio completion | NOT STARTED | README, report, screenshots, resume bullets, interview prep — every number traceable to a results file |
+| 12 | Portfolio completion | DONE (README, docs/REPORT.md, docs/PORTFOLIO.md, screenshots) | README, report, screenshots, resume bullets, interview prep — every number traceable to a results file |
 
 ## Milestone 1 tasks
 
