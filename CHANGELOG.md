@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed — public landing page redesign
+- New landing page (`web/src/Landing.tsx`) to the owner's brief: hero with a real hybrid output on an invented note, the problem (regex vs hybrid on the same sentence), five steps, technology table from the final run, two real screenshots of the app, security and its limits, and a closing call to action.
+- Simpler navigation (Product, How it works, Technology, Documentation, Demo), a quieter notice bar, new footer, shield logo.
+- `tests/test_landing_numbers.py` checks every final-result number on the page against `m8_final.json`.
+- Checked on screenshots at 1440/834/390 px in light and dark mode (two review passes; fixed blank screenshots, header colour, invisible step numbers in dark mode, product screenshots too small, cramped mobile footer).
+- Independent review: 0 critical, 0 high, 3 medium (in-browser demo claim false on the server build; audit covers signed-in redactions only; the review screenshot showed a patient name un-redacted), 7 low; fixed, except screenshots load eagerly (kept so they appear in captures) and re-clicking the same section link does not scroll (pre-existing). The Security page now also says a reviewer can remove a detected name during review, so the policy cannot guarantee names are always redacted.
+- Accessibility scan re-run after the redesign: 174 scans, 0 errors, 0 violations, 0 overflow.
+
 ### Added — accessibility and layout QA (redesign Phase 7)
 - Live on the static Space (rebuilt from `09fe138`, Space commit `0ef2503`).
 - `web/scripts/a11y.mjs`: axe-core (WCAG A/AA) and overflow scan at three widths, light and dark (coverage in `docs/WEB.md`). Result (`reports/ui/a11y_server.json`): 174 scans, 0 errors, 0 violations, 0 overflow, after three fixes.

@@ -1,68 +1,19 @@
 // Pages. Every capability is labelled Implemented / Planned; every number comes from a
 // committed evaluation report (docs/EXPERIMENTS.md) — nothing here is invented.
-import { ArrowRight, ClipboardCheck, Download, FileSearch, FileText, Lock, ScanSearch, ShieldCheck, Users } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useMemo } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { FileSearch, Lock, ShieldCheck } from "lucide-react";
+import { type CSSProperties } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { AuditPage, ChangePassword, PolicyPage, PolicyView, SignIn, UsersPage } from "./Account";
 import { useAuth } from "./auth";
 import { IS_STATIC } from "./backend";
 import { REPO } from "./layouts";
-import { segments } from "./offsets";
 import RedactTool, { LABELS } from "./RedactTool";
 import { useTotals } from "./totals";
 import { Alert, Empty, PageHead, Panel, Skeleton, StatusTag, type Status } from "./ui";
 
 export { Overview } from "./Overview";
 
-// ------------------------------------------------------------------ public: home
-const PREVIEW = "Pt Ayesha Khan (DOB 14/08/1979) seen at Margalla Teaching Hospital by Dr. Imran Malik. Follow-up on 16 March 2025; call 0321-7784512.";
-const PREVIEW_SPANS: Array<[string, string]> = [
-  ["Ayesha Khan", "PATIENT"], ["14/08/1979", "DATE"], ["Margalla Teaching Hospital", "HOSPITAL"],
-  ["Imran Malik", "STAFF"], ["16 March 2025", "DATE"], ["0321-7784512", "PHONE"],
-];
-
-function Preview() {
-  const spans = useMemo(() => PREVIEW_SPANS.map(([s, label]) => {
-    const start = PREVIEW.indexOf(s);
-    return { start, end: start + s.length, label };
-  }), []);
-  const redacted = useMemo(() => {
-    let out = PREVIEW;
-    for (const [s, label] of [...PREVIEW_SPANS].reverse()) out = out.replace(s, `[${label}]`);
-    return out;
-  }, []);
-  return (
-    <div className="card" aria-label="Product preview with a synthetic note" style={{ padding: 0, overflow: "hidden" }}>
-      <div className="row" style={{ padding: "10px 14px", borderBottom: "1px solid var(--border)", justifyContent: "space-between" }}>
-        <span className="muted">Synthetic example · Hybrid system · label mode</span>
-        <span className="badge info">Illustration</span>
-      </div>
-      <div style={{ padding: 16, display: "grid", gap: 12 }}>
-        <div>
-          <div className="hint" style={{ marginBottom: 6 }}>Detected</div>
-          <pre className="output" style={{ minHeight: 0 }}>
-            {segments(PREVIEW, spans).map((s, i) => s.label ? <mark key={i} className={`ent ent-${s.label}`} title={s.label}>{s.text}</mark> : <span key={i}>{s.text}</span>)}
-          </pre>
-        </div>
-        <div>
-          <div className="hint" style={{ marginBottom: 6 }}>Redacted output</div>
-          <pre className="output" style={{ minHeight: 0 }}>{redacted}</pre>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const CAPABILITIES: Array<{ title: string; text: string; status: Status; icon: ReactNode }> = [
-  { title: "Entity detection", text: "Nine types: patient and staff names, dates, phone numbers, emails, CNICs, record IDs, addresses and hospitals.", status: "implemented", icon: <ScanSearch size={18} /> },
-  { title: "Hybrid detection engine", text: "A fine-tuned RoBERTa token classifier refined by three rules, each justified by a measured error pattern.", status: "implemented", icon: <FileSearch size={18} /> },
-  { title: "Automated redaction", text: "Mask, label or realistic surrogate values — text outside detected entities is preserved byte for byte.", status: "implemented", icon: <FileText size={18} /> },
-  { title: "Transparent evaluation", text: "Six systems compared on the same synthetic benchmark; every number reproducible from the repository.", status: "implemented", icon: <ClipboardCheck size={18} /> },
-  { title: "Institutional workspaces", text: "Isolated institutes, five roles from owner to viewer, policies enforced on the server; institutions apply online.", status: "implemented", icon: <Users size={18} /> },
-  { title: "Auditability", text: "Every signed-in redaction and admin action is logged — counts only, never document text.", status: "implemented", icon: <ShieldCheck size={18} /> },
-  { title: "Human review & correction", text: "Inspect detections, mark false positives and add missed entities before export, in one session.", status: "implemented", icon: <ClipboardCheck size={18} /> },
-  { title: "Research workflow support", text: "Batch processing and export profiles for approved research pipelines.", status: "planned", icon: <Download size={18} /> },
-];
+export { Home } from "./Landing";
 
 // From docs/EXPERIMENTS.md (dev split: 600 synthetic documents, 105,050 PII characters).
 const RESULTS: Array<[string, string, string, string]> = [
@@ -70,183 +21,26 @@ const RESULTS: Array<[string, string, string, string]> = [
   ["DeBERTa-v3", "0.995", "4", "E-005"],
   ["RoBERTa (ONNX)", "0.984", "13", "E-009"],
   ["RoBERTa int8 + rule A (in browser)", "0.992", "22", "E-011"],
-  ["Regex rules", "0.980", "2,414", "E-001"],
-  ["Qwen 3.5 4B (local LLM)", "0.959", "2,619", "E-006"],
-  ["Microsoft Presidio", "0.731", "14,163", "E-002"],
 ];
-
-export function Home() {
-  const [params] = useSearchParams();
-  useEffect(() => {
-    const id = params.get("s");
-    if (id) document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-  }, [params]);
-  return (
-    <>
-      <section className="section" style={{ paddingTop: 72 }}>
-        <div className="container grid" style={{ alignItems: "center", gap: 48 }}>
-          <div className="stack" style={{ gap: 20 }}>
-            <div className="eyebrow">Clinical text de-identification · research prototype</div>
-            <h1 style={{ fontSize: 38, maxWidth: 560 }}>Protect sensitive information in clinical text before it is shared.</h1>
-            <p style={{ fontSize: 17, color: "var(--text-2)", maxWidth: 540 }}>
-              PrivyMed detects personal information in clinical-style text and redacts it under policies your institution sets —
-              with an evaluation you can reproduce, not marketing numbers.
-            </p>
-            <div className="row" style={{ gap: 12 }}>
-              <Link className="btn btn-primary btn-lg" to="/apply">Request institutional access <ArrowRight size={16} aria-hidden /></Link>
-              <Link className="btn btn-secondary btn-lg" to="/demo">Try the demo</Link>
-            </div>
-            <p className="muted">For synthetic or approved test data. Automated de-identification does not guarantee anonymity.</p>
-          </div>
-          <Preview />
-        </div>
-      </section>
-
-      <section className="section" id="problem">
-        <div className="container">
-          <div className="section-head">
-            <div className="eyebrow">The problem</div>
-            <h2>Clinical text hides identifiers in places structured tools do not look.</h2>
-          </div>
-          <div className="stat-grid">
-            {[
-              ["Unstructured documents", "Names, dates and numbers are buried in free-text notes, letters and messages."],
-              ["Manual review", "Reading every document before it can be shared is slow and does not scale."],
-              ["Inconsistent detection", "Different reviewers and tools disagree on what counts as an identifier."],
-              ["Hard to audit", "It is difficult to show afterwards what was removed, by whom, and under which rules."],
-            ].map(([t, d]) => (
-              <div className="card" key={t}>
-                <h3>{t}</h3>
-                <p className="muted" style={{ marginTop: 6 }}>{d}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section" id="product">
-        <div className="container">
-          <div className="section-head">
-            <div className="eyebrow">Capabilities</div>
-            <h2>What PrivyMed does today — and what is still planned.</h2>
-            <p>Each capability is labelled. Nothing marked “Planned” is available yet.</p>
-          </div>
-          <div className="stat-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
-            {CAPABILITIES.map((c) => (
-              <div className="card stack" key={c.title} style={{ gap: 8 }}>
-                <div className="row" style={{ justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--accent)" }} aria-hidden>{c.icon}</span>
-                  <StatusTag status={c.status} />
-                </div>
-                <h3>{c.title}</h3>
-                <p className="muted">{c.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section" id="how">
-        <div className="container">
-          <div className="section-head">
-            <div className="eyebrow">How it works</div>
-            <h2>Input → Detection → Review → De-identification → Export</h2>
-          </div>
-          <ol className="stat-grid" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {[
-              ["1", "Input", "Paste text or upload a .txt file (synthetic or approved test data).", "implemented"],
-              ["2", "Detection", "The selected system finds the nine entity types.", "implemented"],
-              ["3", "Review", "Inspect, correct and approve detections in the same session.", "planned"],
-              ["4", "De-identification", "Mask, label or replace with surrogates, under your institute's policy.", "implemented"],
-              ["5", "Export", "Copy or download the redacted text. Nothing is stored on the server.", "implemented"],
-            ].map(([n, t, d, s]) => (
-              <li className="card stack" key={n} style={{ gap: 8 }}>
-                <div className="row" style={{ justifyContent: "space-between" }}>
-                  <span className="badge">Step {n}</span>
-                  <StatusTag status={s as Status} />
-                </div>
-                <h3>{t}</h3>
-                <p className="muted">{d}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section className="section" id="technology">
-        <div className="container">
-          <div className="section-head">
-            <div className="eyebrow">Technology & evaluation</div>
-            <h2>Five approaches, one benchmark, every number reproducible.</h2>
-            <p>
-              Strict F1 and leaked PII characters on the development split (600 synthetic documents, 105,050 PII characters).
-              Held-out test results are pending the final evaluation.
-            </p>
-          </div>
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr><th>System</th><th>Strict F1</th><th>PII characters missed</th><th>Experiment</th></tr>
-              </thead>
-              <tbody>
-                {RESULTS.map(([s, f1, leak, e]) => (
-                  <tr key={s}><td>{s}</td><td>{f1}</td><td>{leak}</td><td><a href={`${REPO}/blob/main/docs/EXPERIMENTS.md`} target="_blank" rel="noreferrer noopener">{e}</a></td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="muted" style={{ marginTop: 12 }}>
-            Synthetic data only; performance on real clinical text is not measured and is expected to be lower.
-          </p>
-        </div>
-      </section>
-
-      <section className="section" id="security">
-        <div className="container grid" style={{ gap: 40 }}>
-          <div className="section-head" style={{ marginBottom: 0 }}>
-            <div className="eyebrow">Security & privacy</div>
-            <h2>Privacy-first by design, honest about its limits.</h2>
-            <p>Document text is processed in memory and never stored or logged. The public demo runs the model inside your browser.</p>
-            <Link className="btn btn-secondary" to="/security" style={{ marginTop: 16, width: "fit-content" }}>Read the details</Link>
-          </div>
-          <SecurityList compact />
-        </div>
-      </section>
-
-      <section className="section" id="institutions">
-        <div className="container card" style={{ padding: 40 }}>
-          <div className="section-head" style={{ marginBottom: 20 }}>
-            <h2>Bring privacy-aware clinical text processing to your institution.</h2>
-            <p>An institutional workspace gives you administrators, users and a redaction policy that applies to everyone in your organisation.</p>
-          </div>
-          <div className="row" style={{ gap: 12 }}>
-            <Link className="btn btn-primary btn-lg" to="/apply">Request institutional access</Link>
-            <a className="btn btn-secondary btn-lg" href={`${REPO}/issues`} target="_blank" rel="noreferrer noopener">Contact the team</a>
-          </div>
-        </div>
-      </section>
-    </>
-  );
-}
 
 // ------------------------------------------------------------------ public: security
 const SECURITY: Array<[string, string, Status]> = [
   ["No document storage", "Text is processed in memory; no database column can hold it (tested on raw database bytes).", "implemented"],
   ["No text in logs or errors", "An exception firewall keeps request text out of server logs and error messages.", "implemented"],
-  ["In-browser demo", "The public demo runs the model in your browser: text never leaves the device.", "implemented"],
+  ["In-browser demo", "The static demo build (Hugging Face Space) runs the model in your browser: text never leaves the device. The server app processes text on its server.", "implemented"],
   ["Institution-level isolation", "Every administrative query is scoped to the signed-in user's institute.", "implemented"],
   ["Role-based access", "Owner, administrator, reviewer, researcher and viewer roles; permissions enforced on the server.", "implemented"],
   ["First-login password change", "Accounts created with a temporary password must choose their own before anything else; changing it ends every other session.", "implemented"],
   ["Secure sessions", "Argon2id passwords, hashed session tokens, HttpOnly SameSite cookies, CSRF tokens, idle timeout.", "implemented"],
   ["Audit log", "Redactions and admin actions recorded as counts and fixed action names only.", "implemented"],
-  ["Policy enforcement", "Entity types, mode and system set by the institute; names can never be switched off.", "implemented"],
+  ["Policy enforcement", "Entity types, mode and system set by the institute; the policy cannot switch names off (a reviewer can still remove a detected name during review).", "implemented"],
   ["Multi-factor authentication / SSO", "Not available.", "planned"],
   ["Data retention controls", "Not needed today because nothing is retained; configurable retention would be required for a review queue.", "planned"],
   ["Compliance certification", "None. PrivyMed makes no HIPAA, GDPR or other compliance claim.", "planned"],
 ];
 
-function SecurityList({ compact = false }: { compact?: boolean }) {
-  const items = compact ? SECURITY.slice(0, 6) : SECURITY;
+function SecurityList() {
+  const items = SECURITY;
   return (
     <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 10 }}>
       {items.map(([t, d, s]) => (
@@ -506,7 +300,7 @@ export function Reports() {
             <table className="table stackable">
               <thead><tr><th>System</th><th className="num">Strict F1</th><th className="num">PII characters missed</th><th>Experiment</th></tr></thead>
               <tbody>
-                {RESULTS.slice(0, 4).map(([s, f1, leak, exp]) => (
+                {RESULTS.map(([s, f1, leak, exp]) => (
                   <tr key={s}>
                     <td className="wide who" data-label="System">{s}</td>
                     <td className="num" data-label="Strict F1">{f1}</td>
