@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from privymed.api import app as api
 from privymed.api import auth_routes
 from privymed.api.accounts import ROLES, AccountStore
-from privymed.api.library import MAX_FILE_BYTES
+from privymed.api.library import MAX_FILE_BYTES, uploads_enabled
 
 PW = "correct horse battery"
 NOTE = "Pt Zarina Qadeer seen 05/03/2024. Call 0300-1234567.\n"
@@ -348,3 +348,46 @@ def test_jsonl_allows_line_separator_inside_strings(client: TestClient) -> None:
     url = f"/api/library/datasets/{ds}/files"
     r = client.post(url, content=body, headers={**h, "x-file-name": "sep.jsonl"})
     assert r.status_code == 200, r.text
+
+
+# ------------------------------------------------------------------ launch plan 1.5
+@pytest.mark.parametrize("value", ["0", "false", "FALSE", "off", "Off", "no", " NO "])
+def test_uploads_off_values(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv("PRIVYMED_UPLOADS", value)
+    assert not uploads_enabled()
+
+
+@pytest.mark.parametrize("value", [None, "1", "true", "on", "yes"])
+def test_uploads_on_values(monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
+    if value is None:
+        monkeypatch.delenv("PRIVYMED_UPLOADS", raising=False)
+    else:
+        monkeypatch.setenv("PRIVYMED_UPLOADS", value)
+    assert uploads_enabled()
+
+
+def test_dockerfile_turns_uploads_off() -> None:
+    dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf8")
+    assert "PRIVYMED_UPLOADS=0" in dockerfile
+
+
+def test_uploads_can_be_turned_off(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = sign_in(client, "owner")
+    assert client.get("/api/me").json()["uploads"] is True
+    ds = make_dataset(client, h)
+    fid = file_id(client, ds)
+    monkeypatch.setenv("PRIVYMED_UPLOADS", "0")
+    assert client.get("/api/me").json()["uploads"] is False
+    r = client.post("/api/library/datasets", json=DS, headers=h)
+    assert r.status_code == 403 and "turned off" in r.json()["detail"]
+    up = client.post(
+        f"/api/library/datasets/{ds}/files",
+        content=NOTE.encode(),
+        headers={**h, "x-file-name": "more.txt"},
+    )
+    assert up.status_code == 403
+    # Existing data stays usable: browse, download, delete.
+    assert client.get("/api/library/browse").json()["total"] == 1
+    assert client.get(f"/api/library/files/{fid}/download").status_code == 200
+    r = client.post("/api/library/files/delete", json={"ids": [fid]}, headers=h)
+    assert r.status_code == 200

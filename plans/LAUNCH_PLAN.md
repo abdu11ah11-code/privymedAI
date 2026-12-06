@@ -13,7 +13,7 @@ Source: "PrivyMed: Market Readiness and Launch Plan", 2026-12-06. This file is b
 5. **Claims.** Never claim compliance, certification, anonymisation or perfect accuracy (for example "HIPAA compliant", "GDPR compliant", "anonymised data", "certified", "100% accurate"). Disclaimers that deny these claims are allowed and should stay ("not a certified de-identification tool", "no compliance claim", "de-identification is not anonymisation"). Allowed positive wording: "detects and redacts personal identifiers in clinical text", "runs fully inside your network", "redaction stores no document text", "measured accuracy X on a published synthetic benchmark".
 6. **Each task:** tests pass, docs updated, show the diff and wait for approval before committing, then tick the box here in the same commit.
 
-## Phase 1: Evidence - DONE except 1.4 and 1.5 (both may run during Phase 2)
+## Phase 1: Evidence - DONE except 1.4 (may run during Phase 2)
 
 - [x] 1.1 test-OOD gold review. Done differently from the plan: gold reviewed by Claude under the OOD.md protocol; owner checked a random 20 notes, agreement 77.7%. Disclosed in README and docs/REPORT.md
 - [x] 1.2 test-OOD frozen (201 notes, `data/manifests/ood_v1.json`)
@@ -24,7 +24,9 @@ Source: "PrivyMed: Market Readiness and Launch Plan", 2026-12-06. This file is b
   - clinical codes redacted as ID (ICD-10 "E11.9", ECG leads "V4", "V6")
   - document the indexed-label limit (one person can get several numbers), or link partial names (idea R3)
   - add the cases above as regression tests; report dev results as v1.1 in docs/EXPERIMENTS.md
-- [ ] 1.5 Setting to disable dataset uploads; documented as off for institute deployments. OWNER decision still open: do uploads stay in hospital deployments at all?
+- [x] 1.5 Setting to disable dataset uploads; documented as off for institute deployments.
+  - Done 2026-12-06: `PRIVYMED_UPLOADS` (`0`, `false`, `off`, `no` = off); the Dockerfile sets `0`.
+  - OWNER decision 2026-12-06: uploads are OFF in hospital deployments; the dataset library is for synthetic data on the demo only.
 
 **Gate 1:** Milestone 8 results published. [x] passed 2026-12-06 (owner)
 

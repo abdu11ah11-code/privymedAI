@@ -7,6 +7,10 @@ the Security page say so.
 Unlike the redaction tool, this part *stores* text: uploaded files are written to
 ``files_dir`` under their numeric id (never their name, so names cannot reach the file
 system). File names and contents are never logged.
+
+Uploads can be turned off with ``PRIVYMED_UPLOADS=0`` (launch plan task 1.5; recommended for
+institute deployments): no new datasets or files, while existing ones can still be browsed,
+downloaded and deleted.
 """
 
 from __future__ import annotations
@@ -34,6 +38,15 @@ MAX_FILES_PER_DATASET = 50
 MAX_INSTITUTE_BYTES = 200_000_000
 MAX_NAME = 100
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._()-]*$")
+
+
+def uploads_enabled() -> bool:
+    """``PRIVYMED_UPLOADS`` = 0, false, off or no (any case, spaces ignored) turns dataset
+    uploads off; default on (the demo). The Dockerfile (on-premises install) sets it to 0."""
+    value = os.environ.get("PRIVYMED_UPLOADS", "1").strip().lower()
+    return value not in ("0", "false", "off", "no")
+
+
 SPECIALTIES = (
     "Cardiology", "Emergency medicine", "Endocrinology", "General medicine", "Neurology",
     "Obstetrics", "Oncology", "Paediatrics", "Psychiatry", "Radiology", "Respiratory",
