@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-06 (end of Milestone 8)_
+_Last updated: 2026-12-06 (end of Milestone 12)_
 
 ## Environment
 - Windows 11 Pro · Ryzen 7 170 (8C/16T) · 15.3 GB RAM · RTX 4050 Laptop 6 GB (driver 591.62, CUDA 13.1 capable) · 145 GB free
@@ -34,6 +34,7 @@ _Last updated: 2026-12-06 (end of Milestone 8)_
 - **Plan 002 (web redesign phase 5)** — five server-enforced roles, sign-in by email, forced first-login password change, institutional applications with operator approval (`docs/WEB.md`, `docs/THREAT_MODEL.md`). Independent review (ECC security, Python and React reviewers): 0 critical, 6 important, 16 minor — fixed or documented as accepted risks. The new screens are NOT VERIFIED in a real browser or with a screen reader.
 - **Plan 003 Part A (workspace redesign)** — navy design system (`docs/DESIGN.md`), role-specific overviews, readable and mobile-stacking tables, settings as explained choices; no API change. Three review passes on real screenshots (headless Edge, 1440/834/390 px). Independent React review: 0 critical, 2 high, 9 medium, 7 low; high and medium findings fixed. NOT VERIFIED: axe scan, screen reader, Firefox/Safari. Part B (synthetic dataset catalog) done: `privymed-catalog build` from the frozen manifests (sealed splits never opened), catalog pages, and hash-checked train/dev downloads; independent Python and React reviews fixed. Checked in headless Edge (1440/390 px, server and static builds).
 - **Milestone 8** — one-time final evaluation (E-012, `reports/eval/final/m8_final.json`, clean commit `284dc24`, systems fingerprint unchanged since the test-OOD review began). Strict F1 test-ID / test-OOD: DeBERTa 0.995 / 0.852, hybrid 0.989 / 0.832, RoBERTa 0.985 / 0.807, Qwen LLM 0.930 / 0.820, regex 0.907 / 0.513, Presidio 0.679 / 0.5305. Missed PII characters on test-OOD: DeBERTa 1.0%, hybrid 1.2%, RoBERTa 1.3%, LLM 5.9%. Sensitivity analysis: rankings stable across the three golds (Kendall tau ≥ 0.867); the one swap (hybrid vs LLM on planted-only gold) is not distinguishable. test-OOD gold reviewed by Claude (Anthropic) under the documented protocol; a random sample of 20 notes checked by the owner, agreement 77.7%.
+- **Milestone 12** — portfolio: README rewritten around the final results (a test checks every README results number against `m8_final.json`), results report `docs/REPORT.md`, owner notes `docs/PORTFOLIO.md`, screenshots in `docs/screenshots/`.
 - **Milestone 10** — web application (`docs/WEB.md`): FastAPI + React, hybrid on ONNX (600/600 dev documents identical to the PyTorch hybrid, E-010), mask / label / surrogate modes; no request text in logs, errors or caches (exception firewall tested with a real uvicorn server). Independent review: 1 critical, 4 important, 10 minor — all fixed.
 
 ## Dataset status — v1 (frozen)
@@ -65,5 +66,5 @@ _Last updated: 2026-12-06 (end of Milestone 8)_
 - Static Space (in-browser inference) and public model repo live (Milestone 11, `docs/DEPLOY.md`); a full run in a real browser is NOT VERIFIED until the owner checks it.
 
 ## Next task
-- **Milestone 12:** portfolio completion (README, report, screenshots), every number traceable to a results file.
+- All roadmap milestones are done. Optional: redesign Phase 6 (in-session review and correction), rebuild the static Space.
 - The static Space still shows "five systems" until it is rebuilt from this commit.

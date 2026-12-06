@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — Milestone 12 portfolio
+- README rewritten: final results table (checked against `reports/eval/final/m8_final.json` by `tests/test_readme_results.py`), live links, repository map, reproduction commands, demo screenshot.
+- `docs/REPORT.md` (results report), `docs/PORTFOLIO.md` (resume bullets, interview questions), `docs/screenshots/`.
+
 ### Added — Milestone 8 final evaluation (E-012)
 - `privymed-final` ran once on test-ID and test-OOD (clean commit `284dc24`, systems fingerprint unchanged). Report: `reports/eval/final/m8_final.json`. Strict F1 test-ID / test-OOD: DeBERTa 0.995 / 0.852, hybrid 0.989 / 0.832, RoBERTa 0.985 / 0.807, Qwen LLM 0.930 / 0.820, regex 0.907 / 0.513, Presidio 0.679 / 0.5305.
 - Pre-registered sensitivity analysis: one pair ordered differently across the three test-OOD golds (hybrid vs LLM, planted-only gold), paired CI includes 0.
