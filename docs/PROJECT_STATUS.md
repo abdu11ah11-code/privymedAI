@@ -67,5 +67,5 @@ _Last updated: 2026-12-06 (end of Milestone 12)_
 - Static Space (in-browser inference) and public model repo live (Milestone 11, `docs/DEPLOY.md`); a full run in a real browser is NOT VERIFIED until the owner checks it.
 
 ## Next task
-- All roadmap milestones are done. Optional: redesign Phase 7 (responsive and accessibility QA), rebuild the static Space with plan 004.
-- Static Space rebuilt from `571cd6c` on 2026-12-06 (Space commit `9cef368`); a full in-browser run is still NOT VERIFIED.
+- All roadmap milestones are done. Optional: redesign Phase 7 (responsive and accessibility QA), keyboard-only adding of entities.
+- Static Space rebuilt from `5bdeea8` on 2026-12-06 (Space commit `22b87bc`), with review and correction; a full in-browser run is still NOT VERIFIED.
