@@ -1,0 +1,41 @@
+SHALIMAR CITY HOSPITAL, LAHORE
+Department of Internal Medicine
+DISCHARGE SUMMARY (SYNTHETIC TEST DATA - ALL DETAILS FICTIONAL)
+
+Patient: Mrs. Rubina Akhtar Qureshi
+MRN: SCH-2024-118392
+CNIC: 35202-7781456-4
+DOB: 14/03/1968 (56 years)
+Phone: 0321-4478812 | Alt: +92 42 3576 1194
+Email: rubina.qureshi68@example.com
+Address: House 27, Street 9, Block C, Faisal Town, Lahore
+
+Admitted: 2 November 2024 at 23:40
+Discharged: 9th of November, 2024
+Attending: Dr. Kamran Siddiqui (Consultant Physician)
+Referred by: Dr. Hina Baloch, Ittefaq Family Clinic, Johar Town
+
+PRESENTING COMPLAINT
+Mrs. Qureshi presented to the emergency department with chest pain for 3 hours and shortness of breath. Her son, Bilal Qureshi, brought her in and can be reached on 0300 5561 239.
+
+HISTORY
+Known case of type 2 diabetes (ICD-10 E11.9) and hypertension for 12 years. Previously treated at Mayo Hospital Lahore in March 2019. No known drug allergies.
+
+HOSPITAL COURSE
+ECG showed ST depression in leads V4-V6. Troponin I was raised at 0.8 ng/mL. She was started on aspirin 300 mg, clopidogrel 75 mg and enoxaparin. The nurse on duty documented a blood pressure of 160/95 at 06:00. Angiography on 5/11/2024 by Dr. K. Siddiqui showed 80% stenosis of the LAD; a drug-eluting stent was placed. Recovery was uneventful. Ward staff nurse Saima Pervaiz completed her discharge teaching.
+
+Roman-Urdu handover note: "Rubina ji ko subah 8 baje dawai di gayi, BP theek hai. Beta Bilal kal follow-up ke liye aayega."
+
+Urdu line for offset testing: مریضہ کا نام روبینہ ہے 🩺 and her lab ref is LAB/24/00917.
+
+DISCHARGE MEDICATIONS
+1. Aspirin 75 mg once daily
+2. Clopidogrel 75 mg once daily for 12 months
+3. Atorvastatin 40 mg at night
+4. Metformin 500 mg twice daily
+
+FOLLOW-UP
+Cardiology OPD with Dr. Siddiqui on 23 Nov 2024. Call the cardiology desk on 042-111-222-333 if chest pain recurs.
+
+Signed: Dr. Kamran Siddiqui, MBBS, FCPS
+PMDC Reg. No. 48213-P

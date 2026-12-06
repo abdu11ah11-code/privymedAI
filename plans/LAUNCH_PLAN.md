@@ -13,12 +13,12 @@ Source: "PrivyMed: Market Readiness and Launch Plan", 2026-12-06. This file is b
 5. **Claims.** Never claim compliance, certification, anonymisation or perfect accuracy (for example "HIPAA compliant", "GDPR compliant", "anonymised data", "certified", "100% accurate"). Disclaimers that deny these claims are allowed and should stay ("not a certified de-identification tool", "no compliance claim", "de-identification is not anonymisation"). Allowed positive wording: "detects and redacts personal identifiers in clinical text", "runs fully inside your network", "redaction stores no document text", "measured accuracy X on a published synthetic benchmark".
 6. **Each task:** tests pass, docs updated, show the diff and wait for approval before committing, then tick the box here in the same commit.
 
-## Phase 1: Evidence - DONE except 1.4 (may run during Phase 2)
+## Phase 1: Evidence - DONE
 
 - [x] 1.1 test-OOD gold review. Done differently from the plan: gold reviewed by Claude under the OOD.md protocol; owner checked a random 20 notes, agreement 77.7%. Disclosed in README and docs/REPORT.md
 - [x] 1.2 test-OOD frozen (201 notes, `data/manifests/ood_v1.json`)
 - [x] 1.3 Milestone 8 final run (E-012, `reports/eval/final/m8_final.json`, commit `284dc24`) with the sensitivity analysis; results in README and docs/REPORT.md
-- [ ] 1.4 Release v1.1 of the detection pipeline (dev only, never test):
+- [x] 1.4 Release v1.1 of the detection pipeline (dev only, never test):
   - spans ending mid-token ("V4-V6" -> "[ID_3]-[ID_4]6", "Rubina ji" -> "[PATIENT_4]i"): snap to whole words
   - spans including whitespace ("Mayo Hospital Lahore" -> "[HOSPITAL_3][ADDRESS_4]")
   - clinical codes redacted as ID (ICD-10 "E11.9", ECG leads "V4", "V6")

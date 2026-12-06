@@ -12,6 +12,8 @@ Detection finds spans; redaction turns them into safe text. Code: `src/privymed/
 | `label` | `Pt [PATIENT], [PHONE]` (`indexed=True`: `[PATIENT_1]`) | entity types; with indexing, which mentions are the same value | types and count of entities |
 | `surrogate` | `Pt Kimberly Hill, 0919-0748337` (example, seed-dependent) | readability, formats, date intervals | that something was there is hidden; formats and intervals are real |
 
+**Limit of numbered labels:** numbers follow the exact text of a mention, not the person. One person written three ways gets three numbers: in the owner's note, "Rubina Akhtar Qureshi", "Qureshi" and "Rubina ji" became `[PATIENT_1]`, `[PATIENT_2]` and `[PATIENT_4]`, and "Kamran Siddiqui", "K. Siddiqui" and "Siddiqui" three STAFF numbers. Do not read different numbers as different people. Linking partial names is idea R3 (`plans/IDEAS.md`).
+
 ## Guarantees (property-tested with `hypothesis`)
 
 - Every character outside the spans is copied unchanged and in order (byte-for-byte for

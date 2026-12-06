@@ -131,8 +131,9 @@ def _make_regex() -> Detector:
 SYSTEMS: dict[str, dict[str, Any]] = {
     "hybrid": {
         "label": "Hybrid (RoBERTa + rules)",
-        "description": "Fine-tuned RoBERTa (ONNX) refined by three rules. Dev result (E-007): "
-        "strict F1 0.994; 8 of 105,050 gold PII characters missed.",
+        "description": "Fine-tuned RoBERTa (ONNX) refined by five rules (model v1.1). Dev result "
+        "(E-013): strict F1 0.996; 7 of 105,050 gold PII characters missed. v1.1 has no "
+        "test-set result.",
         "factory": _make_hybrid,
         "model": "hybrid",
     },

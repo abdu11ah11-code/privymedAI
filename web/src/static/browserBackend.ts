@@ -94,9 +94,9 @@ export async function getSystems(): Promise<SystemsResponse> {
         name: "browser",
         label: "RoBERTa int8 + name filter (in your browser)",
         description:
-          "Runs entirely in this browser tab: nothing is sent anywhere. Dev result " +
-          "(E-011): strict F1 0.992; 22 of 105,050 gold PII characters missed. The full " +
-          "server system is slightly better (E-007).",
+          "Runs entirely in this browser tab: nothing is sent anywhere. Model v1.1, dev result " +
+          "(E-013): strict F1 0.993; 18 of 105,050 gold PII characters missed. No test-set " +
+          "result for this variant. The full server system is slightly better.",
         available: true,
       },
     ],

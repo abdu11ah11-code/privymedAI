@@ -117,6 +117,33 @@ export function nameFilter<T extends { start: number; end: number; label: string
   });
 }
 
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+const isWordChar = (c: string | undefined) => c !== undefined && WORD_CHAR.test(c);
+
+/** Model v1.1 rule D (port of hybrid.fusion.snap_to_words): an edge inside a word moves to the word's edge. */
+export function snapToWords<T extends { start: number; end: number }>(text: string, sp: T): T {
+  let { start, end } = sp;
+  while (start > 0 && isWordChar(text[start - 1]) && isWordChar(text[start])) start--;
+  while (end < text.length && isWordChar(text[end - 1]) && isWordChar(text[end])) end++;
+  return start === sp.start && end === sp.end ? sp : { ...sp, start, end };
+}
+
+/** Same rule as hybrid.fusion: overlapping spans keep the longer one (then the earlier). */
+export function resolveOverlaps<T extends { start: number; end: number }>(spans: T[]): T[] {
+  const kept: T[] = [];
+  for (const s of [...spans].sort((a, b) => b.end - b.start - (a.end - a.start) || a.start - b.start)) {
+    if (!kept.some((k) => s.start < k.end && k.start < s.end)) kept.push(s);
+  }
+  return kept.sort((a, b) => a.start - b.start);
+}
+
+/** Model v1.1 rule E (port of hybrid.fusion.CLINICAL_CODE): ICD-10 codes and ECG leads are not IDs. */
+export const CLINICAL_CODE = /^(?:(?:ICD-?10:?\s*)?[A-Z][0-9]{2}(?:\.[0-9]{1,4})?|V[1-9]R?(?:\s*-\s*V[1-9]R?)?)$/;
+
+export function codeFilter<T extends { start: number; end: number; label: string }>(text: string, spans: T[]): T[] {
+  return spans.filter((s) => !(s.label === "ID" && CLINICAL_CODE.test(text.slice(s.start, s.end))));
+}
+
 export interface ModelFiles {
   model: ArrayBuffer | Uint8Array;
   tokenizer: TokenizerJson;
@@ -175,7 +202,9 @@ export class BrowserDetector {
       }
       perWindow.push(preds);
     }
-    const spans = nameFilter(text, labelsToSpans(text, mergeWindows(perWindow), this.id2label));
+    // Model v1.1: rule D, rule A, overlap resolution, rule E (same order as hybrid.fusion.fuse).
+    const decoded = labelsToSpans(text, mergeWindows(perWindow), this.id2label).map((s) => snapToWords(text, s));
+    const spans = codeFilter(text, resolveOverlaps(nameFilter(text, decoded)));
     const toCp = (u: number) => [...text.slice(0, u)].length;
     return spans.map((s) => ({ start: toCp(s.start), end: toCp(s.end), label: s.label, score: s.score }));
   }

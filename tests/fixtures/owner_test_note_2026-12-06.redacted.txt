@@ -1,0 +1,41 @@
+[HOSPITAL_1], [ADDRESS_1]
+Department of Internal Medicine
+DISCHARGE SUMMARY (SYNTHETIC TEST DATA - ALL DETAILS FICTIONAL)
+
+Patient: Mrs. [PATIENT_1]
+MRN: [ID_1]
+CNIC: [CNIC_1]
+DOB: [DATE_1] (56 years)
+Phone: [PHONE_1] | Alt: [PHONE_2]
+Email: [EMAIL_1]
+Address: [ADDRESS_2]
+
+Admitted: [DATE_2] at 23:40
+Discharged: [DATE_3]
+Attending: Dr. [STAFF_1] (Consultant Physician)
+Referred by: Dr. [STAFF_2], [HOSPITAL_2], [ADDRESS_3]
+
+PRESENTING COMPLAINT
+Mrs. [PATIENT_2] presented to the emergency department with chest pain for 3 hours and shortness of breath. Her son, [PATIENT_3], brought her in and can be reached on [PHONE_3].
+
+HISTORY
+Known case of type 2 diabetes ([ID_2]) and hypertension for 12 years. Previously treated at [HOSPITAL_3][ADDRESS_4] in [DATE_4]. No known drug allergies.
+
+HOSPITAL COURSE
+ECG showed ST depression in leads [ID_3]-[ID_4]6. Troponin I was raised at 0.8 ng/mL. She was started on aspirin 300 mg, clopidogrel 75 mg and enoxaparin. The nurse on duty documented a blood pressure of 160/95 at 06:00. Angiography on [DATE_5] by Dr. [STAFF_3] showed 80% stenosis of the LAD; a drug-eluting stent was placed. Recovery was uneventful. Ward staff nurse [STAFF_4] completed her discharge teaching.
+
+Roman-Urdu handover note: "[PATIENT_4]i ko subah 8 baje dawai di gayi, BP theek hai. Beta Bilal kal follow-up ke liye aayega."
+
+Urdu line for offset testing: مریضہ کا نام روبینہ ہے 🩺 and her lab ref is [ID_5].
+
+DISCHARGE MEDICATIONS
+1. Aspirin 75 mg once daily
+2. Clopidogrel 75 mg once daily for 12 months
+3. Atorvastatin 40 mg at night
+4. Metformin 500 mg twice daily
+
+FOLLOW-UP
+Cardiology OPD with Dr. [STAFF_5] on [DATE_6]. Call the cardiology desk on [PHONE_4] if chest pain recurs.
+
+Signed: Dr. [STAFF_1], MBBS, FCPS
+PMDC Reg. No. [ID_6]

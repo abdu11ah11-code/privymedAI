@@ -88,7 +88,7 @@ export const FINAL_F1: Array<{ key: string; name: string; what: string; id: stri
   { key: "roberta", name: "RoBERTa token classifier", what: "RoBERTa-base fine-tuned on synthetic notes to tag each token with an entity type.", id: "0.9850", ood: "0.8074" },
   { key: "deberta", name: "DeBERTa token classifier", what: "DeBERTa-v3-base fine-tuned the same way; the most accurate system, and slower.", id: "0.9952", ood: "0.8515" },
   { key: "llm", name: "Local language model", what: "Qwen 3.5 4B run locally with a few-shot prompt, as a comparison.", id: "0.9301", ood: "0.8200" },
-  { key: "hybrid", name: "Hybrid (the app's default)", what: "RoBERTa plus three rules, each added to fix an error pattern measured on development data.", id: "0.9890", ood: "0.8318" },
+  { key: "hybrid", name: "Hybrid (the app's default; v1.0)", what: "RoBERTa plus three rules, each added to fix an error pattern measured on development data.", id: "0.9890", ood: "0.8318" },
 ];
 
 const STEPS: Array<[string, string]> = [
@@ -182,7 +182,8 @@ export function Home() {
             <h2>Six systems, compared on the same benchmark.</h2>
             <p className="lp-body">
               Strict F1 (exact boundaries and type) from one final run on two frozen synthetic test sets: 1,000 notes in familiar
-              formats, and 201 notes written in styles no system had seen.
+              formats, and 201 notes written in styles no system had seen. These are results of detection model v1.0. The app
+              now runs v1.1, which adds two boundary fixes measured on development data only and has no test-set results.
             </p>
           </div>
           <div className="lp-tech" role="table" aria-label="Detection systems and final test scores">

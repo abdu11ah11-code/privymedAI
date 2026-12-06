@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-06 (detection model v1.1)
+
+### Changed — detection model v1.1 (launch plan 1.4; dev only, no test-set numbers)
+- Hybrid rule D (`word_snap`): a span edge inside a word moves to the word's edge. The tokenizer splits words into pieces and the model labelled the pieces differently ("Rubina j", "Mayo Hospital Lah" + "ore", "V" of "V6").
+- Hybrid rule E (`code_filter`): ID spans shaped like ICD-10 codes or ECG leads are dropped.
+- Both rules run on the server hybrid and in the in-browser pipeline (`web/src/infer/pipeline.ts`). `privymed-final` pins them off (v1.0 = Milestone 8).
+- Dev (E-013): strict F1 0.9942 to 0.9961; missed PII characters 8 to 7. All of the change comes from rule D; rule E has nothing to act on in dev.
+- The owner's note and the v1.0 output are regression fixtures (`tests/fixtures/`, `tests/test_model_v11.py`). The end-to-end test shows that v1.0 rules reproduce the owner's download byte for byte: the bug was in the model output, not in upload, offset conversion or download.
+- Numbered-label limit documented (`docs/REDACTION.md`, Help page). Ideas R13 (clinical codes in the generator, then retrain) and R14 (Roman-Urdu and Urdu names) added.
+- `scripts/browser_parity.py --reports DIR`, so v1.1 parity reports do not overwrite the v1.0 ones.
+
 ## [1.0.0] — 2026-12-06 (detection model v1.0)
 
 ### Added — versioning (launch plan 2.4)

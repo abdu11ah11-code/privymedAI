@@ -113,7 +113,7 @@ export function Docs() {
         </section>
         <section className="stack" style={{ gap: 8 }}>
           <h2>3. Redaction modes</h2>
-          <p><strong>Label</strong> replaces an entity with its type (optionally numbered). <strong>Mask</strong> replaces every character with █, keeping layout. <strong>Surrogate</strong> inserts realistic fake values, consistent within a note (server app only).</p>
+          <p><strong>Label</strong> replaces an entity with its type (optionally numbered; numbers follow the exact text, so one person written two ways gets two numbers). <strong>Mask</strong> replaces every character with █, keeping layout. <strong>Surrogate</strong> inserts realistic fake values, consistent within a note (server app only).</p>
         </section>
         <section className="stack" style={{ gap: 8 }}>
           <h2>4. Supported input</h2>
