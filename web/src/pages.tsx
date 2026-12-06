@@ -60,7 +60,7 @@ const CAPABILITIES: Array<{ title: string; text: string; status: Status; icon: R
   { title: "Transparent evaluation", text: "Six systems compared on the same synthetic benchmark; every number reproducible from the repository.", status: "implemented", icon: <ClipboardCheck size={18} /> },
   { title: "Institutional workspaces", text: "Isolated institutes, five roles from owner to viewer, policies enforced on the server; institutions apply online.", status: "implemented", icon: <Users size={18} /> },
   { title: "Auditability", text: "Every signed-in redaction and admin action is logged — counts only, never document text.", status: "implemented", icon: <ShieldCheck size={18} /> },
-  { title: "Human review & correction", text: "Inspect detections, mark false positives and add missed entities before export, in one session.", status: "planned", icon: <ClipboardCheck size={18} /> },
+  { title: "Human review & correction", text: "Inspect detections, mark false positives and add missed entities before export, in one session.", status: "implemented", icon: <ClipboardCheck size={18} /> },
   { title: "Research workflow support", text: "Batch processing and export profiles for approved research pipelines.", status: "planned", icon: <Download size={18} /> },
 ];
 

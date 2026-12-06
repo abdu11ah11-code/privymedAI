@@ -471,7 +471,7 @@ function RedactionTable({ rows, mine }: { rows: AuditRow[]; mine: boolean }) {
               {!mine && <td className="who" data-label="User">{r.username ?? "(deleted)"}</td>}
               <td className="hide-sm" data-label="System · mode">{SYSTEM_SHORT[r.system] ?? r.system} · {r.mode}</td>
               <td className="num" data-label="Characters">{r.chars.toLocaleString()}</td>
-              <td className="num" data-label="Entities">{Object.values(r.counts).reduce((a, b) => a + b, 0)}</td>
+              <td className="num" data-label="Entities">{Object.values(r.counts).reduce((a, b) => a + b, 0)}{r.reviewed && <span className="muted" title="Spans reviewed and corrected by the user; detection was skipped"> · reviewed</span>}</td>
               <td className="wide" data-label="Types found">{Object.keys(r.counts).length ? <EntityChips counts={r.counts} /> : "—"}</td>
             </tr>
           ))}

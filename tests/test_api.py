@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import socket
 import threading
@@ -266,3 +267,66 @@ def test_exception_firewall_with_real_uvicorn(
     assert "unhandled ValueError" in logged
     for value in SECRET_VALUES:
         assert value not in logged
+
+
+# ------------------------------------------------------------------ plan 004: reviewed spans
+def _span(text: str, value: str, label: str) -> dict[str, object]:
+    start = text.index(value)
+    return {"start": start, "end": start + len(value), "label": label}
+
+
+def test_reviewed_spans_are_used_as_given(client: TestClient) -> None:
+    spans = [_span(NOTE, SECRET, "PATIENT"), _span(NOTE, "seen", "HOSPITAL")]  # one FP kept
+    r = client.post("/api/redact", json={"text": NOTE, "system": "regex", "spans": spans})
+    body = r.json()
+    assert r.status_code == 200 and body["reviewed"] is True
+    assert body["redacted_text"].startswith("Pt [PATIENT] [HOSPITAL] 05/03/2024. Call 0300-1234567")
+    assert [(s["start"], s["end"], s["label"]) for s in body["spans"]] == [
+        (s["start"], s["end"], s["label"]) for s in spans
+    ]
+    plain = client.post("/api/redact", json={"text": NOTE, "system": "regex"}).json()
+    assert plain["reviewed"] is False and "[PHONE]" in plain["redacted_text"]
+
+
+def test_no_spans_reviewed_leaves_the_text_unchanged(client: TestClient) -> None:
+    r = client.post("/api/redact", json={"text": NOTE, "system": "regex", "spans": []})
+    assert r.status_code == 200 and r.json()["redacted_text"] == NOTE
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [{"start": 0, "end": 999, "label": "PATIENT"}],  # out of bounds
+        [{"start": 5, "end": 3, "label": "PATIENT"}],  # reversed
+        [{"start": -1, "end": 3, "label": "PATIENT"}],  # negative
+        [{"start": 3, "end": 8, "label": "NOT_A_TYPE"}],
+        [{"start": 3, "end": 3, "label": "PATIENT"}],  # empty
+    ],
+)
+def test_invalid_reviewed_spans_are_refused_without_echo(
+    client: TestClient, bad: list[dict[str, object]]
+) -> None:
+    r = client.post("/api/redact", json={"text": NOTE, "system": "regex", "spans": bad})
+    assert r.status_code == 422
+    assert not any(v in r.text for v in SECRET_VALUES)
+
+
+def test_reviewed_span_count_is_capped(client: TestClient) -> None:
+    many = [{"start": 0, "end": 2, "label": "ID"}] * (api.MAX_REVIEWED_SPANS + 1)
+    r = client.post("/api/redact", json={"text": NOTE, "system": "regex", "spans": many})
+    assert r.status_code == 422
+
+
+def test_overlapping_reviewed_spans_are_merged_like_predictions(client: TestClient) -> None:
+    a, b = _span(NOTE, SECRET, "PATIENT"), _span(NOTE, SECRET.split()[-1], "STAFF")
+    r = client.post("/api/redact", json={"text": NOTE, "system": "regex", "spans": [a, b]})
+    assert r.status_code == 200 and r.json()["redacted_text"].startswith("Pt [PATIENT] seen")
+
+
+def test_worst_case_reviewed_body_fits_the_limit(client: TestClient) -> None:
+    text = "\U0001f600" * api.MAX_CHARS  # 4 UTF-8 bytes per character
+    spans = [{"start": 9999, "end": 10000, "label": "HOSPITAL"}] * api.MAX_REVIEWED_SPANS
+    payload = {"text": text, "system": "regex", "mode": "label", "spans": spans}
+    body = json.dumps(payload, ensure_ascii=False).encode()
+    r = client.post("/api/redact", content=body, headers={"content-type": "application/json"})
+    assert r.status_code == 200, r.status_code

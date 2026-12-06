@@ -115,7 +115,8 @@ CREATE TABLE IF NOT EXISTS audit (
     system TEXT NOT NULL,
     mode TEXT NOT NULL,
     chars INTEGER NOT NULL,
-    counts TEXT NOT NULL
+    counts TEXT NOT NULL,
+    reviewed INTEGER NOT NULL DEFAULT 0  -- plan 004: spans supplied by the user, no detection
 );
 CREATE TABLE IF NOT EXISTS applications (
     id INTEGER PRIMARY KEY,
@@ -224,6 +225,9 @@ class AccountStore:
         user_columns = {r["name"] for r in self._db.execute("PRAGMA table_info(users)")}
         if "auth_epoch" not in user_columns:  # databases before the password reset
             self._db.execute("ALTER TABLE users ADD COLUMN auth_epoch INTEGER NOT NULL DEFAULT 0")
+        audit_columns = {r["name"] for r in self._db.execute("PRAGMA table_info(audit)")}
+        if "reviewed" not in audit_columns:  # databases before plan 004
+            self._db.execute("ALTER TABLE audit ADD COLUMN reviewed INTEGER NOT NULL DEFAULT 0")
         self._lock = threading.Lock()
         self._hasher = PasswordHasher(
             time_cost=ARGON2["time_cost"],
@@ -610,13 +614,20 @@ class AccountStore:
 
     # ---------------------------------------------------------------- logs (no free text)
     def record(
-        self, user: User, system: str, mode: str, chars: int, counts: dict[str, int]
+        self,
+        user: User,
+        system: str,
+        mode: str,
+        chars: int,
+        counts: dict[str, int],
+        reviewed: bool = False,
     ) -> None:
         clean = {str(k): int(v) for k, v in counts.items() if k in ALL_LABELS}
-        row = (_now(), user.institute_id, user.id, system, mode, int(chars), json.dumps(clean))
+        row = (_now(), user.institute_id, user.id, system, mode, int(chars), json.dumps(clean),
+               int(reviewed))  # fmt: skip
         self._x(
-            "INSERT INTO audit (at, institute_id, user_id, system, mode, chars, counts) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO audit (at, institute_id, user_id, system, mode, chars, counts, reviewed) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             row,
         )
 
@@ -632,14 +643,18 @@ class AccountStore:
     def audit(
         self, institute_id: int, user_id: int | None = None, limit: int = 200
     ) -> list[dict[str, Any]]:
-        sql = ("SELECT a.at, a.system, a.mode, a.chars, a.counts, u.username FROM audit a "
-               "LEFT JOIN users u ON u.id = a.user_id WHERE a.institute_id = ?")  # fmt: skip
+        sql = ("SELECT a.at, a.system, a.mode, a.chars, a.counts, a.reviewed, u.username "
+               "FROM audit a LEFT JOIN users u ON u.id = a.user_id "
+               "WHERE a.institute_id = ?")  # fmt: skip
         args: tuple[Any, ...] = (institute_id,)
         if user_id is not None:
             sql += " AND a.user_id = ?"
             args += (user_id,)
         rows = self._q(sql + " ORDER BY a.id DESC LIMIT ?", (*args, limit))
-        return [{**dict(r), "counts": json.loads(r["counts"])} for r in rows]
+        return [
+            {**dict(r), "counts": json.loads(r["counts"]), "reviewed": bool(r["reviewed"])}
+            for r in rows
+        ]
 
     def summary(self, institute_id: int) -> dict[str, Any]:
         """Institute aggregates for the reports permission: totals only, no per-event rows."""

@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — in-session review and correction (plan 004, redesign Phase 6)
+- The redaction tool shows Detected and Redacted side by side. Click a highlight to remove it, select missed text to add it, then **Apply corrections**; Copy/Download wait until corrections are applied. Nothing is stored.
+- `POST /api/redact` accepts reviewed `spans` (at most 1,000) and skips detection; the institute policy still applies; responses say `reviewed`, and the audit log marks such redactions as reviewed (new `audit.reviewed` column, added automatically to existing databases).
+- Independent review: 0 critical, 3 important (unmarked audit rows, hidden overlapping highlights, the selection bar shifting text mid-drag), 5 minor; all fixed except keyboard-only adding, which is documented as not supported.
+- Landing page: "Human review & correction" is now Implemented.
+
 ### Changed — static Space rebuilt
 - The public static Space was rebuilt from `571cd6c` (Space commit `9cef368`): the landing page now says six systems. The in-browser model and its dev results (E-011) are unchanged.
 

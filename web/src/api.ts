@@ -49,6 +49,7 @@ export interface RedactResponse {
   replacements: ReplacementOut[];
   counts: Record<string, number>;
   timing_ms: { detect: number; redact: number };
+  reviewed?: boolean;
   policy_applied?: boolean;
 }
 
@@ -93,7 +94,21 @@ export const getSystems = () => request<SystemsResponse>("/api/systems");
 export const getAvailableDatasets = () => request<{ downloadable: string[] }>("/api/datasets/available");
 export const datasetDownloadUrl = (id: string) => `/api/datasets/${encodeURIComponent(id)}/download`;
 export const getExamples = () => request<Example[]>("/api/examples");
-export const redact = (body: { text: string; system: string; mode: Mode; indexed: boolean }) =>
+export interface ReviewedSpan {
+  start: number; // code points
+  end: number;
+  label: string;
+}
+
+export interface RedactBody {
+  text: string;
+  system: string;
+  mode: Mode;
+  indexed: boolean;
+  spans?: ReviewedSpan[]; // plan 004: reviewed spans; detection is skipped
+}
+
+export const redact = (body: RedactBody) =>
   request<RedactResponse>("/api/redact", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -156,6 +171,7 @@ export interface AuditRow {
   mode: string;
   chars: number;
   counts: Record<string, number>;
+  reviewed?: boolean; // plan 004: the user supplied the spans; detection was skipped
 }
 
 const json = (method: string, body: unknown): RequestInit => ({
