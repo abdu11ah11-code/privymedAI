@@ -5,6 +5,7 @@ import { ApplicationStatus, Apply } from "./Apply";
 import { AuthProvider } from "./auth";
 import { DatasetDetail, DatasetsPage, FamilyDetail } from "./Datasets";
 import { PublicLayout, WorkspaceLayout } from "./layouts";
+import { ExploreDatasets, FileLibrary, LibDatasetPage, RequestsPage, SavedPage, UploadWizard } from "./Library";
 import * as P from "./pages";
 import "./styles.css";
 
@@ -53,6 +54,12 @@ createRoot(document.getElementById("root")!).render(
               <Route path="datasets" element={<DatasetsPage />} />
               <Route path="datasets/families/:family" element={<FamilyDetail />} />
               <Route path="datasets/:id" element={<DatasetDetail />} />
+              <Route path="explore" element={<ExploreDatasets />} />
+              <Route path="explore/:id" element={<LibDatasetPage />} />
+              <Route path="saved" element={<SavedPage />} />
+              <Route path="requests" element={<RequestsPage />} />
+              <Route path="upload" element={<UploadWizard />} />
+              <Route path="files" element={<FileLibrary />} />
               <Route path="reports" element={<P.Reports />} />
               <Route path="audit" element={<P.Audit />} />
               <Route path="users" element={<P.UsersRoles />} />

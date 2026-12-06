@@ -25,7 +25,8 @@ const RESULTS: Array<[string, string, string, string]> = [
 
 // ------------------------------------------------------------------ public: security
 const SECURITY: Array<[string, string, Status]> = [
-  ["No document storage", "Text is processed in memory; no database column can hold it (tested on raw database bytes).", "implemented"],
+  ["No storage of redacted text", "Text sent for redaction is processed in memory and never written to the database (tested on raw database bytes).", "implemented"],
+  ["Dataset library stores uploads", "Files that institutes upload to the dataset library are stored on the server's disk until deleted. They must be synthetic: the publisher declares it, but PrivyMed cannot verify it. File names and contents are never logged.", "implemented"],
   ["No text in logs or errors", "An exception firewall keeps request text out of server logs and error messages.", "implemented"],
   ["In-browser demo", "The static demo build (Hugging Face Space) runs the model in your browser: text never leaves the device. The server app processes text on its server.", "implemented"],
   ["Institution-level isolation", "Every administrative query is scoped to the signed-in user's institute.", "implemented"],

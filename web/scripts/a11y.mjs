@@ -26,10 +26,12 @@ const PUBLIC = [
 ];
 const GROUPS = [
   { as: null, routes: PUBLIC },
-  { as: "demo_owner", routes: ["/workspace", "/workspace/process", "/workspace/process?result", "/workspace/activity", "/workspace/datasets", "/workspace/reports", "/workspace/audit", "/workspace/users", "/workspace/settings", "/workspace/help"] },
+  { as: "demo_owner", routes: ["/workspace", "/workspace/process", "/workspace/process?result", "/workspace/activity", "/workspace/datasets", "/workspace/reports", "/workspace/audit", "/workspace/users", "/workspace/settings", "/workspace/help",
+    // plan 005; "?first" opens the first dataset listed (ids differ between databases)
+    "/workspace/explore", "/workspace/explore?first", "/workspace/saved", "/workspace/requests", "/workspace/upload", "/workspace/files", "/workspace/files?tab=datasets"] },
   { as: "demo_admin", routes: ["/workspace"] },
   { as: "demo_reviewer", routes: ["/workspace"] },
-  { as: "demo_researcher", routes: ["/workspace"] },
+  { as: "demo_researcher", routes: ["/workspace", "/workspace/explore?first", "/workspace/saved", "/workspace/requests"] },
   { as: "demo_viewer", routes: ["/workspace"] },
 ];
 
@@ -84,7 +86,7 @@ for (const group of GROUPS) {
   for (const route of group.routes) for (const [size, [w, h]] of Object.entries(SIZES)) for (const scheme of SCHEMES) {
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: size === "mobile" });
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
-    await send("Page.navigate", { url: `${base}/?r=${Date.now()}#${route.replace("?result", "")}` });
+    await send("Page.navigate", { url: `${base}/?r=${Date.now()}#${route.replace(/\?(result|first)$/, "")}` });
     await sleep(1500);
     try {
       // A page that did not render (empty root, error screen) must not pass as clean.
@@ -92,6 +94,10 @@ for (const group of GROUPS) {
       if (route.endsWith("?result")) { // the review panes only exist after a redaction
         await evaluate(`(async()=>{const ex=document.querySelector(".examples button"); if(ex) ex.click(); await new Promise(r=>setTimeout(r,300));[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Redact").click();for(let i=0;i<40&&!document.getElementById("detected-h");i++) await new Promise(r=>setTimeout(r,250));})()`);
         if (!(await evaluate(`!!document.getElementById("detected-h")`))) throw new Error("no result after Redact");
+      }
+      if (route.endsWith("?first")) { // plan 005: a dataset detail page
+        await evaluate(`(async()=>{const a=document.querySelector(".ds-row a"); if(!a) throw new Error("no dataset listed"); a.click(); for(let i=0;i<40&&!document.querySelector("[role=tablist]");i++) await new Promise(r=>setTimeout(r,250));})()`);
+        if (!(await evaluate(`!!document.querySelector("[role=tablist]")`))) throw new Error("dataset detail did not open");
       }
       await evaluate(AXE);
       const res = await evaluate(SCAN);

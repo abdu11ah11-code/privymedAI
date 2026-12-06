@@ -2,14 +2,19 @@
 import {
   Activity,
   BarChart3,
+  Bookmark,
   Database,
   FileText,
+  FolderOpen,
   HelpCircle,
+  Inbox,
   LayoutDashboard,
   LogOut,
   Menu,
+  Search,
   Settings,
   ShieldCheck,
+  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -138,7 +143,17 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
       { to: "/workspace", label: "Overview", icon: <LayoutDashboard size={16} />, perm: undefined },
       { to: "/workspace/process", label: "Process document", icon: <FileText size={16} />, perm: "process" },
       { to: "/workspace/activity", label: "My activity", icon: <Activity size={16} />, perm: "process" },
-      { to: "/workspace/datasets", label: "Datasets", icon: <Database size={16} />, perm: undefined },
+    ],
+  },
+  {
+    group: "Datasets",
+    items: [
+      { to: "/workspace/explore", label: "Explore datasets", icon: <Search size={16} />, perm: undefined },
+      { to: "/workspace/saved", label: "Saved", icon: <Bookmark size={16} />, perm: undefined },
+      { to: "/workspace/requests", label: "Access requests", icon: <Inbox size={16} />, perm: "request_access" },
+      { to: "/workspace/upload", label: "Upload dataset", icon: <Upload size={16} />, perm: "manage_datasets" },
+      { to: "/workspace/files", label: "File library", icon: <FolderOpen size={16} />, perm: "manage_datasets" },
+      { to: "/workspace/datasets", label: "Benchmark datasets", icon: <Database size={16} />, perm: undefined },
     ],
   },
   {

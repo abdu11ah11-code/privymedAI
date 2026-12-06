@@ -1200,6 +1200,342 @@
   "violations": []
  },
  {
+  "as": "demo_owner",
+  "route": "/workspace/explore",
+  "size": "desktop",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore",
+  "size": "desktop",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore",
+  "size": "tablet",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore",
+  "size": "tablet",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore",
+  "size": "mobile",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore",
+  "size": "mobile",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore?first",
+  "size": "desktop",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore?first",
+  "size": "desktop",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore?first",
+  "size": "tablet",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore?first",
+  "size": "tablet",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore?first",
+  "size": "mobile",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/explore?first",
+  "size": "mobile",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/saved",
+  "size": "desktop",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/saved",
+  "size": "desktop",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/saved",
+  "size": "tablet",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/saved",
+  "size": "tablet",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/saved",
+  "size": "mobile",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/saved",
+  "size": "mobile",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/requests",
+  "size": "desktop",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/requests",
+  "size": "desktop",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/requests",
+  "size": "tablet",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/requests",
+  "size": "tablet",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/requests",
+  "size": "mobile",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/requests",
+  "size": "mobile",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/upload",
+  "size": "desktop",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/upload",
+  "size": "desktop",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/upload",
+  "size": "tablet",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/upload",
+  "size": "tablet",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/upload",
+  "size": "mobile",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/upload",
+  "size": "mobile",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files",
+  "size": "desktop",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files",
+  "size": "desktop",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files",
+  "size": "tablet",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files",
+  "size": "tablet",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files",
+  "size": "mobile",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files",
+  "size": "mobile",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files?tab=datasets",
+  "size": "desktop",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files?tab=datasets",
+  "size": "desktop",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files?tab=datasets",
+  "size": "tablet",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files?tab=datasets",
+  "size": "tablet",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files?tab=datasets",
+  "size": "mobile",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_owner",
+  "route": "/workspace/files?tab=datasets",
+  "size": "mobile",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
   "as": "demo_admin",
   "route": "/workspace",
   "size": "desktop",
@@ -1338,6 +1674,150 @@
  {
   "as": "demo_researcher",
   "route": "/workspace",
+  "size": "mobile",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/explore?first",
+  "size": "desktop",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/explore?first",
+  "size": "desktop",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/explore?first",
+  "size": "tablet",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/explore?first",
+  "size": "tablet",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/explore?first",
+  "size": "mobile",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/explore?first",
+  "size": "mobile",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/saved",
+  "size": "desktop",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/saved",
+  "size": "desktop",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/saved",
+  "size": "tablet",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/saved",
+  "size": "tablet",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/saved",
+  "size": "mobile",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/saved",
+  "size": "mobile",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/requests",
+  "size": "desktop",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/requests",
+  "size": "desktop",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/requests",
+  "size": "tablet",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/requests",
+  "size": "tablet",
+  "scheme": "dark",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/requests",
+  "size": "mobile",
+  "scheme": "light",
+  "overflow": [],
+  "violations": []
+ },
+ {
+  "as": "demo_researcher",
+  "route": "/workspace/requests",
   "size": "mobile",
   "scheme": "dark",
   "overflow": [],

@@ -1,11 +1,11 @@
 // Workspace overview (plan 003, Part A). Composed per role around the next action:
 // owners/admins see what needs attention, processors get the main action, viewers get totals.
 // Every value comes from the API (users, audit, summary, the caller's policy); nothing is invented.
-import { ArrowRight, CheckCircle2, FileText, KeyRound, ShieldAlert } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileText, Inbox, KeyRound, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { SYSTEMS } from "./Account";
-import { type AuditRow, type Me, type Permission, type UserRow, getActivity, getAudit, getUsers, ROLE_LABEL } from "./api";
+import { type AccessRequest, type AuditRow, type Me, type Permission, type UserRow, getActivity, getAudit, getIncoming, getUsers, ROLE_LABEL } from "./api";
 import { useAuth } from "./auth";
 import { useTotals } from "./totals";
 import { Alert, Empty, EntityChips, ENTITY_ORDER, PageHead, Panel, Skeleton } from "./ui";
@@ -44,12 +44,32 @@ function usePendingUsers(enabled: boolean) {
   return { pending, error };
 }
 
+// Plan 005: pending access requests for the institute's datasets.
+function usePendingRequests(enabled: boolean) {
+  const [rows, setRows] = useState<AccessRequest[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    getIncoming("pending")
+      .then((r) => live && setRows(r))
+      .catch((e: Error) => live && setError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [enabled]);
+  return { rows, error };
+}
+
 function Attention({ me }: { me: Me }) {
   const canUsers = me.user.permissions.includes("manage_users");
   const canPolicy = me.user.permissions.includes("manage_policy");
-  const { pending, error } = usePendingUsers(canUsers);
+  const canDecide = me.user.permissions.includes("decide_requests");
+  const { pending, error: usersError } = usePendingUsers(canUsers);
+  const requests = usePendingRequests(canDecide);
+  const error = usersError ?? requests.error;
   const off = ENTITY_ORDER.filter((l) => !me.policy.labels.includes(l));
-  if (canUsers && pending === null && !error) return <Panel title="Needs attention"><Skeleton rows={2} /></Panel>;
+  if (((canUsers && pending === null) || (canDecide && requests.rows === null)) && !error) return <Panel title="Needs attention"><Skeleton rows={2} /></Panel>;
 
   const items = [];
   if (pending && pending.length > 0) {
@@ -62,6 +82,19 @@ function Attention({ me }: { me: Me }) {
           <p>{names} must replace the temporary password before they can work.</p>
         </div>
         <Link className="go" to="/workspace/users">Users &amp; roles</Link>
+      </li>,
+    );
+  }
+  if (requests.rows && requests.rows.length > 0) {
+    const n = requests.rows.length;
+    items.push(
+      <li key="requests">
+        <span className="ic" aria-hidden><Inbox size={16} /></span>
+        <div className="body">
+          <strong>{n === 1 ? "1 access request is" : `${n} access requests are`} waiting for a decision</strong>
+          <p>Researchers at other institutes asked to download {n === 1 ? "one of your datasets" : "your datasets"}.</p>
+        </div>
+        <Link className="go" to="/workspace/requests">Review requests</Link>
       </li>,
     );
   }
@@ -82,7 +115,7 @@ function Attention({ me }: { me: Me }) {
       {error && <div className="panel-body"><Alert tone="danger">{error}</Alert></div>}
       {items.length > 0 && <ul className="todo">{items}</ul>}
       {items.length === 0 && !error && (
-        <div className="calm"><CheckCircle2 size={18} aria-hidden /> Nothing needs your attention. Every account is active{canPolicy ? " and the policy redacts every entity type" : ""}.</div>
+        <div className="calm"><CheckCircle2 size={18} aria-hidden /> Nothing needs your attention. Every account is active{canDecide ? ", no access request is waiting" : ""}{canPolicy ? " and the policy redacts every entity type" : ""}.</div>
       )}
     </Panel>
   );
