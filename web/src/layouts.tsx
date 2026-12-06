@@ -26,6 +26,11 @@ export const REPO = "https://github.com/abdu11ah11-code/privymedAI";
 export function PublicLayout() {
   const [open, setOpen] = useState(false);
   const { me } = useAuth();
+  // The public site is always light (owner's brief: white or warm-white pages); the workspace follows the system.
+  useEffect(() => {
+    document.documentElement.classList.add("theme-light");
+    return () => document.documentElement.classList.remove("theme-light");
+  }, []);
   const links: Array<[string, string]> = [
     ["/?s=product", "Product"],
     ["/?s=how", "How it works"],

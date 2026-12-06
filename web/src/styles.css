@@ -3,7 +3,7 @@
    Colour carries meaning (status, entity type), never decoration. Text pairs >= 4.5:1
    (scripts/contrast.py). Spacing on a 4 px scale; radii 6/10 px; hairline borders, no heavy shadows. */
 
-:root {
+:root, :root.theme-light {
   --bg: #f4f6fa;
   --surface: #ffffff;
   --surface-2: #eef2f7;
@@ -51,9 +51,10 @@
   --HOSPITAL: #d8f0f0; --HOSPITAL-b: #0e6b6b;
   color-scheme: light dark;
 }
+:root.theme-light { color-scheme: light; }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.theme-light) {
     --bg: #0d1117; --surface: #141a22; --surface-2: #1a212b; --surface-3: #171e27; --border: #262f3b; --border-strong: #354152;
     --text: #e6eaf0; --text-2: #b4bdc9; --text-3: #8b96a5;
     --accent: #8ab4f8; --accent-hover: #a8c7fa; --accent-soft: #172a45; --accent-text: #0b1a33;
@@ -361,7 +362,7 @@ textarea { min-height: 280px; resize: vertical; font: 14px/1.65 var(--mono); pad
 .lead-action p { margin-top: 4px; font-size: 14px; max-width: 56ch; }
 .lead-action .btn-primary { background: #ffffff; color: var(--nav-bg); }
 .lead-action .btn-primary:hover { background: var(--accent-soft); }
-@media (prefers-color-scheme: dark) { .lead-action { border: 1px solid var(--border); } .lead-action .btn-primary { background: var(--accent); color: var(--accent-text); } }
+@media (prefers-color-scheme: dark) { :root:not(.theme-light) .lead-action { border: 1px solid var(--border); } :root:not(.theme-light) .lead-action .btn-primary { background: var(--accent); color: var(--accent-text); } }
 .facts { display: grid; gap: 0; margin: 0; }
 .facts > div { display: flex; justify-content: space-between; gap: var(--s4); padding: 12px var(--s6); border-top: 1px solid var(--border); font-size: 14px; }
 .facts > div:first-child { border-top: 0; }
@@ -497,7 +498,7 @@ mark.rv-added { outline: 2px dashed currentColor; outline-offset: -1px; }
 
 /* Landing page (2026-12-06 redesign): warm white canvas, navy type, restrained blue. */
 .lp { --lp-bg: #fbfaf7; --lp-line: #e7e4dc; --lp-ink: #0f2744; background: var(--lp-bg); }
-@media (prefers-color-scheme: dark) { .lp { --lp-bg: var(--bg); --lp-line: var(--border); --lp-ink: var(--text); } }
+@media (prefers-color-scheme: dark) { :root:not(.theme-light) .lp { --lp-bg: var(--bg); --lp-line: var(--border); --lp-ink: var(--text); } }
 .lp h1, .lp h2 { color: var(--lp-ink); }
 .lp-kicker { font-size: 13px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin: 0 0 var(--s3); }
 .lp-body { color: var(--text-2); font-size: 16.5px; line-height: 1.7; margin: var(--s4) 0 0; max-width: 62ch; }
