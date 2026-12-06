@@ -4,7 +4,7 @@
 
 > ⚠️ **Research and educational prototype.** All data is synthetic. PrivyMed is not a certified clinical privacy product, makes no HIPAA/GDPR compliance claims, and automatic detection can miss sensitive information.
 
-- **Live demo (in-browser inference; RoBERTa int8 + one rule, E-011):** https://huggingface.co/spaces/faceabdu11aahh/privymed. A full run in a real browser is NOT VERIFIED, and the Space predates the final results.
+- **Live demo (in-browser inference; RoBERTa int8 + one rule, E-011):** https://huggingface.co/spaces/faceabdu11aahh/privymed. A full run in a real browser is NOT VERIFIED.
 - **Model (ONNX fp32 + int8):** https://huggingface.co/faceabdu11aahh/privymed-roberta-onnx
 - **Full results report:** [docs/REPORT.md](docs/REPORT.md)
 
