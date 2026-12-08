@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added — pilot material and security summary (launch plan 2.1, 2.3, 2.6)
+- `docs/SECURITY_SUMMARY.md`: a short summary for a hospital IT head and ethics committee (where it runs, what is stored, logs, roles, accuracy, what is not implemented, questions before a pilot).
+- `docs/pilot/`: product sheet, pilot proposal and demo script, drafts for the owner to edit. The pilot proposal splits the hospital's annotated notes into a development part and a locked held-out part that is measured once at the end.
+- `scripts/benchmark_cpu.py`: CPU-only speed and memory benchmark of the hybrid on ONNX fp32 (RoBERTa and DeBERTa), labelled with the machine it ran on.
+- Dev reports for DeBERTa with the v1.1 rules (`reports/eval/v1.1/`), for the 2.5 comparison.
+
+### Changed
+- The Dockerfile (hospital install) sets `PRIVYMED_REQUIRE_LOGIN=1`; `tests/test_dockerfile.py` checks the three hospital settings.
+
 ## [1.1.0] — 2026-12-06 (detection model v1.1)
 
 ### Changed — detection model v1.1 (launch plan 1.4; dev only, no test-set numbers)
