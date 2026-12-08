@@ -33,7 +33,7 @@ The FastAPI app (`docs/WEB.md`) runs anywhere a server can:
 
 For institutional use, set:
 
-- `PRIVYMED_REQUIRE_LOGIN=1`;
+- `PRIVYMED_REQUIRE_LOGIN=1` (already set in the Dockerfile);
 - `PRIVYMED_SECURE_COOKIES=1` behind HTTPS (already set in the Dockerfile);
 - `PRIVYMED_FORWARDED_ALLOW_IPS` to the reverse proxy's address;
 - `PRIVYMED_UPLOADS=0` (already set in the Dockerfile), which turns dataset uploads off: no new datasets or files; existing ones stay browsable, downloadable and deletable. Owner decision 2026-12-06: uploads are off in hospital deployments; the dataset library is for synthetic data on the demo only.

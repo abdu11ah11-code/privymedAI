@@ -1,0 +1,82 @@
+# PrivyMed: security and privacy summary
+
+For hospital IT and ethics committees. Release 1.1.0, detection model v1.1, December 2026. Details: [`THREAT_MODEL.md`](THREAT_MODEL.md), [`WEB.md`](WEB.md), [`RELEASES.md`](RELEASES.md).
+
+## What PrivyMed is
+
+PrivyMed detects and redacts personal identifiers in clinical text: patient and staff names, dates, phone numbers, CNICs, email addresses, record numbers, hospitals and addresses. It replaces each one with a type label (`[PATIENT_1]`), a mask (`█████`) or an invented value.
+
+**It is a research prototype.**
+- It has been built and measured on synthetic (invented) text only.
+- It is not a certified de-identification tool, and no regulatory compliance is claimed.
+- De-identification is not anonymisation. Ages, rare conditions and small places can still point to a person, and PrivyMed does not remove them.
+
+## Where it runs and what leaves your network
+
+- **Your own server.** It runs as one container (Docker) on any server inside the hospital network that can run Docker. The browser talks only to that server. Pages load no third-party scripts, fonts or trackers: the content security policy allows only the server itself.
+- **The model download.** At first start the container downloads its model files (about 500 MB). By default they come from a public Hugging Face repository. Setting `PRIVYMED_MODEL_URL` points the download at a server inside your network instead. Either way, the files are checked against their SHA-256 before use. After that, no outbound connection is needed.
+- **NOT IMPLEMENTED: a fully offline installation package.** Planned as launch plan task 3.1.
+- **No telemetry.** PrivyMed sends no usage data anywhere.
+
+## What is stored
+
+| Data | Stored? | Where, and for how long |
+|---|---|---|
+| Text you redact, and its result | **No.** Redaction stores no document text: it is processed in memory and discarded when the response is sent. This is tested on the raw database bytes. | Nowhere |
+| Redaction audit | Counts only: who, when, which system and mode, how many entities of each type, the length of the text, and whether it was reviewed | Database, until deleted by the operator |
+| Accounts | Username, email, role. Passwords as Argon2id hashes, never in plain text. | Database |
+| Sessions | Random tokens, stored only as hashes. They end after 8 hours, or after 60 minutes idle. | Database |
+| Admin actions | Fixed action names and ids, never free text | Database |
+| Uploaded dataset files | **Off in hospital deployments** (`PRIVYMED_UPLOADS=0`, set in the Docker image). On the public demo, institutes may upload synthetic datasets, which are stored on disk until deleted. | Demo only |
+
+**Logs** hold the method, path, status, duration and counts. They never hold document text, detected values, file names or usernames of failed sign-ins. A safety layer catches every error and logs only its type, because a raw error message could otherwise contain text from the request.
+
+## Who can do what
+
+- **Five roles,** enforced on the server for every request: owner, administrator, reviewer, researcher and viewer.
+- **Isolation between institutes.** Each institute sees only its own users, policy and audit.
+- **Institute policy.** The institute sets which entity types are redacted and how. The policy is applied on the server, and names cannot be switched off. A reviewer can remove a detected name during review, and the audit marks those runs.
+- **Sign-in required by default.** The Docker image (the hospital install) sets `PRIVYMED_REQUIRE_LOGIN=1`, so the app refuses anonymous use. Only the public demo runs without it.
+- **Accounts.** New accounts must replace their temporary password at first sign-in. Failed sign-ins are rate-limited per account and per address, with a growing delay.
+- **Web protections.**
+  - Cookies are HttpOnly, SameSite=Strict, and Secure over HTTPS (`PRIVYMED_SECURE_COOKIES=1`).
+  - Every change needs a CSRF token.
+  - Every response carries strict security headers.
+
+## Accuracy, measured and its limits
+
+**Measured, on synthetic text only.** The systems were evaluated once, at Milestone 8, on two frozen test sets: 1,000 notes in familiar formats (test-ID) and 201 notes in unseen styles (test-OOD).
+
+| Detection model v1.0 | Familiar formats (test-ID) | Unseen styles (test-OOD) |
+|---|---|---|
+| Hybrid (RoBERTa + rules), the app's system: strict F1 | 0.989 | 0.832 |
+| Hybrid: personal-identifier characters left visible | 19 of 198,012 | 418 of 36,262 (1.2%) |
+| Best single model (DeBERTa): characters left visible | 15 of 198,012 | 354 of 36,262 (1.0%) |
+
+- **Misses are expected.** On text in unseen styles, about 1 in 100 identifier characters stayed visible. A human must review output before it leaves a controlled setting; the app has a review screen for this.
+- **How the unseen-styles test was checked.** The 201 notes were written by a local language model. Their annotations were reviewed by Claude (Anthropic) under a written protocol, and the owner checked a random 20 notes by hand (77.7% agreement). This is weaker than independent human annotation, and the results should be read with that in mind.
+- **The current model, v1.1, has no test-set numbers.** v1.1 fixes word-boundary and clinical-code errors. It was measured on development data only (strict F1 0.996 vs 0.994 for v1.0). The test sets were used once, for v1.0, and are spent. Results on a hospital's real notes are unknown until they are validated there (launch plan task 3.8).
+- **Known gaps:**
+  - names in Urdu script and Roman Urdu are often missed;
+  - one person written several ways gets several label numbers.
+- **Speed and memory on a CPU-only machine: NOT MEASURED yet** (launch plan task 2.3).
+
+## Not implemented
+
+- Multi-factor authentication
+- Single sign-on
+- Email delivery, including self-service password reset (the operator resets passwords)
+- Encryption at rest beyond what the server's disk provides
+- Backups with a tested restore
+- Malware scanning of uploads
+- An external penetration test
+- A fully offline installer
+
+These are planned for the pilot (launch plan Phase 3) or for the commercial launch (Phase 4: SSO and MFA). Until then, they are the hospital's responsibility or out of scope.
+
+## Questions to settle before a pilot
+
+1. Which server and network zone will run PrivyMed, and who operates it?
+2. Will the model be mirrored internally (`PRIVYMED_MODEL_URL`), or downloaded once from Hugging Face?
+3. Who reviews redacted output before it is used, and where is that recorded?
+4. What ethics approval and data agreement cover the real notes used for validation?
