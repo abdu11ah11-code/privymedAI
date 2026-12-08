@@ -509,6 +509,7 @@ Exact per-run values are in the report. The LLM had 0 parse failures (test-ID 68
 ## E-013 — Detection model v1.1: word snap and clinical-code filter, dataset v1 / dev
 
 - **Date:** 2026-12-06. **Dev only.** The test sets were spent at Milestone 8 (E-012), so **v1.1 has no test-set numbers**, and the E-012 results describe v1.0, not v1.1.
+- **Commit:** `bb49ee6` (clean tree; every report in `reports/eval/v1.1/` records `dirty: false`). Re-run 2026-12-09: identical to the preview numbers below.
 - **Why:** the owner's synthetic test note (`tests/fixtures/owner_test_note_2026-12-06.txt`) gave `[PATIENT_4]i`, `[HOSPITAL_3][ADDRESS_4]`, `[ID_3]-[ID_4]6` and `([ID_2])` on the v1.0 server app. Running the same file through the Python pipeline reproduces the download byte for byte, so upload, offset conversion and download are not involved. The cause is in the model output: the tokenizer splits words into pieces ("Lah" + "ore", "j" + "i", "V" + "6"), RoBERTa labelled the pieces of one word differently, and nothing made them agree. "ICD-10 E11.9" and "V4" were tagged as ID; train and dev contain no clinical codes at all.
 - **Rules (hybrid, `src/privymed/hybrid/fusion.py`; ported to `web/src/infer/pipeline.ts`):**
   - **D `word_snap`:** a span edge inside a word (letters or digits on both sides) moves to the word's edge; the existing overlap step then keeps the longer span. No gold span in train (44,747) or dev (6,835) starts or ends inside a word.
