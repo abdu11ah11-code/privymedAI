@@ -13,6 +13,16 @@ All notable changes to this project are documented here.
 - `docs/MODEL_CHOICE.md`: evidence and the owner's decision for task 2.5. The product keeps the RoBERTa hybrid; both models are re-compared on the pilot's held-out notes (task 3.8).
 
 ### Changed
+- Public Space rebuilt with release 1.1.0, detection model v1.1 and the new landing page (Space commit `8cbd632`, launch plan 2.2). The Space README and `docs/DEPLOY.md` now give the v1.1 in-browser numbers (E-013).
+- Pilot pack (2.6) filled with the owner's starting values:
+  - a free first pilot, 6 weeks;
+  - about 200 notes, split into 100 development and 100 locked held-out;
+  - targets of at most 2% missed identifier characters and at most 5% over-redaction;
+  - weekday support with a reply within one working day;
+  - liability set in the pilot agreement.
+
+  The contact details are still for the owner to fill in.
+- Idea R4 (DeBERTa in the web app) set to LATER; it waits for task 3.8.
 - The Dockerfile (hospital install) sets `PRIVYMED_REQUIRE_LOGIN=1`; `tests/test_dockerfile.py` checks the three hospital settings.
 
 ## [1.1.0] — 2026-12-06 (detection model v1.1)

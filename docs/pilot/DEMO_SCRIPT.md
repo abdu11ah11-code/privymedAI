@@ -5,7 +5,7 @@ About 15 minutes. **Use synthetic notes only.** Never paste a real note into a d
 ## Before the meeting
 
 - Start the server app on your laptop: `uv run privymed-serve`, signed in as an institute owner with the hybrid, numbered labels and all 9 types.
-- Or open the public demo: **[OWNER: Space URL]**. It runs in the browser and needs no sign-in.
+- Or open the public demo: **https://huggingface.co/spaces/faceabdu11aahh/privymed**. It runs in the browser and needs no sign-in.
 - Have open:
   - `tests/fixtures/owner_test_note_2026-12-06.txt`: a synthetic discharge summary with Pakistani names, CNIC, phone numbers, Roman Urdu and an Urdu line;
   - `docs/SECURITY_SUMMARY.md`, to hand to IT.

@@ -29,7 +29,7 @@ Hospitals and research offices need clinical notes for research, audit, teaching
 
 ## Status
 
-- Release 1.1.0, detection model v1.1. A research prototype with a public demo on synthetic text: **[OWNER: Space URL]**.
+- Release 1.1.0, detection model v1.1. A research prototype with a public demo on synthetic text: **https://huggingface.co/spaces/faceabdu11aahh/privymed**.
 - Not yet available: single sign-on, multi-factor authentication, batch processing of many files, PDF/DOCX input. These are planned for the pilot and launch phases.
 
-**Contact:** [OWNER: name, email, phone]
+**Contact:** PrivyMed (company registration pending). [OWNER: name, email, phone]
