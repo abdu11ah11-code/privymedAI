@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+- `docs/pilot/LAWYER_BRIEF.md` (launch plan 2.7) and `docs/pilot/OUTREACH.md` (2.8): drafts for the owner. The lawyer brief asks the licence question (MIT now; stay MIT or move new code to another licence). The security summary and the product sheet now give release 1.2.1 / model v1.2.
+
 ## [1.2.1] — 2026-12-09 (frontend fix; detection model v1.2 unchanged)
 
 ### Fixed
