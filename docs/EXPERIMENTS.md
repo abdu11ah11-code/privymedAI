@@ -568,6 +568,7 @@ Exact per-run values are in the report. The LLM had 0 parse failures (test-ID 68
 ## E-015 — Detection model v1.2: punctuation merge, dataset v1 / dev
 
 - **Date:** 2026-12-09. **Dev only;** v1.2 has no test-set numbers (the test sets were spent at E-012).
+- **Commit:** `7106f25` (clean tree; every report in `reports/eval/v1.2/` records `dirty: false`), identical to the preview run before the commit. Ablation `hybrid_v1_dev_backendonnx_punct_merge0.json`: the server hybrid scores the same with rule F off.
 - **Why:** the owner's real-browser check of the public demo (int8, in the browser) gave `[EMAIL_1].[EMAIL_2]` for "rubina.qureshi68@example.com" in `tests/fixtures/owner_test_note_2026-12-06.txt`. The Python int8 configuration reproduces the split; the server hybrid does not, because regex rule B joins it. The browser runs no regex rules.
 - **Rule F `punct_merge`** (`src/privymed/hybrid/fusion.py`, ported to `web/src/infer/pipeline.ts`): two spans of the same type separated only by `.` `-` `/` `@`, with no whitespace, become one span. It runs after overlap resolution and before rule E. No pair of gold spans in train (44,747) or dev (6,835) has the same type and only these characters between them.
 - **Commands:** as E-013. Server: `uv run privymed-eval --system hybrid --split dev --param backend=onnx`. Browser references: `--param regex_snap=0 --param regex_add=0` with `backend=onnx` and `backend=onnx-int8`, then `scripts/browser_parity.py --variant fp32|int8 --reports reports/eval/v1.2`.
