@@ -39,6 +39,17 @@ E ``code_filter``  Drop ID spans shaped like clinical codes: ICD-10 ("E11.9", "I
                    data; and the test sets are spent (launch plan rule 2), so it cannot be
                    tuned on them. It therefore does not live in ``cues.py``.
 
+Model v1.2 (owner's real-browser check of the public demo; dev only, no test-set numbers):
+
+F ``punct_merge``  Merge two spans of the same type separated only by punctuation from
+                   ``MERGE_PUNCT`` (". - / @"), with no whitespace: the in-browser int8 model
+                   split "rubina.qureshi68@example.com" at the last "." and left the "."
+                   visible. The server hybrid already joins it through rule B; the browser
+                   has no regex rules. No pair of gold spans in train (44,747) or dev (6,835)
+                   has the same type and only these characters between them. Runs after
+                   overlap resolution and before rule E, so a merged "V4-V6" is still dropped
+                   as a whole.
+
 Name/role decisions (PATIENT vs STAFF) are left to the model: regex is weaker there.
 """
 
@@ -80,6 +91,31 @@ def snap_to_words(text: str, span: Span) -> Span:
     if (start, end) == (span.start, span.end):
         return span
     return Span(start=start, end=end, label=span.label, score=span.score, source=span.source)
+
+
+MERGE_PUNCT = frozenset(".-/@")
+
+
+def merge_punct_split(text: str, spans: Sequence[Span]) -> list[Span]:
+    """Rule F: join same-type neighbours separated only by ``MERGE_PUNCT`` characters.
+
+    ``spans`` must not overlap; the result is sorted by start.
+    """
+    out: list[Span] = []
+    for s in sorted(spans, key=lambda x: x.start):
+        prev = out[-1] if out else None
+        gap = text[prev.end : s.start] if prev is not None else ""
+        if prev is not None and prev.label is s.label and gap and set(gap) <= MERGE_PUNCT:
+            out[-1] = Span(
+                start=prev.start,
+                end=s.end,
+                label=s.label,
+                score=min(prev.score, s.score),
+                source="hybrid:punct_merge",
+            )
+        else:
+            out.append(s)
+    return out
 
 
 def is_clinical_code(text: str, span: Span) -> bool:
@@ -137,11 +173,12 @@ def fuse(
     regex_add: bool = True,
     word_snap: bool = True,
     code_filter: bool = True,
+    punct_merge: bool = True,
 ) -> list[Span]:
     """Combine model and regex spans for one document (pure function, easy to test).
 
-    Rules D and E default on (model v1.1); v1.0 (Milestone 8) is ``word_snap=False,
-    code_filter=False``.
+    Rules D and E (model v1.1) and F (model v1.2) default on; v1.0 (Milestone 8) is
+    ``word_snap=False, code_filter=False, punct_merge=False``.
     """
     if word_snap:
         model = [snap_to_words(text, m) for m in model]
@@ -168,6 +205,8 @@ def fuse(
     for s in out:
         if not any(s.overlaps(k) for k in kept):
             kept.append(s)
+    if punct_merge:
+        kept = merge_punct_split(text, kept)
     if code_filter:
         kept = [s for s in kept if not is_clinical_code(text, s)]
     return sorted(kept, key=lambda s: s.start)
@@ -196,6 +235,7 @@ class HybridDetector(Detector):
         regex_add: bool = True,
         word_snap: bool = True,
         code_filter: bool = True,
+        punct_merge: bool = True,
         batch_size: int = 32,
         backend: str = "torch",
         threads: int | None = None,
@@ -228,6 +268,7 @@ class HybridDetector(Detector):
             "regex_add": regex_add,
             "word_snap": word_snap,
             "code_filter": code_filter,
+            "punct_merge": punct_merge,
         }
 
     def _detect(self, text: str) -> list[Span]:

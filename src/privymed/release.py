@@ -13,4 +13,4 @@ the UI; ``tests/test_release.py`` keeps every copy in step.
 from privymed import __version__
 
 RELEASE = __version__
-MODEL_VERSION = "1.1"
+MODEL_VERSION = "1.2"

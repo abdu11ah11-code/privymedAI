@@ -144,6 +144,26 @@ export function codeFilter<T extends { start: number; end: number; label: string
   return spans.filter((s) => !(s.label === "ID" && CLINICAL_CODE.test(text.slice(s.start, s.end))));
 }
 
+/** Model v1.2 rule F (port of hybrid.fusion.merge_punct_split): join same-type neighbours
+ * separated only by ". - / @" (no whitespace), e.g. an email split at its last ".". */
+export const MERGE_PUNCT = /^[.\-/@]+$/;
+
+export function punctMerge<T extends { start: number; end: number; label: string; score: number }>(
+  text: string,
+  spans: T[],
+): T[] {
+  const out: T[] = [];
+  for (const s of [...spans].sort((a, b) => a.start - b.start)) {
+    const prev = out[out.length - 1];
+    if (prev && prev.label === s.label && MERGE_PUNCT.test(text.slice(prev.end, s.start))) {
+      out[out.length - 1] = { ...prev, end: s.end, score: Math.min(prev.score, s.score) };
+    } else {
+      out.push(s);
+    }
+  }
+  return out;
+}
+
 export interface ModelFiles {
   model: ArrayBuffer | Uint8Array;
   tokenizer: TokenizerJson;
@@ -202,9 +222,9 @@ export class BrowserDetector {
       }
       perWindow.push(preds);
     }
-    // Model v1.1: rule D, rule A, overlap resolution, rule E (same order as hybrid.fusion.fuse).
+    // Rule D, rule A, overlap resolution, rule F (v1.2), rule E (same order as hybrid.fusion.fuse).
     const decoded = labelsToSpans(text, mergeWindows(perWindow), this.id2label).map((s) => snapToWords(text, s));
-    const spans = codeFilter(text, resolveOverlaps(nameFilter(text, decoded)));
+    const spans = codeFilter(text, punctMerge(text, resolveOverlaps(nameFilter(text, decoded))));
     const toCp = (u: number) => [...text.slice(0, u)].length;
     return spans.map((s) => ({ start: toCp(s.start), end: toCp(s.end), label: s.label, score: s.score }));
   }

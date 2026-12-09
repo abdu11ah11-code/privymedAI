@@ -55,7 +55,8 @@ def test_word_split_between_two_labels_becomes_one_span() -> None:
 
 
 def test_ecg_leads_are_not_ids() -> None:  # "V4-V6" -> "[ID_3]-[ID_4]6"
-    assert text_of(fuse(NOTE, LEADS, [], code_filter=False)) == [("V4", "ID"), ("V6", "ID")]
+    off = {"code_filter": False, "punct_merge": False}
+    assert text_of(fuse(NOTE, LEADS, [], **off)) == [("V4", "ID"), ("V6", "ID")]
     assert fuse(NOTE, LEADS, []) == []
 
 
@@ -64,7 +65,7 @@ def test_icd10_code_is_not_an_id() -> None:  # "ICD-10 E11.9" -> "([ID_2])"
 
 
 def test_v10_rules_reproduce_the_bugs() -> None:
-    off = {"word_snap": False, "code_filter": False}
+    off = {"word_snap": False, "code_filter": False, "punct_merge": False}
     spans = MAYO + LEADS + RUBINA + ICD
     assert text_of(fuse(NOTE, spans, [], **off)) == text_of(sorted(spans, key=lambda s: s.start))
 
@@ -92,7 +93,7 @@ def test_code_filter_only_touches_ids() -> None:
 
 def test_final_script_keeps_v10_rules() -> None:
     _, params = preregistered(Path(__file__).resolve().parents[1])["hybrid"]
-    assert params["word_snap"] == "0" and params["code_filter"] == "0"
+    assert params["word_snap"] == params["code_filter"] == params["punct_merge"] == "0"
 
 
 @needs_model
@@ -100,7 +101,8 @@ def test_owner_note_end_to_end() -> None:
     from privymed.hybrid.fusion import HybridDetector
 
     def redact(v11: bool) -> str:
-        spans = HybridDetector(backend="onnx", word_snap=v11, code_filter=v11).detect(NOTE)
+        det = HybridDetector(backend="onnx", word_snap=v11, code_filter=v11, punct_merge=v11)
+        spans = det.detect(NOTE)
         return Redactor(mode=Mode.LABEL, indexed=True).redact(NOTE, spans).text
 
     # v1.0 rules give exactly what the owner downloaded from the app: the bug is in the model

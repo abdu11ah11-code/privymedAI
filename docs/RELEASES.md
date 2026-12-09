@@ -7,6 +7,28 @@ PrivyMed carries two version numbers (launch plan task 2.4):
 
 Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on every redaction result) and in the footer of the website and the workspace. The single source is `src/privymed/release.py`; `web/src/version.ts` repeats it and `tests/test_release.py` checks that every copy agrees.
 
+## 1.2.0, detection model v1.2 (2026-12-09)
+
+**v1.2 has no test-set numbers.** It was developed and measured on dev only. An accuracy claim for it needs a new evaluation set (launch plan task 3.8).
+
+**What changed:** one rule was added to the hybrid, on the server and in the in-browser demo (E-015, `docs/EXPERIMENTS.md`). It comes from the owner's real-browser check of the public demo with the synthetic test note.
+
+| Problem in v1.1 (in-browser demo) | Cause | v1.2 rule |
+|---|---|---|
+| "rubina.qureshi68@example.com" became `[EMAIL_1].[EMAIL_2]`, with the "." visible | The int8 model split the address at its last "."; the server joins it through regex rule B, but the browser has no regex rules | **F punctuation merge:** two spans of the same type separated only by `.` `-` `/` `@`, with no whitespace, become one span |
+
+No pair of gold spans in train or dev would be merged by rule F.
+
+**Dev results** (600 documents, preview on the uncommitted tree; the clean re-run is in `reports/eval/v1.2/`):
+
+| Dev | v1.1 | v1.2 |
+|---|---|---|
+| Server hybrid: strict F1, missed PII characters (of 105,050) | 0.9961, 7 | 0.9961, 7 (unchanged) |
+| In-browser fp32: strict F1, missed characters | 0.9950, 12 | **0.9961, 7** (same as the server) |
+| In-browser demo (int8): strict F1, missed characters | 0.9927, 18 | **0.9938, 13** |
+
+**Still open:** the Urdu-script name is labelled CNIC by the in-browser model, and "Bilal" in the Roman-Urdu line is missed (idea R14, task 4.5).
+
 ## 1.1.0, detection model v1.1 (2026-12-06)
 
 **v1.1 has no test-set numbers.** The test sets were used once, for v1.0 at Milestone 8, and are spent. v1.1 was developed and measured on dev only, so the test-ID and test-OOD results below v1.0 do not apply to v1.1. An accuracy claim for v1.1 needs a new evaluation set (launch plan task 3.8).

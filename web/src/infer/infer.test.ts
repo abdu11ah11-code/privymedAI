@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLINICAL_CODE, codeFilter, labelsToSpans, mergeWindows, nameFilter, resolveOverlaps, snapToWords, trimBoundaries } from "./pipeline";
+import { CLINICAL_CODE, codeFilter, labelsToSpans, mergeWindows, nameFilter, punctMerge, resolveOverlaps, snapToWords, trimBoundaries } from "./pipeline";
 import { MASK_CHAR, mergeSpans, redactText } from "./redact";
 
 describe("trimBoundaries (port of detectors.base.trim_boundaries)", () => {
@@ -72,7 +72,8 @@ describe("model v1.1 rules (owner's note, launch plan 1.4)", () => {
     return { start, end: start + s.length, label, score: 1 };
   };
   const show = (spans: { start: number; end: number; label: string }[]) => spans.map((s) => [text.slice(s.start, s.end), s.label]);
-  const run = (spans: ReturnType<typeof at>[]) => codeFilter(text, resolveOverlaps(nameFilter(text, spans.map((s) => snapToWords(text, s)))));
+  const run = (spans: ReturnType<typeof at>[]) =>
+    codeFilter(text, punctMerge(text, resolveOverlaps(nameFilter(text, spans.map((s) => snapToWords(text, s))))));
 
   it("snaps a span ending inside a word to the whole word", () => {
     expect(show(run([at("Rubina j", "PATIENT")]))).toEqual([["Rubina ji", "PATIENT"]]);
@@ -89,6 +90,47 @@ describe("model v1.1 rules (owner's note, launch plan 1.4)", () => {
   it("matches the Python shapes", () => {
     for (const v of ["E11.9", "ICD10: E11.9", "V4R", "V1 - V3"]) expect(CLINICAL_CODE.test(v)).toBe(true);
     for (const v of ["SCH-2024-118392", "MR-123456", "AB1234567"]) expect(CLINICAL_CODE.test(v)).toBe(false);
+  });
+});
+
+describe("model v1.2 rule F (same cases as tests/test_model_v12.py)", () => {
+  const span = (text: string, part: string, label: string, from = 0) => {
+    const start = text.indexOf(part, from);
+    return { start, end: start + part.length, label, score: 0.9 };
+  };
+  const show = (text: string, spans: { start: number; end: number; label: string }[]) => spans.map((s) => [text.slice(s.start, s.end), s.label]);
+
+  it("joins the owner's email split at the last dot", () => {
+    const text = "Email: rubina.qureshi68@example.com\n";
+    const pieces = [span(text, "rubina.qureshi68@example", "EMAIL"), span(text, "com", "EMAIL", 20)];
+    expect(show(text, punctMerge(text, pieces))).toEqual([["rubina.qureshi68@example.com", "EMAIL"]]);
+    expect(redactText(text, punctMerge(text, pieces), "label", true).redacted_text).toBe("Email: [EMAIL_1]\n");
+  });
+  it("joins across each separator", () => {
+    const cases: [string, string, string, string, string][] = [
+      ["Ref LAB/24/00917 sent", "LAB", "24/00917", "ID", "LAB/24/00917"],
+      ["MRN SCH-2024-118392 noted", "SCH-2024", "118392", "ID", "SCH-2024-118392"],
+      ["Mail a.b@site.org now", "a.b", "site.org", "EMAIL", "a.b@site.org"],
+      ["Seen on 5/11/2024 by", "5/11", "2024", "DATE", "5/11/2024"],
+      ["Patient Ali Qureshi-Khan seen", "Ali Qureshi", "Khan", "PATIENT", "Ali Qureshi-Khan"],
+    ];
+    for (const [text, a, b, label, joined] of cases) {
+      const first = span(text, a, label);
+      expect(show(text, punctMerge(text, [first, span(text, b, label, first.end)]))).toEqual([[joined, label]]);
+    }
+  });
+  it("does not join across whitespace, other punctuation, different types or no gap", () => {
+    const cases: [string, string, string, string, string][] = [
+      ["Dr. K. Siddiqui", "K.", "Siddiqui", "STAFF", "STAFF"],
+      ["Ali, Sara", "Ali", "Sara", "PATIENT", "PATIENT"],
+      ["0300-1234567/ali@x.com", "0300-1234567", "ali@x.com", "PHONE", "EMAIL"],
+      ["Kiani", "K", "iani", "STAFF", "STAFF"],
+    ];
+    for (const [text, a, b, la, lb] of cases) {
+      const first = span(text, a, la);
+      const pair = [first, span(text, b, lb, first.end)];
+      expect(punctMerge(text, pair)).toEqual(pair);
+    }
   });
 });
 

@@ -564,3 +564,29 @@ Exact per-run values are in the report. The LLM had 0 parse failures (test-ID 68
 - One laptop, not a server; hospital hardware, virtualisation and other load will differ. The pilot hospital's server number replaces this (task 2.3 note).
 - Dev notes only; real hospital notes may be longer.
 - Timing is detection plus rules, not the HTTP layer, sign-in or the database.
+
+## E-015 — Detection model v1.2: punctuation merge, dataset v1 / dev
+
+- **Date:** 2026-12-09. **Dev only;** v1.2 has no test-set numbers (the test sets were spent at E-012).
+- **Why:** the owner's real-browser check of the public demo (int8, in the browser) gave `[EMAIL_1].[EMAIL_2]` for "rubina.qureshi68@example.com" in `tests/fixtures/owner_test_note_2026-12-06.txt`. The Python int8 configuration reproduces the split; the server hybrid does not, because regex rule B joins it. The browser runs no regex rules.
+- **Rule F `punct_merge`** (`src/privymed/hybrid/fusion.py`, ported to `web/src/infer/pipeline.ts`): two spans of the same type separated only by `.` `-` `/` `@`, with no whitespace, become one span. It runs after overlap resolution and before rule E. No pair of gold spans in train (44,747) or dev (6,835) has the same type and only these characters between them.
+- **Commands:** as E-013. Server: `uv run privymed-eval --system hybrid --split dev --param backend=onnx`. Browser references: `--param regex_snap=0 --param regex_add=0` with `backend=onnx` and `backend=onnx-int8`, then `scripts/browser_parity.py --variant fp32|int8 --reports reports/eval/v1.2`.
+
+### Results (dev, 600 documents, 6,835 gold spans, 105,050 gold PII characters)
+
+| System | v1.1 strict F1, missed chars | v1.2 strict F1, missed chars |
+|---|---|---|
+| Server hybrid (ONNX fp32, rules A–F) | 0.9961, 7 | 0.9961, 7 (TP 6,817, FP 36, FN 18) |
+| In-browser fp32 (rules A, D, E, F) | 0.9950, 12 | **0.9961, 7** |
+| Python int8 reference (same rules) | 0.9932, 17 | 0.9939, 14 |
+| In-browser int8 (the public demo) | 0.9927, 18 | **0.9938, 13** |
+
+- **Server:** the same scores as v1.1. Rule B already did this job.
+- **Browser fp32:** 600/600 documents identical to Python. With rule F it reaches the server's score without any regex rules.
+- **Browser int8:** 575/600 documents identical to the Python int8 run (v1.1: 571/600). The rest are int8 kernel differences between ONNX Runtime and onnxruntime-web, as in E-011.
+- **Owner's note:** the int8 configuration now gives one EMAIL span (`tests/test_model_v12.py`).
+
+### Limits
+
+- Dev was seen during development. The gain checks that the rule does no harm on dev; it is not an unbiased estimate.
+- A real text could hold two different identifiers of one type joined by these characters, such as a date range written "03/2024-04/2024". Rule F would join them into one span. Both are still redacted, but they count as one entity. Train and dev contain no such case.
