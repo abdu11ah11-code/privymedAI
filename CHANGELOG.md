@@ -9,6 +9,8 @@ All notable changes to this project are documented here.
 - `docs/pilot/`: product sheet, pilot proposal and demo script, drafts for the owner to edit. The pilot proposal splits the hospital's annotated notes into a development part and a locked held-out part that is measured once at the end.
 - `scripts/benchmark_cpu.py`: CPU-only speed and memory benchmark of the hybrid on ONNX fp32 (RoBERTa and DeBERTa), labelled with the machine it ran on.
 - Dev reports for DeBERTa with the v1.1 rules (`reports/eval/v1.1/`), for the 2.5 comparison.
+- E-014, CPU-only benchmark on a laptop, not a server (`reports/eval/v1.1/cpu_benchmark.json`). The shipped hybrid, one note per call, 2 threads: about 13,400 dev-length notes per hour, peak 736 MB. DeBERTa is about as fast on CPU but uses 1,226 MB. The numbers are in `docs/SECURITY_SUMMARY.md` and `docs/DEPLOY.md`.
+- `docs/MODEL_CHOICE.md`: evidence and the owner's decision for task 2.5. The product keeps the RoBERTa hybrid; both models are re-compared on the pilot's held-out notes (task 3.8).
 
 ### Changed
 - The Dockerfile (hospital install) sets `PRIVYMED_REQUIRE_LOGIN=1`; `tests/test_dockerfile.py` checks the three hospital settings.

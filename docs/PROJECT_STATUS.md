@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-06 (launch plan adopted; Phase 2 current)_
+_Last updated: 2026-12-09 (Phase 2: security summary, CPU benchmark, model comparison)_
 
 Binding plan from 2026-12-06: [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). PrivyMed is now a business; phases, gates and open tasks live there.
 
@@ -72,6 +72,6 @@ Binding plan from 2026-12-06: [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). P
 - Static Space (in-browser inference) and public model repo live (Milestone 11, `docs/DEPLOY.md`); a full run in a real browser is NOT VERIFIED until the owner checks it.
 
 ## Next task
-- Launch plan Phase 2 (research release), see [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). Phase 1 is done. Task 1.4: detection model v1.1 (release 1.1.0), word snap and clinical-code filter; dev strict F1 0.9942 to 0.9961 (E-013); v1.1 has no test-set numbers. Task 1.5 done: dataset uploads are off in hospital deployments (`PRIVYMED_UPLOADS=0`, set in the Dockerfile; the Dockerfile also sets `PRIVYMED_REQUIRE_LOGIN=1`). Task 2.4 done: release 1.0.0, detection model v1.0 (= the Milestone 8 systems), shown in the API and UI; release notes in `docs/RELEASES.md`.
+- Launch plan Phase 2 (research release), see [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). Phase 1 is done. Task 1.4: detection model v1.1 (release 1.1.0), word snap and clinical-code filter; dev strict F1 0.9942 to 0.9961 (E-013); v1.1 has no test-set numbers. Task 1.5 done: dataset uploads are off in hospital deployments (`PRIVYMED_UPLOADS=0`, set in the Dockerfile; the Dockerfile also sets `PRIVYMED_REQUIRE_LOGIN=1`). Task 2.4 done: release 1.0.0, detection model v1.0 (= the Milestone 8 systems), shown in the API and UI; release notes in `docs/RELEASES.md`. Task 2.1 done: `docs/SECURITY_SUMMARY.md`. Task 2.3 done: E-014 CPU-only benchmark on the owner's laptop (not a server); the pilot server is measured in Phase 3 (task 3.1). Task 2.5 done (owner decision): keep the RoBERTa hybrid, re-compare on the pilot's held-out notes in 3.8 (`docs/MODEL_CHOICE.md`). Task 2.6: pilot drafts in `docs/pilot/` for the owner to edit.
 - Optional: a screen-reader and real-device check by the owner.
 - Static Space rebuilt from `09fe138` on 2026-12-06 (Space commit `0ef2503`), with review and correction and the Phase 7 fixes; a full in-browser run is still NOT VERIFIED.

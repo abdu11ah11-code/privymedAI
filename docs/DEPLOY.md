@@ -43,4 +43,4 @@ See `docs/THREAT_MODEL.md`.
 ## Not verified
 
 - The Docker image has not been built on this machine (Docker is not installed here).
-- Server performance on any hosting hardware is NOT MEASURED; the E-009 figures come from a Ryzen 7 laptop.
+- Server performance on any hosting hardware is NOT MEASURED. E-014 measured the hybrid CPU-only on a Ryzen 7 laptop (`scripts/benchmark_cpu.py`): with `PRIVYMED_THREADS=2`, about 13,400 dev-length notes per hour, peak 736 MB. Run the same script on the target server.

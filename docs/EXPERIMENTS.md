@@ -533,3 +533,34 @@ Exact per-run values are in the report. The LLM had 0 parse failures (test-ID 68
 - Dev was seen during development of v1.0 and v1.1. The dev gain is a check that the rules do no harm, not an unbiased estimate.
 - Rule E is a shape filter. A real identifier shaped like an ICD-10 code (a letter and two digits) would be dropped. None exists in train or dev, but other hospitals' formats are unknown. A learned fix is idea R13.
 - No test-set result exists for v1.1, and none will: the next accuracy claim needs a new evaluation set (task 3.8).
+
+## E-014 — CPU-only speed and memory of the hybrid (launch plan 2.3), dataset v1 / dev
+
+- **Date:** 2026-12-09. **Machine: laptop, CPU only, not a server.** AMD Ryzen 7 (Family 25 Model 68), 8 cores / 16 threads, 16.5 GB RAM, Windows 11, on mains power at start and end. ONNX Runtime `CPUExecutionProvider` only; workers run with `CUDA_VISIBLE_DEVICES=""` and do not import PyTorch.
+- **Commit:** `a8362e9` (clean). **Command:** `uv run python scripts/benchmark_cpu.py` (3 rounds, configuration order shuffled per round, seed 23). **Report:** `reports/eval/v1.1/cpu_benchmark.json`.
+- **System:** hybrid with v1.1 rules on ONNX fp32: `roberta_s7` (shipped, 497 MB) and `deberta_s42` (task 2.5 candidate, 736 MB).
+- **Notes:** "short" = the first 300 dev notes (mean 473 characters, 67 words); "long" = 60 notes made by joining 5 dev notes each (mean 2,375 characters, 333 words). Single = one note per call; batch32 = 32 notes per call.
+
+### Results (median of 3 rounds; notes per hour range in brackets; latency per single-note call)
+
+| Model / setting | Short notes/h | Short p50 / p95 ms | Long notes/h | Long p50 / p95 ms | Peak MB | Load s |
+|---|---:|---:|---:|---:|---:|---:|
+| RoBERTa, 1 note, 2 threads | 13,400 [12,600–22,400] | 214 / 652 | 2,100 [2,000–3,700] | 1,716 / 2,375 | 735 | 1.0 |
+| RoBERTa, 1 note, 4 threads | 23,300 [18,700–23,400] | 118 / 371 | 3,700 [3,000–3,700] | 1,002 / 1,383 | 736 | 1.0 |
+| RoBERTa, 1 note, 8 threads | 32,600 [29,200–34,900] | 87 / 278 | 5,000 [4,300–5,200] | 721 / 1,070 | 736 | 1.0 |
+| RoBERTa, 32 notes, 8 threads | 9,500 [9,100–10,900] | — | 3,200 [3,100–3,600] | — | 2,991 | 1.1 |
+| DeBERTa, 1 note, 2 threads | 14,300 [14,000–23,400] | 197 / 614 | 2,700 [2,200–3,600] | 1,225 / 2,165 | 1,225 | 2.0 |
+| DeBERTa, 1 note, 4 threads | 24,600 [20,000–24,700] | 110 / 342 | 3,700 [3,100–4,100] | 990 / 1,386 | 1,226 | 2.0 |
+| DeBERTa, 1 note, 8 threads | 35,300 [30,000–35,500] | 77 / 250 | 5,100 [4,400–5,100] | 730 / 1,034 | 1,226 | 2.0 |
+| DeBERTa, 32 notes, 8 threads | 10,700 [9,600–10,800] | — | 3,200 [2,700–3,200] | — | 3,847 | 2.0 |
+
+- **On CPU, DeBERTa is not slower than RoBERTa:** its short-note medians are 5–8% higher than RoBERTa's (inside the round-to-round spread), and on long notes it is level or ahead, while it was slower on the GPU (E-012: 33.5 vs 13.9 ms). A likely reason, not measured here: its tokenizer splits dev notes into fewer pieces (mean 127 vs 160 tokens, `reports/data/v1_token_stats.json`). It needs 1.7x the memory (1,226 vs 736 MB) and 1.5x the disk.
+- **Batching 32 notes is slower than one at a time**, and uses 3–4 GB. Likely cause: every note in a batch is padded to the longest one. The server app sends one note per call.
+- **Threads:** going from 2 to 8 threads gives about 2.4x on short notes.
+- **Variance:** the same setting varied by up to 1.85x between rounds (largest at 2 threads, where round 3 was much faster for both models). The laptop's clock and power state were not controlled, so medians are a rough guide only.
+
+### Limits
+
+- One laptop, not a server; hospital hardware, virtualisation and other load will differ. The pilot hospital's server number replaces this (task 2.3 note).
+- Dev notes only; real hospital notes may be longer.
+- Timing is detection plus rules, not the HTTP layer, sign-in or the database.

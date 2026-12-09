@@ -1,0 +1,531 @@
+{
+  "machine_label": "laptop, CPU only, not a server",
+  "release": "1.1.0",
+  "model_version": "1.1",
+  "system": "hybrid (v1.1 rules), ONNX Runtime fp32, CPUExecutionProvider only",
+  "model_files_mb": {
+    "roberta_s7": 497,
+    "deberta_s42": 736
+  },
+  "split": "dev",
+  "git": {
+    "commit": "a8362e9",
+    "dirty": false
+  },
+  "rounds": 3,
+  "round_orders": [
+    [
+      "deberta_s42/batch32_t8",
+      "roberta_s7/batch32_t8",
+      "roberta_s7/single_t4",
+      "roberta_s7/single_t8",
+      "deberta_s42/single_t4",
+      "roberta_s7/single_t2",
+      "deberta_s42/single_t8",
+      "deberta_s42/single_t2"
+    ],
+    [
+      "roberta_s7/batch32_t8",
+      "roberta_s7/single_t2",
+      "deberta_s42/single_t2",
+      "roberta_s7/single_t8",
+      "deberta_s42/single_t8",
+      "deberta_s42/batch32_t8",
+      "roberta_s7/single_t4",
+      "deberta_s42/single_t4"
+    ],
+    [
+      "roberta_s7/single_t8",
+      "roberta_s7/single_t4",
+      "deberta_s42/single_t4",
+      "deberta_s42/single_t8",
+      "roberta_s7/single_t2",
+      "deberta_s42/batch32_t8",
+      "deberta_s42/single_t2",
+      "roberta_s7/batch32_t8"
+    ]
+  ],
+  "note_sets": {
+    "dev": {
+      "notes": 300,
+      "mean_chars": 473,
+      "mean_words": 67
+    },
+    "long": {
+      "notes": 60,
+      "mean_chars": 2375,
+      "mean_words": 333
+    }
+  },
+  "configs": {
+    "roberta_s7/single_t2": {
+      "load_s": {
+        "median": 1.04,
+        "range": [
+          1.0,
+          1.09
+        ]
+      },
+      "peak_mb": {
+        "median": 735.0,
+        "range": [
+          735.0,
+          735.0
+        ]
+      },
+      "dev": {
+        "notes": 300,
+        "notes_per_hour": {
+          "median": 13400.0,
+          "range": [
+            12600.0,
+            22400.0
+          ]
+        },
+        "p50_ms": {
+          "median": 213.8,
+          "range": [
+            123.0,
+            229.9
+          ]
+        },
+        "p95_ms": {
+          "median": 651.5,
+          "range": [
+            379.3,
+            703.8
+          ]
+        }
+      },
+      "long": {
+        "notes": 60,
+        "notes_per_hour": {
+          "median": 2100.0,
+          "range": [
+            2000.0,
+            3700.0
+          ]
+        },
+        "p50_ms": {
+          "median": 1716.0,
+          "range": [
+            994.9,
+            1736.8
+          ]
+        },
+        "p95_ms": {
+          "median": 2374.6,
+          "range": [
+            1423.3,
+            2571.6
+          ]
+        }
+      }
+    },
+    "roberta_s7/single_t4": {
+      "load_s": {
+        "median": 1.02,
+        "range": [
+          1.01,
+          1.09
+        ]
+      },
+      "peak_mb": {
+        "median": 736.0,
+        "range": [
+          736.0,
+          736.0
+        ]
+      },
+      "dev": {
+        "notes": 300,
+        "notes_per_hour": {
+          "median": 23300.0,
+          "range": [
+            18700.0,
+            23400.0
+          ]
+        },
+        "p50_ms": {
+          "median": 117.6,
+          "range": [
+            117.4,
+            146.9
+          ]
+        },
+        "p95_ms": {
+          "median": 370.6,
+          "range": [
+            368.1,
+            456.7
+          ]
+        }
+      },
+      "long": {
+        "notes": 60,
+        "notes_per_hour": {
+          "median": 3700.0,
+          "range": [
+            3000.0,
+            3700.0
+          ]
+        },
+        "p50_ms": {
+          "median": 1001.9,
+          "range": [
+            997.4,
+            1214.0
+          ]
+        },
+        "p95_ms": {
+          "median": 1382.9,
+          "range": [
+            1369.8,
+            1699.9
+          ]
+        }
+      }
+    },
+    "roberta_s7/single_t8": {
+      "load_s": {
+        "median": 1.02,
+        "range": [
+          1.01,
+          1.07
+        ]
+      },
+      "peak_mb": {
+        "median": 736.0,
+        "range": [
+          736.0,
+          736.0
+        ]
+      },
+      "dev": {
+        "notes": 300,
+        "notes_per_hour": {
+          "median": 32600.0,
+          "range": [
+            29200.0,
+            34900.0
+          ]
+        },
+        "p50_ms": {
+          "median": 86.7,
+          "range": [
+            76.1,
+            91.3
+          ]
+        },
+        "p95_ms": {
+          "median": 277.9,
+          "range": [
+            248.6,
+            306.9
+          ]
+        }
+      },
+      "long": {
+        "notes": 60,
+        "notes_per_hour": {
+          "median": 5000.0,
+          "range": [
+            4300.0,
+            5200.0
+          ]
+        },
+        "p50_ms": {
+          "median": 721.2,
+          "range": [
+            709.4,
+            842.4
+          ]
+        },
+        "p95_ms": {
+          "median": 1069.8,
+          "range": [
+            998.4,
+            1171.3
+          ]
+        }
+      }
+    },
+    "roberta_s7/batch32_t8": {
+      "load_s": {
+        "median": 1.08,
+        "range": [
+          1.06,
+          1.28
+        ]
+      },
+      "peak_mb": {
+        "median": 2991.0,
+        "range": [
+          2989.0,
+          2992.0
+        ]
+      },
+      "dev": {
+        "notes": 300,
+        "notes_per_hour": {
+          "median": 9500.0,
+          "range": [
+            9100.0,
+            10900.0
+          ]
+        }
+      },
+      "long": {
+        "notes": 60,
+        "notes_per_hour": {
+          "median": 3200.0,
+          "range": [
+            3100.0,
+            3600.0
+          ]
+        }
+      }
+    },
+    "deberta_s42/single_t2": {
+      "load_s": {
+        "median": 2.04,
+        "range": [
+          1.93,
+          2.06
+        ]
+      },
+      "peak_mb": {
+        "median": 1225.0,
+        "range": [
+          1225.0,
+          1225.0
+        ]
+      },
+      "dev": {
+        "notes": 300,
+        "notes_per_hour": {
+          "median": 14300.0,
+          "range": [
+            14000.0,
+            23400.0
+          ]
+        },
+        "p50_ms": {
+          "median": 196.8,
+          "range": [
+            115.0,
+            202.4
+          ]
+        },
+        "p95_ms": {
+          "median": 613.9,
+          "range": [
+            368.6,
+            616.5
+          ]
+        }
+      },
+      "long": {
+        "notes": 60,
+        "notes_per_hour": {
+          "median": 2700.0,
+          "range": [
+            2200.0,
+            3600.0
+          ]
+        },
+        "p50_ms": {
+          "median": 1225.1,
+          "range": [
+            1024.8,
+            1706.1
+          ]
+        },
+        "p95_ms": {
+          "median": 2164.9,
+          "range": [
+            1426.3,
+            2255.1
+          ]
+        }
+      }
+    },
+    "deberta_s42/single_t4": {
+      "load_s": {
+        "median": 2.0,
+        "range": [
+          1.95,
+          2.22
+        ]
+      },
+      "peak_mb": {
+        "median": 1226.0,
+        "range": [
+          1226.0,
+          1226.0
+        ]
+      },
+      "dev": {
+        "notes": 300,
+        "notes_per_hour": {
+          "median": 24600.0,
+          "range": [
+            20000.0,
+            24700.0
+          ]
+        },
+        "p50_ms": {
+          "median": 109.7,
+          "range": [
+            109.4,
+            137.3
+          ]
+        },
+        "p95_ms": {
+          "median": 341.8,
+          "range": [
+            338.1,
+            421.6
+          ]
+        }
+      },
+      "long": {
+        "notes": 60,
+        "notes_per_hour": {
+          "median": 3700.0,
+          "range": [
+            3100.0,
+            4100.0
+          ]
+        },
+        "p50_ms": {
+          "median": 989.5,
+          "range": [
+            881.6,
+            1191.3
+          ]
+        },
+        "p95_ms": {
+          "median": 1386.0,
+          "range": [
+            1263.2,
+            1659.7
+          ]
+        }
+      }
+    },
+    "deberta_s42/single_t8": {
+      "load_s": {
+        "median": 1.96,
+        "range": [
+          1.91,
+          2.13
+        ]
+      },
+      "peak_mb": {
+        "median": 1226.0,
+        "range": [
+          1226.0,
+          1227.0
+        ]
+      },
+      "dev": {
+        "notes": 300,
+        "notes_per_hour": {
+          "median": 35300.0,
+          "range": [
+            30000.0,
+            35500.0
+          ]
+        },
+        "p50_ms": {
+          "median": 77.4,
+          "range": [
+            76.6,
+            90.9
+          ]
+        },
+        "p95_ms": {
+          "median": 249.5,
+          "range": [
+            234.9,
+            278.2
+          ]
+        }
+      },
+      "long": {
+        "notes": 60,
+        "notes_per_hour": {
+          "median": 5100.0,
+          "range": [
+            4400.0,
+            5100.0
+          ]
+        },
+        "p50_ms": {
+          "median": 730.2,
+          "range": [
+            726.9,
+            837.4
+          ]
+        },
+        "p95_ms": {
+          "median": 1034.4,
+          "range": [
+            1033.0,
+            1185.6
+          ]
+        }
+      }
+    },
+    "deberta_s42/batch32_t8": {
+      "load_s": {
+        "median": 2.04,
+        "range": [
+          2.01,
+          2.47
+        ]
+      },
+      "peak_mb": {
+        "median": 3847.0,
+        "range": [
+          3846.0,
+          3848.0
+        ]
+      },
+      "dev": {
+        "notes": 300,
+        "notes_per_hour": {
+          "median": 10700.0,
+          "range": [
+            9600.0,
+            10800.0
+          ]
+        }
+      },
+      "long": {
+        "notes": 60,
+        "notes_per_hour": {
+          "median": 3200.0,
+          "range": [
+            2700.0,
+            3200.0
+          ]
+        }
+      }
+    }
+  },
+  "environment": {
+    "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "physical_cores": 8,
+    "logical_cores": 16,
+    "ram_gb": 16.5,
+    "on_ac_power": true,
+    "onnxruntime_providers_available": [
+      "AzureExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10"
+  }
+}
