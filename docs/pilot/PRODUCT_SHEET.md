@@ -18,7 +18,7 @@ Hospitals and research offices need clinical notes for research, audit, teaching
 
 - **Built for Pakistani clinical text.** It recognises CNICs, Pakistani phone formats, local names, hospitals and addresses, alongside international formats.
 - **Combines a fine-tuned model with checked rules**, chosen by comparing six approaches on the same benchmark, from rules alone to a local language model.
-- **Honest numbers.** Every published result comes from a script in the public repository. In the one final test, on synthetic notes written in unseen styles, the hybrid system (detection model v1.0) left 1.2% of identifier characters visible. That is why a reviewer stays in the loop. The current model, v1.1, was measured on development data only and has no test-set numbers.
+- **Honest numbers.** Every published result comes from a script in the public repository. In the one final test, on synthetic notes written in unseen styles, the hybrid system (detection model v1.0) left 1.2% of identifier characters visible. That is why a reviewer stays in the loop. The current model, v1.2, was measured on development data only and has no test-set numbers.
 - **Runs inside your network.** It is one container on your server. Redaction stores no document text. The model can be served from an internal mirror (NOT IMPLEMENTED yet: a fully offline installer).
 
 ## What it is not
@@ -29,7 +29,7 @@ Hospitals and research offices need clinical notes for research, audit, teaching
 
 ## Status
 
-- Release 1.1.0, detection model v1.1. A research prototype with a public demo on synthetic text: **https://huggingface.co/spaces/faceabdu11aahh/privymed**.
+- Release 1.2.1, detection model v1.2. A research prototype with a public demo on synthetic text: **https://huggingface.co/spaces/faceabdu11aahh/privymed**.
 - Not yet available: single sign-on, multi-factor authentication, batch processing of many files, PDF/DOCX input. These are planned for the pilot and launch phases.
 
 **Contact:** PrivyMed (company registration pending). [OWNER: name, email, phone]

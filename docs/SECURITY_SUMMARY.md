@@ -1,6 +1,6 @@
 # PrivyMed: security and privacy summary
 
-For hospital IT and ethics committees. Release 1.1.0, detection model v1.1, December 2026. Details: [`THREAT_MODEL.md`](THREAT_MODEL.md), [`WEB.md`](WEB.md), [`RELEASES.md`](RELEASES.md).
+For hospital IT and ethics committees. Release 1.2.1, detection model v1.2, December 2026. Details: [`THREAT_MODEL.md`](THREAT_MODEL.md), [`WEB.md`](WEB.md), [`RELEASES.md`](RELEASES.md).
 
 ## What PrivyMed is
 
@@ -55,11 +55,11 @@ PrivyMed detects and redacts personal identifiers in clinical text: patient and 
 
 - **Misses are expected.** On text in unseen styles, about 1 in 100 identifier characters stayed visible. A human must review output before it leaves a controlled setting; the app has a review screen for this.
 - **How the unseen-styles test was checked.** The 201 notes were written by a local language model. Their annotations were reviewed by Claude (Anthropic) under a written protocol, and the owner checked a random 20 notes by hand (77.7% agreement). This is weaker than independent human annotation, and the results should be read with that in mind.
-- **The current model, v1.1, has no test-set numbers.** v1.1 fixes word-boundary and clinical-code errors. It was measured on development data only (strict F1 0.996 vs 0.994 for v1.0). The test sets were used once, for v1.0, and are spent. Results on a hospital's real notes are unknown until they are validated there (launch plan task 3.8).
+- **The current model, v1.2, has no test-set numbers.** v1.1 and v1.2 fix word-boundary, clinical-code and split-identifier errors. They were measured on development data only (strict F1 0.996 vs 0.994 for v1.0). The test sets were used once, for v1.0, and are spent. Results on a hospital's real notes are unknown until they are validated there (launch plan task 3.8).
 - **Known gaps:**
   - names in Urdu script and Roman Urdu are often missed;
   - one person written several ways gets several label numbers.
-- **Speed and memory, measured on a laptop, CPU only, not a server** (8-core AMD Ryzen 7 laptop on mains power; E-014, `reports/eval/v1.1/cpu_benchmark.json`). The current model, one note per call:
+- **Speed and memory, measured on a laptop, CPU only, not a server** (8-core AMD Ryzen 7 laptop on mains power; E-014, `reports/eval/v1.1/cpu_benchmark.json`). Measured on model v1.1; v1.2 adds one lightweight rule and was not re-measured. One note per call:
 
   | CPU threads | Short notes (about 67 words) per hour | Long notes (about 333 words) per hour |
   |---|---:|---:|
