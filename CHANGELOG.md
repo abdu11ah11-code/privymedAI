@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.2.2] — 2026-12-09 (frontend fix; detection model v1.2 unchanged)
+
+### Fixed
+- **Landing-page screenshots on the public Space.** They were blocked by the static build's Content Security Policy, because the Space redirects binary files to its storage CDN. The fix adds `https://*.hf.co` to `img-src` (`web/vite.config.ts`). The images had been broken since the Space build of 1.1.0. Caching is not involved: the image bytes and names never changed.
+- **New check:** `web/scripts/space_check.mjs` runs after each deploy. It checks every image, CSP violations and the footer release. It also redacts the synthetic fixture note in the live demo and checks that the Copy result is clean.
+
 ### Added
 - `docs/pilot/LAWYER_BRIEF.md` (launch plan 2.7) and `docs/pilot/OUTREACH.md` (2.8): drafts for the owner. The lawyer brief asks the licence question (MIT now; stay MIT or move new code to another licence). The security summary and the product sheet now give release 1.2.1 / model v1.2.
 

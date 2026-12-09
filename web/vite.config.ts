@@ -8,11 +8,13 @@ import { defineConfig, type Plugin } from "vite";
 //
 // Static CSP: scripts from this origin only, plus 'wasm-unsafe-eval' for ONNX Runtime's
 // WebAssembly; network access only to Hugging Face (model download and its CDN redirects).
+// Images: the Space serves binary files (the landing-page .webp screenshots) by redirecting
+// to its storage CDN (us.aws.cdn.hf.co), and CSP also applies to the redirect target.
 const STATIC_CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self'",
-  "img-src 'self' data:",
+  "img-src 'self' data: https://*.hf.co",
   "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co",
   "worker-src 'self' blob:",
   "object-src 'none'",

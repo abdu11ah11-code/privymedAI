@@ -72,6 +72,15 @@ uv run privymed-serve                # http://127.0.0.1:8000
   - The axe scan of the 90 public-page views is clean (0 violations, 0 overflow).
 - **NOT VERIFIED:** the real Hugging Face iframe, Firefox, Safari, and the static build (it shares the same component).
 
+## Public Space check (release 1.2.2)
+
+- `node web/scripts/space_check.mjs <spaceUrl> <release>` runs after every Space deploy, in a fresh headless Edge profile. It checks:
+  - on the live landing page, that every image decodes, that there is no Content Security Policy violation, and that the footer shows the release;
+  - on the demo, after redacting `tests/fixtures/owner_test_note_2026-12-06.txt` with the in-browser model, what Copy gives: the first line is `[HOSPITAL_1], [ADDRESS_1]`, the email line is `Email: [EMAIL_1]`, and there are no `[TYPE:` labels.
+
+  It reads the real clipboard when allowed. Otherwise it reads the fallback box, which shows exactly the text Copy would copy.
+- On 1.2.1 it fails: both screenshots are blocked by `img-src`, because the Space redirects binary files to `us.aws.cdn.hf.co`.
+
 ## Synthetic dataset catalog (plan 003, Part B)
 
 `#/datasets` on the public site and `#/workspace/datasets` in the workspace list PrivyMed's own generated corpora.
