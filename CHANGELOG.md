@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.2.1] — 2026-12-09 (frontend fix; detection model v1.2 unchanged)
+
+### Fixed
+- **Copy on the public Space.** Hugging Face's iframe blocks the Clipboard API, so Copy now falls back to a hidden text box with `execCommand("copy")` (`web/src/clipboard.ts`). If that also fails, the redacted text appears in a plain, selected, read-only box.
+- **Manual selection.** Screen-reader labels inside highlighted text (class `sr-label`) can no longer be selected, so selecting by hand gives `[PATIENT_4]`, not `[PATIENT:[PATIENT_4]]`. Screen readers still read the labels; the announced labels are identical before and after the change.
+- **Tests:**
+  - `web/src/clipboard.test.ts`;
+  - `web/scripts/copy_check.mjs`, which checks manual selection, Copy with the Clipboard API blocked, Copy with both methods blocked, Download, and the screen-reader labels, in headless Edge against the real clipboard. It fails on 1.2.0 and passes on 1.2.1 (`reports/ui/`).
+
 ## [1.2.0] — 2026-12-09 (detection model v1.2)
 
 ### Changed — detection model v1.2 (dev only, no test-set numbers)

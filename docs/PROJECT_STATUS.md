@@ -63,7 +63,7 @@ Binding plan from 2026-12-06: [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). P
 - Ages > 89 are not annotated (out of schema).
 
 ## Tests
-- 995 passed, 3 skipped (Python); 48 passed (frontend, vitest) (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
+- 995 passed, 3 skipped (Python); 52 passed (frontend, vitest) (entity-free families exempt from the ≥3-types rule). ruff + mypy --strict clean.
 
 ## Model status
 - Regex, Presidio, 9 transformer checkpoints and the Qwen LLM and the hybrid developed on dev only; the six pre-registered systems were evaluated once on both test sets at Milestone 8 (E-012). Checkpoints in `models/` (git-ignored; reproducible with `bash scripts/run_m4_grid.sh`). The test sets must not be used again for development.

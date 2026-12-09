@@ -57,6 +57,21 @@ uv run privymed-serve                # http://127.0.0.1:8000
 - 2026-12-06, server build: 174 scans, **0 errors, 0 violations, 0 overflow**, after three fixes: links inside running text underlined (`link-in-text-block`, 3 pages), scrollable example documents made focusable (`scrollable-region-focusable`), and a heading on the 404 page.
 - An automated scan finds only part of the problems. **NOT VERIFIED:** a screen reader, real phones and tablets, Firefox and Safari, 200% zoom.
 
+## Copy, selection and download check (release 1.2.1)
+
+- `node web/scripts/copy_check.mjs <baseUrl> <out.json>` redacts the first example on `/demo` in headless Edge and reads the real clipboard after:
+  - a manual selection of each pane;
+  - Copy with the Clipboard API blocked (as in Hugging Face's iframe);
+  - Copy with both copy methods blocked;
+  - Download.
+
+  It also hashes the labels screen readers announce. It writes pass/fail results and counts only.
+- 2026-12-09:
+  - On 1.2.0, 4 of 7 checks fail; on 1.2.1, all 7 pass (`reports/ui/copy_check_1.2.0.json`, `copy_check_1.2.1.json`).
+  - The announced labels are identical in both.
+  - The axe scan of the 90 public-page views is clean (0 violations, 0 overflow).
+- **NOT VERIFIED:** the real Hugging Face iframe, Firefox, Safari, and the static build (it shares the same component).
+
 ## Synthetic dataset catalog (plan 003, Part B)
 
 `#/datasets` on the public site and `#/workspace/datasets` in the workspace list PrivyMed's own generated corpora.
