@@ -13,7 +13,7 @@ Hugging Face requires a paid plan for Docker Spaces (it returned 402 when we tri
 - **text never leaves the device**;
 - the static build has no accounts.
 
-The browser system (model v1.1) is RoBERTa int8 plus rules A, D and E: dev strict F1 0.9927 and 18 leaked characters, compared with 0.9961 and 7 for the full server hybrid (E-013).
+The browser system (model v1.2) is RoBERTa int8 plus rules A, D, E and F: dev strict F1 0.9938 and 13 leaked characters, compared with 0.9961 and 7 for the full server hybrid (E-015).
 
 ## Updating the public demo
 

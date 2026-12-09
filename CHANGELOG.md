@@ -17,6 +17,7 @@ All notable changes to this project are documented here.
 - **Tests:** `tests/test_model_v12.py`, `web/src/infer/infer.test.ts`.
 - **Idea R14** notes the Urdu name labelled CNIC by the int8 model.
 - **Launch plan 2.2:** the owner's real-browser run is recorded.
+- **Public Space:** rebuilt with 1.2.0 / v1.2 (Space commit `ddcd3b9`). The Space README and `docs/DEPLOY.md` give the v1.2 in-browser numbers.
 - **Checked, no change needed:** Copy and Download give clean redacted text; the doubled labels the owner saw come from screen-reader labels picked up when selecting text on screen.
 
 ### Added — pilot material and security summary (launch plan 2.1, 2.3, 2.6)
