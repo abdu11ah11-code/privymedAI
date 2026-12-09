@@ -7,6 +7,21 @@ PrivyMed carries two version numbers (launch plan task 2.4):
 
 Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on every redaction result) and in the footer of the website and the workspace. The single source is `src/privymed/release.py`; `web/src/version.ts` repeats it and `tests/test_release.py` checks that every copy agrees.
 
+## 1.2.1, detection model v1.2 (2026-12-09)
+
+**Frontend fix; the detection model is unchanged (v1.2), so its numbers are those of 1.2.0.** Found in the owner's real-browser check of the public demo.
+
+| Problem in 1.2.0 | Fix in 1.2.1 |
+|---|---|
+| On the public Space, Copy said "Copy failed — select and copy manually". The Space runs inside Hugging Face's iframe, which blocks the Clipboard API. Copy worked on the local server | If the Clipboard API fails, Copy uses a hidden text box and the browser's copy command. If that also fails, the redacted text appears in a plain, selected text box to copy with Ctrl+C |
+| Selecting the highlighted text by hand copied the screen-reader labels too: `[PATIENT:[PATIENT_4]]` instead of `[PATIENT_4]` | The labels can no longer be selected (`user-select: none`). Screen readers still read them |
+
+**Checked:**
+- **In a real browser engine:** `web/scripts/copy_check.mjs`, headless Edge, reading the real clipboard. On 1.2.0 it fails on manual selection and on both blocked-copy cases; on 1.2.1 all seven checks pass (`reports/ui/copy_check_1.2.0.json`, `copy_check_1.2.1.json`).
+- **Screen-reader labels:** the accessibility tree announces the same labels before and after.
+- **Download .txt** was already clean, and still is.
+- **Not verified:** inside the real Hugging Face iframe, or in Firefox or Safari.
+
 ## 1.2.0, detection model v1.2 (2026-12-09)
 
 **v1.2 has no test-set numbers.** It was developed and measured on dev only. An accuracy claim for it needs a new evaluation set (launch plan task 3.8).

@@ -370,7 +370,7 @@ export function FamilyDetail() {
               <>
                 <pre className="output" tabIndex={0} aria-label="Example document">
                   {segs.map((s, i) => s.label ? (
-                    <mark key={i} className={`ent ent-${s.label}`}><span className="sr-only">[{s.label}: </span>{s.text}<span className="sr-only">]</span></mark>
+                    <mark key={i} className={`ent ent-${s.label}`}><span className="sr-label">[{s.label}: </span>{s.text}<span className="sr-label">]</span></mark>
                   ) : <span key={i}>{s.text}</span>)}
                 </pre>
                 {example.spans.length > 0 && <div className="example-chips"><EntityChips counts={Object.fromEntries(ENTITY_ORDER.map((l) => [l, example.spans.filter((s) => s[2] === l).length]).filter(([, c]) => c))} /></div>}

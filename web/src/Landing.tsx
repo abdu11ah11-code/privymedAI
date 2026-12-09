@@ -38,10 +38,10 @@ function Marked({ found, missed }: { found: Array<[string, string]>; missed?: st
   return (
     <p className="lp-note">
       {pieces(found).map((p, i) => {
-        if (p.label) return <mark key={i} className={`lp-ent ent-${p.label}`}><span className="sr-only">[{p.label}: </span>{p.text}<span className="sr-only">]</span></mark>;
+        if (p.label) return <mark key={i} className={`lp-ent ent-${p.label}`}><span className="sr-label">[{p.label}: </span>{p.text}<span className="sr-label">]</span></mark>;
         if (missed && p.text.includes(missed)) {
           const [a, b] = p.text.split(missed);
-          return <span key={i}>{a}<span className="lp-missed">{missed}<span className="sr-only"> (missed)</span></span>{b}</span>;
+          return <span key={i}>{a}<span className="lp-missed">{missed}<span className="sr-label"> (missed)</span></span>{b}</span>;
         }
         return <span key={i}>{p.text}</span>;
       })}

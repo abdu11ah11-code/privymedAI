@@ -7,6 +7,7 @@ import { MODE_HELP, PolicyBar } from "./Account";
 import { ApiError, type Example, type Mode, type RedactResponse, type SystemsResponse } from "./api";
 import { useAuth } from "./auth";
 import { IS_STATIC, getExamples, getSystems, redact, subscribeStatus } from "./backend";
+import { copyText } from "./clipboard";
 import { segments } from "./offsets";
 import { addItem, addText, fromDetected, isEdited, kept, reviewSegments, toggle, utf16ToCodePoint, type Item } from "./review";
 import { EntityChips, ENTITY_ORDER } from "./ui";
@@ -53,6 +54,15 @@ export default function RedactTool() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
+  const [manualCopy, setManualCopy] = useState(false); // both copy methods blocked: show the text
+  const manualRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => setManualCopy(false), [result]);
+  useEffect(() => {
+    if (manualCopy) {
+      manualRef.current?.focus();
+      manualRef.current?.select();
+    }
+  }, [manualCopy]);
   const [loadStatus, setLoadStatus] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const detectedRef = useRef<HTMLPreElement>(null);
@@ -212,13 +222,12 @@ export default function RedactTool() {
 
   const copy = async () => {
     if (!result) return;
-    try {
-      await navigator.clipboard.writeText(result.redacted_text);
+    if (await copyText(result.redacted_text)) {
       setCopyMsg("Copied");
-    } catch {
-      setCopyMsg("Copy failed — select and copy manually");
+      setTimeout(() => setCopyMsg(null), 2500);
+    } else {
+      setManualCopy(true);
     }
-    setTimeout(() => setCopyMsg(null), 2500);
   };
 
   const reviewSegs = useMemo(() => (ran ? reviewSegments(ran.text, items) : []), [ran, items]);
@@ -375,9 +384,9 @@ export default function RedactTool() {
                         onClick={act}
                         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } }}
                       >
-                        <span className="sr-only">[{it.label}, {state}: </span>
+                        <span className="sr-label">[{it.label}, {state}: </span>
                         <span data-cp={s.start}>{s.text}</span>
-                        <span className="sr-only">]</span>
+                        <span className="sr-label">]</span>
                       </mark>
                     );
                   })}
@@ -425,9 +434,9 @@ export default function RedactTool() {
                   {redactedSegs.map((s, i) =>
                     s.label ? (
                       <mark key={i} className={`ent ent-${s.label}`} title={s.label}>
-                        <span className="sr-only">[{s.label}: </span>
+                        <span className="sr-label">[{s.label}: </span>
                         {s.text}
-                        <span className="sr-only">]</span>
+                        <span className="sr-label">]</span>
                       </mark>
                     ) : (
                       <span key={i}>{s.text}</span>
@@ -453,6 +462,15 @@ export default function RedactTool() {
                 </button>
               </div>
             </div>
+            {manualCopy && (
+              <div className="copy-fallback">
+                <label htmlFor="copy-fallback-text">
+                  This page cannot use the clipboard. The redacted text is selected below: press Ctrl+C (⌘C on a Mac) to copy it.
+                </label>
+                <textarea id="copy-fallback-text" ref={manualRef} readOnly value={result.redacted_text} rows={8} spellCheck={false} />
+                <button className="btn btn-quiet btn-sm" type="button" onClick={() => setManualCopy(false)}>Close</button>
+              </div>
+            )}
           </>
         )}
       </section>

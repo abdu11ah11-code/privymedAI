@@ -1,0 +1,76 @@
+{
+ "screen_reader_labels_present": {
+  "ok": true,
+  "ax_label_nodes": 9,
+  "marks": 18,
+  "ax_labels_sha256": "442cd5d63d8f2a1f1a2cb9d24761ca2cb8fd2c4e7b52ff7cd57aaf877b6df56c"
+ },
+ "manual_selection_redacted_has_no_sr_labels": {
+  "ok": false,
+  "marks": 18,
+  "labels": 0
+ },
+ "manual_selection_detected_equals_input": {
+  "ok": false,
+  "at": 27,
+  "len_a": 487,
+  "len_b": 328,
+  "a": [
+   58,
+   32,
+   91,
+   80,
+   65
+  ],
+  "b": [
+   58,
+   32,
+   72,
+   97,
+   109
+  ]
+ },
+ "download_is_clean": {
+  "ok": true
+ },
+ "manual_selection_redacted_equals_download": {
+  "ok": false,
+  "at": 35,
+  "len_a": 346,
+  "len_b": 277,
+  "a": [
+   78,
+   84,
+   58,
+   91,
+   80
+  ],
+  "b": [
+   78,
+   84,
+   95,
+   49,
+   93
+  ]
+ },
+ "copy_with_clipboard_api_blocked": {
+  "ok": false,
+  "copied_msg": false,
+  "at": 0,
+  "len_a": 7,
+  "len_b": 277,
+  "a": [
+   60,
+   101,
+   109
+  ],
+  "b": [
+   68,
+   73,
+   83
+  ]
+ },
+ "copy_both_blocked_shows_selected_plain_text": {
+  "ok": false
+ }
+}
