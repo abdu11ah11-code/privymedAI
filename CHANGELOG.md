@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 - **Tests:**
   - `web/src/clipboard.test.ts`;
   - `web/scripts/copy_check.mjs`, which checks manual selection, Copy with the Clipboard API blocked, Copy with both methods blocked, Download, and the screen-reader labels, in headless Edge against the real clipboard. It fails on 1.2.0 and passes on 1.2.1 (`reports/ui/`).
+- **Public Space** rebuilt with 1.2.1 (Space commit `50d39ac`).
 
 ## [1.2.0] — 2026-12-09 (detection model v1.2)
 
