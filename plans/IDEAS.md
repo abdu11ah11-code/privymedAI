@@ -44,7 +44,7 @@ Add new ideas at the top of "Owner's ideas". Status: NEW · PLANNED · IN PROGRE
 | R1 | Regex name patterns that handle non-ASCII names (Zoë Núñez, Urdu script) | NEW | M7 CLI test, `docs/REDACTION.md` limitations |
 | R2 | Pakistani / international origin kept in surrogate names | NEW | M7, `docs/REDACTION.md` |
 | R3 | Better name linking in surrogates (a lone "Ayesha" linked to "Ayesha Khan"; emails linked when they appear before the name) | NEW | M7 review |
-| R4 | DeBERTa variant in the web app (higher dev F1, 4 leaked chars) — needs ONNX export and a latency check | NEW | E-005, E-009 |
+| R4 | DeBERTa variant in the web app (higher dev F1, 4 leaked chars) — needs ONNX export and a latency check | LATER: waits for task 3.8 (decision 2.5, `docs/MODEL_CHOICE.md`; its int8 export is broken, `reports/eval/v1.1/onnx_export_deberta_s42.json`) | E-005, E-009 |
 | R5 | Static int8 quantisation (calibrated on train), which is batch-invariant, unlike dynamic int8 | NEW | M9 review C1 |
 | R6 | In-browser mode (WebAssembly) as an optional "nothing leaves your device" setting | NEW | E-009 browser probe |
 | R7 | Per-client rate limiting for the public demo | NEW | `docs/WEB.md` not-implemented list |
