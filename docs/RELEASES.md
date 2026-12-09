@@ -7,6 +7,20 @@ PrivyMed carries two version numbers (launch plan task 2.4):
 
 Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on every redaction result) and in the footer of the website and the workspace. The single source is `src/privymed/release.py`; `web/src/version.ts` repeats it and `tests/test_release.py` checks that every copy agrees.
 
+## 1.2.2, detection model v1.2 (2026-12-09)
+
+**Frontend fix for the public Space; the detection model is unchanged (v1.2).**
+
+- **Problem:** the two landing-page screenshots never displayed on the public Space, from the first build that had them (Space commit `8cbd632`, release 1.1.0) to 1.2.1. They loaded fine locally.
+- **Cause:** the Space serves binary files by redirecting to Hugging Face's storage CDN (`us.aws.cdn.hf.co`). The static build's Content Security Policy allowed images only from the page's own origin (`img-src 'self' data:`), and browsers apply the policy to the redirect target as well. `fetch()` of the same URL worked, because `connect-src` already allowed `https://*.hf.co`.
+- **Ruled out:**
+  - **The files and their headers:** the files are byte-identical to the build, the content type is `image/webp`, there is no content encoding, and no COEP/CORP header is involved.
+  - **Caching:** the Space hop is `no-store`, and the stored hash of each image is the same in every Space commit since `8cbd632`. Vite's content-hashed asset names are therefore unchanged and correct.
+- **Fix:** `img-src 'self' data: https://*.hf.co` in the static build only. The server app's policy is unchanged.
+- **Checked:**
+  - **Before deploying:** in a fresh headless Edge profile on the live Space, both images load at full size with only that line changed, and fail without it.
+  - **After every deploy:** `web/scripts/space_check.mjs` checks every image, CSP violations and the footer. It fails on 1.2.1 and must pass on 1.2.2.
+
 ## 1.2.1, detection model v1.2 (2026-12-09)
 
 **Frontend fix; the detection model is unchanged (v1.2), so its numbers are those of 1.2.0.** Found in the owner's real-browser check of the public demo.
