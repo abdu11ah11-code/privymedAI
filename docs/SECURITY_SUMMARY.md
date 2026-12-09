@@ -59,7 +59,16 @@ PrivyMed detects and redacts personal identifiers in clinical text: patient and 
 - **Known gaps:**
   - names in Urdu script and Roman Urdu are often missed;
   - one person written several ways gets several label numbers.
-- **Speed and memory on a CPU-only machine: NOT MEASURED yet** (launch plan task 2.3).
+- **Speed and memory, measured on a laptop, CPU only, not a server** (8-core AMD Ryzen 7 laptop on mains power; E-014, `reports/eval/v1.1/cpu_benchmark.json`). The current model, one note per call:
+
+  | CPU threads | Short notes (about 67 words) per hour | Long notes (about 333 words) per hour |
+  |---|---:|---:|
+  | 2 (the Docker image's default) | 13,400 | 2,100 |
+  | 8 | 32,600 | 5,000 |
+
+  - Hospital notes can be long, so plan with the long-note column. A 333-word note took about 1.7 s with 2 threads (median).
+  - Peak memory 736 MB; the model loads in about 1 s.
+  - The same setting varied by up to 1.9x between rounds on this laptop. A hospital server will differ; the pilot measures it there.
 
 ## Not implemented
 

@@ -1,0 +1,48 @@
+{
+  "source_checkpoint": "models/deberta_s42",
+  "source_weights_sha256": "2be1dee2ea3b5aac4fd26a96ac85f2264da910b27e96bbf7efd0fedf6f24fe83",
+  "opset": 17,
+  "exporter": "torch.onnx.export (TorchScript, dynamo=False)",
+  "quantization": "onnxruntime quantize_dynamic, QInt8 weights, per-tensor",
+  "files": {
+    "model.fp32.onnx": {
+      "bytes": 736356987,
+      "sha256": "cf93ca2120fac160afb6fda5e56af297a314450a3b0814b554f97a24d2f586cd"
+    },
+    "model.int8.onnx": {
+      "bytes": 222529491,
+      "sha256": "3e53edf0e1b0ec391a1ab09174d34433b5157dad83ef1dafab9a0414a18ec6fa"
+    }
+  },
+  "parity_dev_docs": 66,
+  "windowing": {
+    "max_length": 512,
+    "stride": 64
+  },
+  "parity": {
+    "windows": 66,
+    "tokens": 9243,
+    "model.fp32.onnx": {
+      "max_abs_logit_diff": 4.5299530029296875e-05,
+      "mean_abs_logit_diff": 9.65861659096845e-07,
+      "argmax_agreement": 1.0,
+      "argmax_disagreements": 0
+    },
+    "model.int8.onnx": {
+      "max_abs_logit_diff": 13.281790733337402,
+      "mean_abs_logit_diff": 1.6383992433547974,
+      "argmax_agreement": 0.049010061668289515,
+      "argmax_disagreements": 8790
+    }
+  },
+  "seconds": {
+    "export": 23.8,
+    "quantize": 73.4
+  },
+  "versions": {
+    "torch": "2.11.0+cu128",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.32.0",
+    "python": "3.12.10"
+  }
+}
