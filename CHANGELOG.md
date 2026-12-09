@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-09 (detection model v1.2)
+
+### Changed — detection model v1.2 (dev only, no test-set numbers)
+- **Hybrid rule F (`punct_merge`).** Two spans of the same type separated only by `.` `-` `/` `@`, with no whitespace, are merged.
+  - Why: the owner's real-browser check of the demo showed "rubina.qureshi68@example.com" as `[EMAIL_1].[EMAIL_2]`.
+  - Where: on the server (`src/privymed/hybrid/fusion.py`) and in the browser (`web/src/infer/pipeline.ts`). `privymed-final` pins it off (v1.0 = Milestone 8).
+- **Dev results (E-015):**
+  - server hybrid unchanged (0.9961, 7 missed characters);
+  - in-browser fp32 0.9950 to 0.9961 (12 to 7 missed);
+  - in-browser int8 0.9927 to 0.9938 (18 to 13 missed).
+- **Tests:** `tests/test_model_v12.py`, `web/src/infer/infer.test.ts`.
+- **Idea R14** notes the Urdu name labelled CNIC by the int8 model.
+- **Launch plan 2.2:** the owner's real-browser run is recorded.
+- **Checked, no change needed:** Copy and Download give clean redacted text; the doubled labels the owner saw come from screen-reader labels picked up when selecting text on screen.
+
 ### Added — pilot material and security summary (launch plan 2.1, 2.3, 2.6)
 - `docs/SECURITY_SUMMARY.md`: a short summary for a hospital IT head and ethics committee (where it runs, what is stored, logs, roles, accuracy, what is not implemented, questions before a pilot).
 - `docs/pilot/`: product sheet, pilot proposal and demo script, drafts for the owner to edit. The pilot proposal splits the hospital's annotated notes into a development part and a locked held-out part that is measured once at the end.

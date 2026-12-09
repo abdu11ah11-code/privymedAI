@@ -52,7 +52,8 @@ def preregistered(root: Path) -> dict[str, tuple[str, dict[str, float | str]]]:
     """The six pre-registered configurations, checkpoints read from selected_models.yaml."""
     sel = yaml.safe_load((root / "configs/selected_models.yaml").read_text(encoding="utf-8"))
     rules = {k: str(int(v)) for k, v in sel["hybrid"]["rules"].items()}
-    rules |= {"word_snap": "0", "code_filter": "0"}  # model v1.1 rules: not in v1.0 (M8)
+    # Model v1.1 (D, E) and v1.2 (F) rules: not in v1.0 (M8).
+    rules |= {"word_snap": "0", "code_filter": "0", "punct_merge": "0"}
     return {
         "regex": ("regex", {}),
         "presidio": ("presidio", {}),
