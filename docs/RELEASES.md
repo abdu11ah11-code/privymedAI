@@ -19,7 +19,7 @@ Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on
 
 No pair of gold spans in train or dev would be merged by rule F.
 
-**Dev results** (600 documents, preview on the uncommitted tree; the clean re-run is in `reports/eval/v1.2/`):
+**Dev results** (600 documents; clean commit `7106f25`, reports in `reports/eval/v1.2/`, identical to the preview):
 
 | Dev | v1.1 | v1.2 |
 |---|---|---|

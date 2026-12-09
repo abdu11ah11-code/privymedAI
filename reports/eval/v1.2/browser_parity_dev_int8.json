@@ -1,0 +1,33 @@
+{
+  "split": "dev",
+  "git": {
+    "commit": "7106f25",
+    "dirty": false
+  },
+  "tokenizer_parity": {
+    "docs": 604,
+    "windows": 607,
+    "tokens": 97716,
+    "windowCountMismatch": 0,
+    "idMismatch": 0,
+    "offsetMismatch": 0
+  },
+  "pipeline": {
+    "docs": 600,
+    "seconds_single_thread_wasm": 354,
+    "identical_docs_vs_python": 575,
+    "spans_only_browser": 25,
+    "spans_only_python": 26,
+    "browser_strict": {
+      "precision": 0.992,
+      "recall": 0.9956,
+      "f1": 0.9938
+    },
+    "browser_leaked_chars": 13,
+    "python_reference": "hybrid_v1_dev_backendonnx-int8_regex_add0_regex_snap0",
+    "variant": "int8",
+    "python_strict_f1": 0.9939,
+    "python_leaked_chars": 14,
+    "gold_chars": 105050
+  }
+}
