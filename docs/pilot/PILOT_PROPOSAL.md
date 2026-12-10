@@ -3,7 +3,7 @@
 Starting values; the owner may change them per hospital. Fields marked [per hospital] are filled in for each hospital.
 
 **For:** [per hospital: hospital or research office, contact person]
-**From:** PrivyMed (company registration pending). [OWNER: name, email, phone]
+**From:** PrivyMed (company registration pending). Muhammad Abdullah, muhammadabduah26@gmail.com, +92 318 6134396
 **Date:** [per hospital]
 
 ## Purpose

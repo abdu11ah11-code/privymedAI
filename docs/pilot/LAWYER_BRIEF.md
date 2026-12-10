@@ -67,4 +67,4 @@ The pilot proposal (`docs/pilot/PILOT_PROPOSAL.md`) describes a free 6-week pilo
 - Product sheet (`docs/pilot/PRODUCT_SHEET.md`)
 - Threat model, for technical detail (`docs/THREAT_MODEL.md`)
 
-**Contact:** PrivyMed (company registration pending). [OWNER: name, email, phone]
+**Contact:** PrivyMed (company registration pending). Muhammad Abdullah, muhammadabduah26@gmail.com, +92 318 6134396
