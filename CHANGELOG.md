@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.2.3] — 2026-12-10 (frontend fix; detection model v1.2 unchanged)
+
+### Fixed
+- **Settings, institute policy:** the entity-type tiles no longer cut off or overlap their labels at medium widths (about 860-1100 px). The grid has at most 3 columns, each at least 170 px wide, and wraps when the panel is narrow. Checked at ten widths in headless Edge. The Space was not rebuilt, because the page exists only on the server app.
+
 ## [1.2.2] — 2026-12-09 (frontend fix; detection model v1.2 unchanged)
 
 ### Fixed

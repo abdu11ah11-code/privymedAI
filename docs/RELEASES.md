@@ -7,6 +7,17 @@ PrivyMed carries two version numbers (launch plan task 2.4):
 
 Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on every redaction result) and in the footer of the website and the workspace. The single source is `src/privymed/release.py`; `web/src/version.ts` repeats it and `tests/test_release.py` checks that every copy agrees.
 
+## 1.2.3, detection model v1.2 (2026-12-10)
+
+**Frontend fix on the server app; the detection model is unchanged (v1.2).** Found by the owner in a real browser.
+
+- **Problem:** on Settings, the institute policy's entity-type tiles kept three columns however narrow the settings panel got. Between about 860 and 1100 px wide, the tiles shrank to 77-145 px, and labels such as "PATIENT always", "ADDRESS" and "HOSPITAL" were cut off or ran into the next tile.
+- **Fix:** at most three columns, but no tile narrower than 170 px; tiles wrap to two columns or one when the panel is narrow (`web/src/styles.css`).
+- **Checked:**
+  - **Tiles:** in headless Edge, dark mode, at ten widths from 390 to 1440 px, labels overflowed at 1024, 960 and 861 px before the fix and at no width after it.
+  - **Accessibility scan:** 222 views passed, with 0 violations and 0 page overflow. The other 12 could not run, because the test database had no datasets.
+  - **Public Space:** the Settings page exists only on the server app, so the Space was not rebuilt.
+
 ## 1.2.2, detection model v1.2 (2026-12-09)
 
 **Frontend fix for the public Space; the detection model is unchanged (v1.2).**
