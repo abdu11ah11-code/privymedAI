@@ -6,11 +6,13 @@ Draft for the owner to edit. The hospitals, names and contacts are the owner's t
 
 | # | Hospital or research office | Contact person and role | How we reach them | Status |
 |---|---|---|---|---|
-| 1 | [OWNER] | | | Not contacted |
-| 2 | [OWNER] | | | Not contacted |
-| 3 | [OWNER] | | | Not contacted |
-| 4 | [OWNER] | | | Not contacted |
-| 5 | [OWNER] | | | Not contacted |
+| 1 | Aga Khan University (AKU), CITRIC Health Data Science Centre | Dr Zainab Samad, Director, CITRIC Health Data Science Centre | datascience@aku.edu | Emailed 9-Dec-2026; no reply yet |
+| 2 | Shifa International Hospital, Shifa Clinical Research Center | Prof. Dr. Maimoona Siddiqui, Director, Shifa Clinical Research Center | scrc@shifa.com.pk | Emailed 9-Dec-2026; no reply yet |
+| 3 | Dow University of Health Sciences (DUHS), ORIC | ORIC office | oric@duhs.edu.pk | Emailed 9-Dec-2026; no reply yet |
+| 4 | Pakistan Kidney and Liver Institute (PKLI), IRB | IRB Secretary, Research Department | pkli.irb@pkli.org.pk | Emailed 9-Dec-2026. Replied 10-Dec-2026: they will discuss and update on a meeting. No meeting or pilot agreement yet |
+| 5 | Shaukat Khanum Memorial Cancer Hospital and Research Centre (SKMCH&RC), Clinical Research | Clinical research office | crc3@skm.org.pk, cc contact@skm.org.pk | First email to crc@skm.org.pk bounced (inactive address); resending to crc3@skm.org.pk, cc contact@skm.org.pk |
+
+Next round, to go out 11-Dec-2026: Ziauddin University, NUMS, KMU, Riphah, RMU and KEMU (ORICs), and NBC-R.
 
 Good first contacts are a research office, an ethics committee secretary, a department head who runs research projects, or the IT head.
 
@@ -27,7 +29,7 @@ It is built for Pakistani clinical text and has been tested on synthetic notes o
 Could I show you a 20-minute demo on synthetic notes? A public version runs in the browser here: https://huggingface.co/spaces/faceabdu11aahh/privymed
 
 Kind regards,
-[OWNER: name, PrivyMed, phone]
+Muhammad Abdullah, PrivyMed, +92 318 6134396
 
 ## 3. One-paragraph summary (for a research office or committee)
 
@@ -67,4 +69,4 @@ Dear [name],
 I am following up on my note about PrivyMed. If a pilot is not a priority now, a 20-minute look at the demo would still help me learn what your team needs. Would [two dates] suit you?
 
 Kind regards,
-[OWNER: name]
+Muhammad Abdullah
