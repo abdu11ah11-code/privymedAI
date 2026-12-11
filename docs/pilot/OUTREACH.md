@@ -6,13 +6,22 @@ Draft for the owner to edit. The hospitals, names and contacts are the owner's t
 
 | # | Hospital or research office | Contact person and role | How we reach them | Status |
 |---|---|---|---|---|
-| 1 | Aga Khan University (AKU), CITRIC Health Data Science Centre | Dr Zainab Samad, Director, CITRIC Health Data Science Centre | datascience@aku.edu | Emailed 9-Dec-2026; no reply yet |
-| 2 | Shifa International Hospital, Shifa Clinical Research Center | Prof. Dr. Maimoona Siddiqui, Director, Shifa Clinical Research Center | scrc@shifa.com.pk | Emailed 9-Dec-2026; no reply yet |
-| 3 | Dow University of Health Sciences (DUHS), ORIC | ORIC office | oric@duhs.edu.pk | Emailed 9-Dec-2026; no reply yet |
-| 4 | Pakistan Kidney and Liver Institute (PKLI), IRB | IRB Secretary, Research Department | pkli.irb@pkli.org.pk | Emailed 9-Dec-2026. Replied 10-Dec-2026: they will discuss and update on a meeting. No meeting or pilot agreement yet |
-| 5 | Shaukat Khanum Memorial Cancer Hospital and Research Centre (SKMCH&RC), Clinical Research | Clinical research office | crc3@skm.org.pk, cc contact@skm.org.pk | First email to crc@skm.org.pk bounced (inactive address); resending to crc3@skm.org.pk, cc contact@skm.org.pk |
+| 1 | Aga Khan University (AKU), CITRIC Health Data Science Centre | Dr Zainab Samad, Director, CITRIC Health Data Science Centre | datascience@aku.edu | Emailed 9-Dec-2026; no reply yet. Follow-up due 18-Dec-2026 |
+| 2 | Shifa International Hospital, Shifa Clinical Research Center | Prof. Dr. Maimoona Siddiqui, Director, Shifa Clinical Research Center | scrc@shifa.com.pk | Emailed 9-Dec-2026; no reply yet. Follow-up due 18-Dec-2026 |
+| 3 | Dow University of Health Sciences (DUHS), ORIC | ORIC office | oric@duhs.edu.pk | Emailed 9-Dec-2026; no reply yet. Follow-up due 18-Dec-2026 |
+| 4 | Pakistan Kidney and Liver Institute (PKLI), IRB | IRB Secretary, Research Department | pkli.irb@pkli.org.pk | Emailed 9-Dec-2026. Replied 10-Dec-2026: they will discuss and update on a meeting. Thank-you reply sent 11-Dec-2026; waiting for a meeting date. No meeting or pilot agreement yet |
+| 5 | Shaukat Khanum Memorial Cancer Hospital and Research Centre (SKMCH&RC), Clinical Research | Clinical research office | crc3@skm.org.pk, cc contact@skm.org.pk | First email to crc@skm.org.pk (9-Dec-2026) bounced (inactive address). Resent 11-Dec-2026 to crc3@skm.org.pk, cc contact@skm.org.pk; delivered, no reply yet |
+| 6 | Ziauddin University, ORIC | ORIC office | oric@zu.edu.pk | Emailed 11-Dec-2026; no reply yet |
+| 7 | National University of Medical Sciences (NUMS), ORIC | ORIC office | oric@numspak.edu.pk, cc manageroric@numspak.edu.pk | Emailed 11-Dec-2026; no reply yet |
+| 8 | Khyber Medical University (KMU), ORIC | ORIC office | oric@kmu.edu.pk | Emailed 11-Dec-2026; no reply yet |
+| 9 | Riphah International University, ORIC | ORIC office | oric@riphah.edu.pk | Emailed 11-Dec-2026; no reply yet |
+| 10 | Rawalpindi Medical University (RMU), ORIC | ORIC office | oric@rmur.edu.pk | Emailed 11-Dec-2026; no reply yet |
+| 11 | King Edward Medical University (KEMU) | General office | info@kemu.edu.pk | Emailed 11-Dec-2026. Auto-reply: forwarded to the appropriate section |
+| 12 | National Bioethics Committee for Research (NBC-R) | Committee office | nbcpakistan@nih.org.pk | Emailed 11-Dec-2026; no reply yet |
 
-Next round, to go out 11-Dec-2026: Ziauddin University, NUMS, KMU, Riphah, RMU and KEMU (ORICs), and NBC-R.
+No bounces apart from SKMCH&RC's first address. Next: follow-ups to AKU, Shifa and DUHS on 18-Dec-2026. No meeting or pilot agreement yet, so Gate 2 stays open.
+
+LinkedIn and X update posts published 11-Dec-2026 (no institutions named).
 
 Good first contacts are a research office, an ethics committee secretary, a department head who runs research projects, or the IT head.
 
