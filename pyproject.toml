@@ -1,6 +1,6 @@
 [project]
 name = "privymed"
-version = "1.2.3"
+version = "1.2.4"
 description = "Research prototype for de-identifying synthetic clinical-style text: rules vs Presidio vs fine-tuned transformer vs local LLM vs hybrid."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

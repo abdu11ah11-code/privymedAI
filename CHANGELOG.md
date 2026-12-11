@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.2.4] — 2026-12-11 (interface polish; detection model v1.2 unchanged)
+
+### Changed
+- **Workspace look:** light neutral sidebar with only the current page coloured; compact menu that fits a 1440 x 900 screen; 14 px workspace text and 24 px page titles; "Process a document" on Overview is a plain panel instead of a dark banner; tables in panels line up with the panel title; smaller entity chips in tables; recent-activity rows stack on phones.
+
+### Fixed
+- **Process document:** the Detected and Redacted panes now start level.
+- **Landing page:** said the app runs model v1.1; now v1.2.
+
 ## [1.2.3] — 2026-12-10 (frontend fix; detection model v1.2 unchanged)
 
 ### Fixed

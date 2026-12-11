@@ -7,6 +7,21 @@ PrivyMed carries two version numbers (launch plan task 2.4):
 
 Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on every redaction result) and in the footer of the website and the workspace. The single source is `src/privymed/release.py`; `web/src/version.ts` repeats it and `tests/test_release.py` checks that every copy agrees.
 
+## 1.2.4, detection model v1.2 (2026-12-11)
+
+**Interface polish on the server app; the detection model is unchanged (v1.2).** Asked for by the owner: make the workspace look like a professional work tool. The direction follows common guidance for data-heavy B2B tools: a neutral base, one accent colour kept for meaning, hairline borders, a compact type scale and aligned tables.
+
+- **Sidebar:** light and neutral instead of dark navy; only the current page is coloured. Items are more compact, so the whole menu, Help and the account fit on a 1440 x 900 screen without scrolling. The phone top bar matches.
+- **Type and spacing:** workspace text 14 px (was 15), page titles 24 px (was 26), less space above the page title.
+- **Overview:** "Process a document" is a plain panel with the one primary button, not a dark banner. On phones, recent-activity rows put the time under the action instead of squeezing it into two lines.
+- **Process document:** the Detected and Redacted panes start level (an empty status line had pushed Detected down 16 px).
+- **Tables in panels** line up with the panel title; entity chips in tables are smaller, so audit-log rows are shorter.
+- **Landing page:** the technology section said the app runs v1.1; it now says v1.2, with three boundary fixes measured on development data only.
+- **Checked:**
+  - **Screenshots** in headless Edge of the main pages at desktop, tablet and phone sizes, light and dark, on the throwaway test database.
+  - **Accessibility scan:** 222 views passed, with 0 violations and 0 page overflow. The other 12 could not run, because the test database had no datasets.
+  - **Public Space:** not rebuilt yet. The landing-page wording fix reaches the Space only after a rebuild.
+
 ## 1.2.3, detection model v1.2 (2026-12-10)
 
 **Frontend fix on the server app; the detection model is unchanged (v1.2).** Found by the owner in a real browser.
