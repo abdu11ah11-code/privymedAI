@@ -23,6 +23,14 @@
   --nav-muted: #8fa3c0;
   --nav-line: #23406a;
   --nav-mark: #8ab4f8;
+  /* Workspace sidebar (release 1.2.4): a quiet neutral rail, so colour marks only the current page. */
+  --side-bg: var(--surface);
+  --side-hover: var(--surface-2);
+  --side-active: var(--accent-soft);
+  --side-text: var(--text-2);
+  --side-strong: var(--text);
+  --side-muted: var(--text-3);
+  --side-line: var(--border);
   --danger: #b42318;
   --danger-soft: #fdecea;
   --warning: #93370d;
@@ -211,10 +219,15 @@ textarea { min-height: 280px; resize: vertical; font: 14px/1.65 var(--mono); pad
 .ent-chip b { font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
 .ent-chip.off { color: var(--text-3); border-style: dashed; background: transparent; text-decoration: line-through; }
 .ent-chip.off i { background: transparent; border: 1px solid var(--text-3); }
+/* Release 1.2.4: compact chips in table rows, so a row of counts fits on one line more often. */
+.table .ent-chips { gap: 4px; }
+.table .ent-chip { height: 22px; padding: 0 7px; font-size: 12px; gap: 5px; }
 
 /* tables ------------------------------------------------------------------------------------ */
 .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
 .panel .table-wrap, .table-wrap.bare { border: 0; border-radius: 0; }
+/* Release 1.2.4: a table inside a panel lines up with the panel's title. */
+@media (min-width: 641px) { .panel .table :is(th, td):first-child { padding-left: var(--s6); } .panel .table :is(th, td):last-child { padding-right: var(--s6); } }
 .table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .table th { text-align: left; font-weight: 600; color: var(--text-3); font-size: 13px; background: var(--surface-3); white-space: nowrap; }
 .table th, .table td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
@@ -251,7 +264,7 @@ textarea { min-height: 280px; resize: vertical; font: 14px/1.65 var(--mono); pad
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 680; color: var(--text); font-size: 16.5px; letter-spacing: -0.01em; }
 .brand:hover { text-decoration: none; }
 .brand-mark { width: 30px; height: 30px; border-radius: 8px; background: var(--nav-bg); display: grid; place-items: center; flex: none; }
-.ws-side .brand-mark, .ws-top .brand-mark { background: var(--nav-active); box-shadow: inset 0 0 0 1px rgba(138, 180, 248, 0.25); }
+@media (prefers-color-scheme: dark) { :root:not(.theme-light) :is(.ws-side, .ws-top) .brand-mark { background: var(--nav-active); box-shadow: inset 0 0 0 1px rgba(138, 180, 248, 0.25); } }
 .pub-links { display: flex; gap: var(--s1); flex: 1; }
 .pub-links a { color: var(--text-2); font-size: 14.5px; padding: 6px 10px; border-radius: var(--r-sm); white-space: nowrap; }
 .pub-links a:hover, .pub-links a.active { color: var(--text); background: var(--surface-2); text-decoration: none; }
@@ -294,36 +307,36 @@ textarea { min-height: 280px; resize: vertical; font: 14px/1.65 var(--mono); pad
 }
 
 /* workspace layout ------------------------------------------------------------------------- */
-.ws { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; background: linear-gradient(to right, var(--nav-bg) 256px, transparent 256px); }
-.ws-side { background: var(--nav-bg); color: var(--nav-text); padding: var(--s5) var(--s3) var(--s4); display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-.ws-side .brand { color: #ffffff; padding: 2px var(--s2) 0; }
+.ws { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; background: linear-gradient(to right, var(--side-bg) 239px, var(--side-line) 239px 240px, transparent 240px); font-size: 14px; }
+.ws-side { background: var(--side-bg); color: var(--side-text); border-right: 1px solid var(--side-line); padding: var(--s4) var(--s3) var(--s4); display: flex; flex-direction: column; gap: 1px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.ws-side .brand { color: var(--side-strong); padding: 2px var(--s2) 0; font-size: 15.5px; }
 .ws-brand-row { display: flex; align-items: center; justify-content: space-between; }
 .ws-brand-row a:hover { background: transparent; text-decoration: none; }
-.ws-close { display: none; background: transparent; border: 0; color: var(--nav-text); width: 44px; height: 44px; border-radius: var(--r-sm); cursor: pointer; place-items: center; }
-.ws-close:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
-.ws-org { margin: var(--s5) var(--s1) var(--s3); padding: var(--s3); border: 1px solid var(--nav-line); border-radius: var(--r-sm); }
-.ws-org .name { color: #ffffff; font-weight: 600; font-size: 14px; line-height: 1.35; }
-.ws-org .role { color: var(--nav-muted); font-size: 13px; margin-top: 2px; }
-.ws-side a { display: flex; align-items: center; gap: var(--s3); padding: 9px 12px; border-radius: var(--r-sm); color: var(--nav-text); font-size: 14.5px; position: relative; }
-.ws-side a:hover { background: rgba(255, 255, 255, 0.06); color: #ffffff; text-decoration: none; }
-.ws-side a.active { background: var(--nav-active); color: #ffffff; font-weight: 580; }
-.ws-side a.active::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--nav-mark); }
-.ws-side a svg { opacity: 0.9; }
-.ws-side .group { font-size: 12px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--nav-muted); padding: var(--s5) 12px var(--s2); }
-.ws-account { margin-top: auto; padding: var(--s4) var(--s2) 0; border-top: 1px solid var(--nav-line); display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.ws-close { display: none; background: transparent; border: 0; color: var(--side-text); width: 44px; height: 44px; border-radius: var(--r-sm); cursor: pointer; place-items: center; }
+.ws-close:hover { background: var(--side-hover); color: var(--side-strong); }
+.ws-org { margin: var(--s4) 0 var(--s2); padding: 10px var(--s3); background: var(--surface-3); border: 1px solid var(--side-line); border-radius: var(--r-sm); }
+.ws-org .name { color: var(--side-strong); font-weight: 600; font-size: 13.5px; line-height: 1.35; }
+.ws-org .role { color: var(--side-muted); font-size: 12.5px; margin-top: 1px; }
+.ws-side a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm); color: var(--side-text); font-size: 14px; font-weight: 500; position: relative; }
+.ws-side a:hover { background: var(--side-hover); color: var(--side-strong); text-decoration: none; }
+.ws-side a.active { background: var(--side-active); color: var(--accent); font-weight: 600; }
+.ws-side a svg { opacity: 0.85; flex: none; }
+.ws-side a.active svg { opacity: 1; }
+.ws-side .group { font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--side-muted); padding: var(--s4) 10px 6px; }
+.ws-account { margin-top: auto; padding: var(--s3) var(--s2) 0; border-top: 1px solid var(--side-line); display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .ws-account .who { min-width: 0; }
-.ws-account .who strong { display: block; color: #ffffff; font-size: 14px; font-weight: 580; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ws-account .who span { font-size: 12.5px; color: var(--nav-muted); }
-.ws-account button { background: transparent; color: var(--nav-text); border: 1px solid var(--nav-line); height: 32px; padding: 0 10px; border-radius: var(--r-sm); font: 560 13px var(--font); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-.ws-version { margin: var(--s3) var(--s2) 0; font-size: 12px; color: var(--nav-muted); }
-.ws-account button:hover { background: rgba(255, 255, 255, 0.06); color: #ffffff; }
+.ws-account .who strong { display: block; color: var(--side-strong); font-size: 13.5px; font-weight: 580; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-account .who span { font-size: 12.5px; color: var(--side-muted); }
+.ws-account button { background: var(--surface); color: var(--side-text); border: 1px solid var(--border-strong); height: 30px; padding: 0 10px; border-radius: var(--r-sm); font: 560 13px var(--font); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.ws-version { margin: var(--s2) var(--s2) 0; font-size: 12px; color: var(--side-muted); }
+.ws-account button:hover { background: var(--side-hover); color: var(--side-strong); }
 .ws-main { min-width: 0; }
 .ws-scrim { display: none; }
 .ws-body:focus { outline: none; }
 .ws-top { display: none; }
-.ws-body { padding: var(--s10) var(--s10) var(--s16); max-width: 1240px; }
-.page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s4) var(--s6); flex-wrap: wrap; margin-bottom: var(--s8); }
-.page-head h1 { font-size: 26px; }
+.ws-body { padding: var(--s8) var(--s10) var(--s16); max-width: 1240px; }
+.page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s4) var(--s6); flex-wrap: wrap; margin-bottom: var(--s6); }
+.page-head h1 { font-size: 24px; }
 .page-head p { color: var(--text-2); margin-top: 6px; max-width: 68ch; }
 .page-head .eyebrow { color: var(--text-3); }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s4); }
@@ -336,13 +349,13 @@ textarea { min-height: 280px; resize: vertical; font: 14px/1.65 var(--mono); pad
   .ws-side { position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 20; transform: translateX(-100%); visibility: hidden; transition: transform 0.18s ease, visibility 0s linear 0.18s; }
   .ws-side.open { transform: none; visibility: visible; transition: transform 0.18s ease; }
   .ws-scrim { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(9, 16, 28, 0.45); }
-  .ws-side a { padding: 12px; }
+  .ws-side a { padding: 11px 12px; }
   .ws-close { display: grid; }
-  .ws-top { display: flex; position: sticky; top: 0; z-index: 10; min-height: 56px; align-items: center; gap: var(--s2); padding: 0 var(--s3); background: var(--nav-bg); color: #ffffff; }
-  .ws-top .brand { color: #ffffff; font-size: 15.5px; }
-  .ws-top .org { margin-left: auto; font-size: 13px; color: var(--nav-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
-  .ws-menu { display: inline-flex !important; color: #ffffff !important; width: 44px; height: 44px; padding: 0 !important; }
-  .ws-menu:hover { background: rgba(255, 255, 255, 0.08) !important; }
+  .ws-top { display: flex; position: sticky; top: 0; z-index: 10; min-height: 56px; align-items: center; gap: var(--s2); padding: 0 var(--s3); background: var(--side-bg); color: var(--side-strong); border-bottom: 1px solid var(--side-line); }
+  .ws-top .brand { color: var(--side-strong); font-size: 15.5px; }
+  .ws-top .org { margin-left: auto; font-size: 13px; color: var(--side-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
+  .ws-menu { display: inline-flex !important; color: var(--side-strong) !important; width: 44px; height: 44px; padding: 0 !important; }
+  .ws-menu:hover { background: var(--side-hover) !important; }
   .ws-body { padding: var(--s6) var(--s4) var(--s12); }
   .page-head { margin-bottom: var(--s6); }
   .page-head h1 { font-size: 23px; }
@@ -363,12 +376,10 @@ textarea { min-height: 280px; resize: vertical; font: 14px/1.65 var(--mono); pad
 .todo .go { align-self: center; white-space: nowrap; font-weight: 560; font-size: 14px; }
 .calm { display: flex; gap: var(--s3); align-items: center; padding: var(--s5) var(--s6); color: var(--text-2); font-size: 14.5px; }
 .calm svg { color: var(--success); flex: none; }
-.lead-action { display: flex; gap: var(--s5); align-items: center; justify-content: space-between; flex-wrap: wrap; padding: var(--s6); background: var(--nav-bg); color: var(--nav-text); border-radius: var(--r-md); }
-.lead-action h2 { color: #ffffff; font-size: 18px; }
+/* Release 1.2.4: the main task is a plain panel with the one primary button, not a dark banner. */
+.lead-action { display: flex; gap: var(--s5); align-items: center; justify-content: space-between; flex-wrap: wrap; padding: var(--s5) var(--s6); background: var(--surface); color: var(--text-2); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow); }
+.lead-action h2 { color: var(--text); font-size: 16px; }
 .lead-action p { margin-top: 4px; font-size: 14px; max-width: 56ch; }
-.lead-action .btn-primary { background: #ffffff; color: var(--nav-bg); }
-.lead-action .btn-primary:hover { background: var(--accent-soft); }
-@media (prefers-color-scheme: dark) { :root:not(.theme-light) .lead-action { border: 1px solid var(--border); } :root:not(.theme-light) .lead-action .btn-primary { background: var(--accent); color: var(--accent-text); } }
 .facts { display: grid; gap: 0; margin: 0; }
 .facts > div { display: flex; justify-content: space-between; gap: var(--s4); padding: 12px var(--s6); border-top: 1px solid var(--border); font-size: 14px; }
 .facts > div:first-child { border-top: 0; }
@@ -384,6 +395,8 @@ textarea { min-height: 280px; resize: vertical; font: 14px/1.65 var(--mono); pad
 .feed .what { font-weight: 560; }
 .feed .when { color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .feed .detail { grid-column: 1 / -1; color: var(--text-3); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+/* Release 1.2.4: on phones the time goes under the action instead of squeezing it into two lines. */
+@media (max-width: 520px) { .feed li { grid-template-columns: 1fr; } }
 
 /* distribution bars (reports): one row per entity type */
 .dist { display: grid; gap: 12px; max-width: 900px; }
@@ -491,6 +504,8 @@ code.hash { word-break: break-all; font-size: 12.5px; }
 .pane-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
 .pane-head h3 { margin: 0; font-size: 15px; }
 .pane .output { min-height: 220px; }
+/* Release 1.2.4: the review status line takes no room until it has a message, so both panes start level. */
+.pane > [role="status"]:empty { margin-bottom: calc(-1 * var(--s2)); }
 .output.is-pending { border-style: dashed; border-color: var(--warning); }
 .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: var(--s2) var(--s3); border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--accent-soft); }
 .review-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; }
