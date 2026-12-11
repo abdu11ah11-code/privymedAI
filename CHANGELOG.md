@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 ### Fixed
 - **Process document:** the Detected and Redacted panes now start level.
 - **Landing page:** said the app runs model v1.1; now v1.2.
+- **Public Space** rebuilt with 1.2.4 (Space commit `86c6f55`); `space_check.mjs` passes all 7 lines.
 
 ## [1.2.3] — 2026-12-10 (frontend fix; detection model v1.2 unchanged)
 

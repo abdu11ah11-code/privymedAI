@@ -20,7 +20,7 @@ Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on
 - **Checked:**
   - **Screenshots** in headless Edge of the main pages at desktop, tablet and phone sizes, light and dark, on the throwaway test database.
   - **Accessibility scan:** 222 views passed, with 0 violations and 0 page overflow. The other 12 could not run, because the test database had no datasets.
-  - **Public Space:** not rebuilt yet. The landing-page wording fix reaches the Space only after a rebuild.
+  - **Public Space:** rebuilt with 1.2.4 (Space commit `86c6f55`). `space_check.mjs` passes all 7 lines: both images load, the footer shows 1.2.4, the Copy result is clean through the real clipboard, and there are 0 CSP violations.
 
 ## 1.2.3, detection model v1.2 (2026-12-10)
 
