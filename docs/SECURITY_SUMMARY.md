@@ -1,6 +1,6 @@
 # PrivyMed: security and privacy summary
 
-For hospital IT and ethics committees. Release 1.2.1, detection model v1.2, December 2026. Details: [`THREAT_MODEL.md`](THREAT_MODEL.md), [`WEB.md`](WEB.md), [`RELEASES.md`](RELEASES.md).
+For hospital IT and ethics committees. Release 1.2.4, detection model v1.2, December 2026. Details: [`THREAT_MODEL.md`](THREAT_MODEL.md), [`WEB.md`](WEB.md), [`RELEASES.md`](RELEASES.md).
 
 ## What PrivyMed is
 
