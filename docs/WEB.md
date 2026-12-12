@@ -81,6 +81,13 @@ uv run privymed-serve                # http://127.0.0.1:8000
   It reads the real clipboard when allowed. Otherwise it reads the fallback box, which shows exactly the text Copy would copy.
 - On 1.2.1 it fails: both screenshots are blocked by `img-src`, because the Space redirects binary files to `us.aws.cdn.hf.co`.
 
+## Screenshots for UI reviews (release 1.2.4)
+
+- `node web/scripts/screenshots.mjs <baseUrl> <passwordFile> <outDir>` takes full-page PNG screenshots of the main pages: home, sign-in, Overview, Process document with a redacted example, My activity, Audit log, Users & roles and Settings. It covers desktop (1440 x 900), tablet (834 x 1112) and phone (390 x 844), in light and dark mode. `SIZES=desktop,mobile` and `SCHEMES=light` limit the run.
+- It signs in as `demo_owner`, so run it against a server with a throwaway `PRIVYMED_DB` and the demo accounts, never the real database. Redacting the example note adds a counts-only audit row to that database.
+- It prints file names only, never page text. Pair it with `web/scripts/a11y.mjs` for the accessibility and overflow scan.
+- Edge may autofill the sign-in fields from the Windows profile even in a fresh headless profile; the app itself never pre-fills them.
+
 ## Synthetic dataset catalog (plan 003, Part B)
 
 `#/datasets` on the public site and `#/workspace/datasets` in the workspace list PrivyMed's own generated corpora.
