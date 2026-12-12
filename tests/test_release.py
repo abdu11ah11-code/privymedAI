@@ -36,6 +36,14 @@ def test_release_notes_cover_the_current_versions() -> None:
     assert f"## [{RELEASE}]" in changelog
 
 
+def test_public_text_names_the_current_model() -> None:
+    # The landing page said "now runs v1.1" for two model releases (fixed in 1.2.4).
+    landing = " ".join((ROOT / "web/src/Landing.tsx").read_text(encoding="utf-8").split())
+    assert f"The app now runs v{MODEL_VERSION}," in landing
+    space = (ROOT / "deploy/space/README.md").read_text(encoding="utf-8")
+    assert f"(detection model v{MODEL_VERSION})" in space
+
+
 @pytest.fixture(scope="module")
 def client() -> Iterator[TestClient]:
     with pytest.MonkeyPatch.context() as mp:
