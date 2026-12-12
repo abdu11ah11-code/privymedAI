@@ -109,6 +109,17 @@ The owner judged the first proposal too template-like and compact. These changes
   - The activity feed carries no chips at all.
 - **Policy choices explain their consequences.** Checkbox tiles stay neutral; only the selected radio choice is filled.
 
+## Release 1.2.4 changes
+
+These replace the workspace parts of the sections above (owner request, 2026-12-11). The public site is unchanged.
+
+- **Sidebar:** light and neutral, not navy. It uses its own tokens, `--side-bg` (`--surface`), `--side-active` (`--accent-soft`), `--side-text` (`--text-2`) and `--side-line` (`--border`), so dark mode follows the surface colours. Only the current page is coloured, in `--accent` on `--accent-soft`; the 3 px left bar is gone. The `--nav-*` tokens remain for the public site's brand mark and call-to-action band.
+- **Width and density:** the sidebar is 240 px with 6 x 10 px items, so the whole menu, Help and Sign out fit on a 1440 x 900 screen. The mobile top bar is light with a hairline border.
+- **Type:** workspace text is 14 px, page titles 24 px.
+- **Overview:** "Process a document" is a plain panel with the one primary button, not a dark banner.
+- **Tables in panels:** first and last cells use 24 px padding, so columns line up with the panel title. Entity chips in tables are 22 px high.
+- **Checked:** headless Edge screenshots at desktop, tablet and phone, light and dark; axe scan 222 views, 0 violations, 0 overflow (`web/scripts/a11y.mjs`).
+
 ## Known limits
 
 - **Pagination is client-side.** The audit endpoints already cap results at 50 rows. Server-side pagination would change the API, so it is out of Part A's scope and is listed as LATER.
