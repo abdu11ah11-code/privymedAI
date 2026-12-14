@@ -18,7 +18,7 @@ Status values: NOT STARTED · IN PROGRESS · DONE (verified) · BLOCKED
 | 8 | Frozen final test evaluation | DONE (E-012, commit `284dc24`) | One-shot run, test hash logged, bootstrap CIs, all systems same data; pre-registered test-OOD gold sensitivity analysis (docs/EVALUATION.md) |
 | 9 | ONNX optimisation | DONE | Size / latency p50,p95 / memory / F1 delta measured; browser feasibility measured |
 | 10 | Web application | DONE | FastAPI + React features working; API tests; no input logging |
-| 11 | Deployment | DONE (static Space + model repo; browser run awaiting the owner's check) | Live HF Space verified; model on HF Hub; health check; disclaimer |
+| 11 | Deployment | DONE (static Space + model repo; owner's real-browser run done 2026-12-09, launch plan 2.2; every deploy checked with `web/scripts/space_check.mjs`) | Live HF Space verified; model on HF Hub; health check; disclaimer |
 | 12 | Portfolio completion | DONE (README, docs/REPORT.md, docs/PORTFOLIO.md, screenshots) | README, report, screenshots, resume bullets, interview prep — every number traceable to a results file |
 
 ## Milestone 1 tasks
