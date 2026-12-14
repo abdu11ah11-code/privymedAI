@@ -24,6 +24,8 @@ def find_repo_root(start: Path | None = None) -> Path:
 
 
 class PathsConfig(BaseModel):
+    """Where generated data, model checkpoints and reports live."""
+
     model_config = ConfigDict(extra="forbid")
 
     data_dir: Path = Path("data")
@@ -40,6 +42,8 @@ class PathsConfig(BaseModel):
 
 
 class ProjectConfig(BaseModel):
+    """Top-level project settings: global seed, log level and paths."""
+
     model_config = ConfigDict(extra="forbid")
 
     seed: int = Field(default=42, ge=0, le=MAX_SEED)
