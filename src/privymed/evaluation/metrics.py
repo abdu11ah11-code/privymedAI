@@ -47,29 +47,39 @@ _LABELS = tuple(EntityType)
 
 @dataclass
 class Counts:
+    """True-positive, false-positive and false-negative tallies.
+
+    Every ratio below returns 0.0 instead of dividing by zero.
+    """
+
     tp: int = 0
     fp: int = 0
     fn: int = 0
 
     def add(self, other: Counts) -> None:
+        """Accumulate ``other`` into these counts in place."""
         self.tp += other.tp
         self.fp += other.fp
         self.fn += other.fn
 
     @property
     def precision(self) -> float:
+        """tp / (tp + fp): the share of predictions that match gold."""
         return self.tp / (self.tp + self.fp) if self.tp + self.fp else 0.0
 
     @property
     def recall(self) -> float:
+        """tp / (tp + fn): the share of gold spans that were found."""
         return self.tp / (self.tp + self.fn) if self.tp + self.fn else 0.0
 
     @property
     def f1(self) -> float:
+        """Harmonic mean of precision and recall."""
         p, r = self.precision, self.recall
         return 2 * p * r / (p + r) if p + r else 0.0
 
     def as_dict(self) -> dict[str, float | int]:
+        """Raw counts plus ratios rounded to four decimals, for JSON reports."""
         return {
             "tp": self.tp,
             "fp": self.fp,
