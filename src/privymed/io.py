@@ -52,4 +52,5 @@ def iter_documents(path: Path) -> Iterator[Document]:
 
 
 def read_documents(path: Path) -> list[Document]:
+    """Eagerly load every document of a JSONL file (see :func:`iter_documents`)."""
     return list(iter_documents(path))
