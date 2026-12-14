@@ -73,6 +73,7 @@ class Span(BaseModel):
 
     @property
     def length(self) -> int:
+        """Number of characters (code points) the span covers."""
         return self.end - self.start
 
     @property
@@ -86,6 +87,10 @@ class Span(BaseModel):
         return (self.start, self.end, self.label)
 
     def overlaps(self, other: Span) -> bool:
+        """True if the two half-open ranges share at least one character.
+
+        Touching spans (``a.end == b.start``) do not overlap.
+        """
         return self.start < other.end and other.start < self.end
 
 
@@ -152,6 +157,10 @@ class Document(BaseModel):
         return self
 
     def span_text(self, span: Span) -> str:
+        """Surface string of ``span`` in this document's original text.
+
+        Never log the result at INFO or above: it may be PII-shaped text.
+        """
         return self.text[span.start : span.end]
 
     def with_spans(self, spans: Iterable[Span]) -> Document:
