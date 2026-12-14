@@ -28,6 +28,10 @@ def run_name(system: str, version: str, split: str, params: Mapping[str, float |
 
 
 def write_predictions(path: Path, predictions: Mapping[str, Sequence[Span]]) -> None:
+    """Write predictions as JSONL, one document per line, creating parent folders.
+
+    Spans keep offsets, label, score and source; no document text is written.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
         json.dumps(
@@ -39,6 +43,10 @@ def write_predictions(path: Path, predictions: Mapping[str, Sequence[Span]]) -> 
 
 
 def read_predictions(path: Path) -> dict[str, list[Span]]:
+    """Load a file written by :func:`write_predictions`, keyed by ``doc_id``.
+
+    Blank lines are skipped; every span is re-validated through :class:`Span`.
+    """
     out: dict[str, list[Span]] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip():
