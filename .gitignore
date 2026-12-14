@@ -84,3 +84,6 @@ Thumbs.db
 web/dist/
 *.tsbuildinfo
 web/dist-static/
+
+# ECC (ecc-universal) project install: local only, not part of the repo
+.claude/
