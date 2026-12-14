@@ -74,7 +74,8 @@ The test sets are sealed: the evaluation runner refuses them without `--final`, 
 - [Results report](docs/REPORT.md) · [Experiments log](docs/EXPERIMENTS.md) · [Evaluation protocol](docs/EVALUATION.md)
 - [Architecture and decisions](docs/ARCHITECTURE.md) · [Annotation guide](docs/ANNOTATION_GUIDE.md) · [test-OOD set](docs/OOD.md)
 - [Web app](docs/WEB.md) · [Threat model](docs/THREAT_MODEL.md) · [Deployment](docs/DEPLOY.md)
-- [Roadmap](docs/ROADMAP.md) · [Project status](docs/PROJECT_STATUS.md) · [Changelog](CHANGELOG.md)
+- [Roadmap](docs/ROADMAP.md) · [Project status](docs/PROJECT_STATUS.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/RELEASES.md)
+- [Security and privacy summary](docs/SECURITY_SUMMARY.md) · [Model choice](docs/MODEL_CHOICE.md) · [Design system](docs/DESIGN.md) · [Pilot pack](docs/pilot/)
 
 ## License
 
