@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.2.5] — 2026-12-14 (interface follow-ups; detection model v1.2 unchanged)
+
+### Changed
+- **Users & roles (idea R16):** Delete is a quiet grey button with a bin icon that turns red on hover or keyboard focus.
+- **Audit log and My activity (idea R17):** rows show the four most frequent entity types and a "+N more" / "Show fewer" toggle, so rows stay on one line.
+
 ## [1.2.4] — 2026-12-11 (interface polish; detection model v1.2 unchanged)
 
 ### Changed

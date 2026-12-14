@@ -1,6 +1,6 @@
 // Account screens for the server app (plans 001 and 002): sign-in, password change,
 // institute policy, users and roles, audit. Layout refined in plan 003 (Part A); behaviour unchanged.
-import { UserPlus, X } from "lucide-react";
+import { Trash2, UserPlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -372,7 +372,7 @@ export function UsersPage({ me }: { me: Me }) {
                       <td data-label="Role">{ROLE_LABEL[u.role]}</td>
                       <td data-label="Status">{u.must_change_password ? <span className="badge planned">Awaiting first sign-in</span> : <span className="badge ok">Active</span>}</td>
                       <td className="num" data-label="Created" style={{ textAlign: "left" }}>{u.created.slice(0, 10)}</td>
-                      <td className="actions-cell">{removable(u) && <button className="btn btn-text-danger btn-sm" type="button" onClick={() => void remove(u)} aria-label={`Delete ${u.username}`}>Delete</button>}</td>
+                      <td className="actions-cell">{removable(u) && <button className="btn btn-quiet btn-sm row-delete" type="button" onClick={() => void remove(u)} aria-label={`Delete ${u.username}`}><Trash2 size={15} aria-hidden /> Delete</button>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -472,7 +472,7 @@ function RedactionTable({ rows, mine }: { rows: AuditRow[]; mine: boolean }) {
               <td className="hide-sm" data-label="System · mode">{SYSTEM_SHORT[r.system] ?? r.system} · {r.mode}</td>
               <td className="num" data-label="Characters">{r.chars.toLocaleString()}</td>
               <td className="num" data-label="Entities">{Object.values(r.counts).reduce((a, b) => a + b, 0)}{r.reviewed && <span className="muted" title="Spans reviewed and corrected by the user; detection was skipped"> · reviewed</span>}</td>
-              <td className="wide" data-label="Types found">{Object.keys(r.counts).length ? <EntityChips counts={r.counts} /> : "—"}</td>
+              <td className="wide" data-label="Types found">{Object.keys(r.counts).length ? <EntityChips counts={r.counts} max={4} /> : "—"}</td>
             </tr>
           ))}
         </tbody>

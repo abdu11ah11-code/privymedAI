@@ -1,6 +1,7 @@
 // Shared UI primitives (design system). Styling lives in styles.css.
 import { AlertTriangle, CheckCircle2, Eye, EyeOff, Info, XCircle } from "lucide-react";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
+import { chipSplit } from "./chips";
 
 export type Status = "implemented" | "planned" | "demo";
 
@@ -115,8 +116,12 @@ export const ENTITY_ORDER = ["PATIENT", "STAFF", "DATE", "PHONE", "EMAIL", "CNIC
 
 /** Entity-type chips: the type's colour sits in a small square, the label stays readable ink.
  * With `counts`, only types that occurred are shown; with `off`, those types are struck through. */
-export function EntityChips({ counts, labels, off = [] }: { counts?: Record<string, number>; labels?: string[]; off?: string[] }) {
-  const shown = labels ?? ENTITY_ORDER.filter((l) => counts?.[l]);
+export function EntityChips({ counts, labels, off = [], max }: { counts?: Record<string, number>; labels?: string[]; off?: string[]; max?: number }) {
+  // With `max` (tables, release 1.2.5), the most frequent types come first and the rest wait behind "+N more".
+  const [all, setAll] = useState(false);
+  const split = counts && !labels && max !== undefined ? chipSplit(counts, ENTITY_ORDER, max) : null;
+  const shown = labels ?? (split ? (all ? [...split.shown, ...split.hidden] : split.shown) : ENTITY_ORDER.filter((l) => counts?.[l]));
+  const hidden = split ? split.hidden.length : 0;
   return (
     <span className="ent-chips">
       {shown.map((l) => {
@@ -130,6 +135,13 @@ export function EntityChips({ counts, labels, off = [] }: { counts?: Record<stri
           </span>
         );
       })}
+      {hidden > 0 && (
+        // A toggle, not a one-way reveal: the button stays, so keyboard focus is not lost after pressing it.
+        <button type="button" className="ent-more" aria-expanded={all} onClick={() => setAll(!all)}
+          aria-label={all ? "Show fewer entity types" : `Show ${hidden} more entity ${hidden === 1 ? "type" : "types"}`}>
+          {all ? "Show fewer" : `+${hidden} more`}
+        </button>
+      )}
     </span>
   );
 }

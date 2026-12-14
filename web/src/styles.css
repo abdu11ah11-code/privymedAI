@@ -120,6 +120,9 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--surface-2)
 .btn-danger:hover { background: var(--danger-soft); border-color: transparent; }
 .btn-text-danger { background: transparent; color: var(--danger); padding: 0 var(--s2); }
 .btn-text-danger:hover { background: var(--danger-soft); }
+/* Release 1.2.5 (idea R16): a row's Delete stays grey until pointed at or focused, so a table of users is not a column of red. */
+.btn.row-delete { color: var(--text-3); }
+.btn.row-delete:hover, .btn.row-delete:focus-visible { color: var(--danger); background: var(--danger-soft); }
 .btn-sm, button.small { height: 32px; padding: 0 var(--s3); font-size: 13.5px; }
 .btn-lg { height: 44px; padding: 0 var(--s5); font-size: 15px; }
 /* Disabled reads as "not available yet", not as a faded brand colour. */
@@ -222,6 +225,9 @@ textarea { min-height: 280px; resize: vertical; font: 14px/1.65 var(--mono); pad
 /* Release 1.2.4: compact chips in table rows, so a row of counts fits on one line more often. */
 .table .ent-chips { gap: 4px; }
 .table .ent-chip { height: 22px; padding: 0 7px; font-size: 12px; gap: 5px; }
+/* Release 1.2.5 (idea R17): the rest of a row's types wait behind one quiet button. */
+.ent-more { height: 22px; padding: 0 8px; border: 1px dashed var(--border-strong); border-radius: 999px; background: transparent; color: var(--text-2); font: 560 12px var(--font); cursor: pointer; white-space: nowrap; }
+.ent-more:hover { background: var(--surface-2); color: var(--text); border-style: solid; }
 
 /* tables ------------------------------------------------------------------------------------ */
 .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
