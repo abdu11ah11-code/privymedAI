@@ -7,6 +7,18 @@ PrivyMed carries two version numbers (launch plan task 2.4):
 
 Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on every redaction result) and in the footer of the website and the workspace. The single source is `src/privymed/release.py`; `web/src/version.ts` repeats it and `tests/test_release.py` checks that every copy agrees.
 
+## 1.2.5, detection model v1.2 (2026-12-14)
+
+**Interface follow-ups R16 and R17 from the 1.2.4 review; the detection model is unchanged (v1.2).**
+
+- **Users & roles (R16):** each removable account's Delete is a grey button with a bin icon. It turns red only on hover or keyboard focus, so the table is no longer a column of red. The idea proposed a per-row menu, but Delete is the only row action, so a menu would add a click and nothing else. The confirmation dialog is unchanged.
+- **Audit log and My activity (R17):** a row shows its four most frequent entity types, then a "+N more" button. The button toggles between "+N more" and "Show fewer" and keeps keyboard focus; it has `aria-expanded` and a label such as "Show 3 more entity types". A single extra type is shown rather than hidden behind "+1 more". Rows of the demo note are 49 px high instead of 73 px.
+- **Checked:**
+  - **Unit tests:** `web/src/chips.test.ts` (order by count, ties in schema order, the cut-off, no "+1 more").
+  - **Headless Edge:** Delete is grey at rest and red on hover and after a real Tab key press; "+3 more" reveals 7 chips on Enter, "Show fewer" returns to 4, and focus stays on the button both times. Screenshots at desktop and phone, light and dark.
+  - **Accessibility scan:** 222 views passed, with 0 violations and 0 page overflow (`reports/ui/a11y_server_1.2.5.json`). The other 12 could not run, because the test database had no datasets.
+  - **Public Space:** not rebuilt; both pages exist only on the server app.
+
 ## 1.2.4, detection model v1.2 (2026-12-11)
 
 **Interface polish on the server app; the detection model is unchanged (v1.2).** Asked for by the owner: make the workspace look like a professional work tool. The direction follows common guidance for data-heavy B2B tools: a neutral base, one accent colour kept for meaning, hairline borders, a compact type scale and aligned tables.
