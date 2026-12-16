@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -14,6 +15,7 @@ from privymed.data_generation.dataset import (
     assign_splits,
     build_dataset,
     load_data_config,
+    sha256_file,
     verify_manifest,
 )
 from privymed.data_generation.families import FAMILIES, FAMILIES_BY_ID
@@ -163,3 +165,10 @@ def test_config_rejects_bad_bundle_parts() -> None:
         DataConfig.model_validate(
             {**json.loads(_small_cfg().model_dump_json()), "bundle_parts": [1, 3]}
         )
+
+
+def test_sha256_file_matches_hashlib_across_chunks(tmp_path: Path) -> None:
+    data = bytes(range(256)) * 5000  # ~1.2 MiB: spans more than one 1 MiB read
+    path = tmp_path / "blob.bin"
+    path.write_bytes(data)
+    assert sha256_file(path) == hashlib.sha256(data).hexdigest()
