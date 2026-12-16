@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+- **Demo preflight** (`scripts/demo_preflight.py`, PKLI plan Phase 0): checks the environment, the port, the model files (SHA-256) and `web/dist`, starts the server with network access blocked, waits for the hybrid, redacts one synthetic note and prints READY. `docs/pilot/DEMO_DAY_CHECKLIST.md` lists the measured failure causes (a plain `uv run` needs github.com; port 8000 in use) and the fallback.
+- **Scale benchmark** (`scripts/benchmark_scale.py`, `docs/SCALE_BENCHMARK.md`): the current hybrid on CPU (one note per call vs batched) and on the laptop GPU (CUDA, separate environment), on new synthetic notes, long notes and a 100,000-row synthetic CSV, with 1-million extrapolations. No detection change.
+
 ## [1.2.5] — 2026-12-14 (interface follow-ups; detection model v1.2 unchanged)
 
 ### Changed

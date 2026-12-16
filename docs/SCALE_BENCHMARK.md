@@ -1,0 +1,38 @@
+# Scale benchmark: the current hybrid on CPU and GPU (PKLI plan, Phase 0)
+
+Script: `scripts/benchmark_scale.py`. Raw numbers: `reports/eval/scale/phase0_benchmark.json`. Run 2026-12-17 on the owner's laptop (AMD 8-core / 16-thread CPU, 16.5 GB RAM, RTX 4050 Laptop GPU 6 GB, on mains power). **A laptop, not a server**: the pilot server is measured in Phase 3 (task 3.1).
+
+**What ran:** the shipped hybrid (release 1.2.5, model v1.2: RoBERTa `roberta_s7` ONNX fp32 + rules). No retraining, no detection change, no accuracy measured.
+
+**Data (synthetic only):** new notes from the v1 generator, **dev template families only**, seed 2027 (not the dev or test sets). Short = one note (mean 464 characters, 66 words); long = five notes joined (2,397 characters, 340 words), closer to a discharge summary. CSV = a synthetic 100,000-row x 50-column file (102.6 MB; reading all rows took 2.65 s); per row the hybrid reads the 3 free-text cells (770 characters per row on average). PrivyMed has **no CSV input yet** (launch plan 3.5): structured columns are not handled and not timed. Data files are in `data/scale/` (git-ignored); `--make-data` rebuilds them.
+
+**Method:** 3 rounds, each configuration in a fresh process, order shuffled per round. Per round: 1,000 short notes, 200 long notes, 300 CSV rows. Median of the 3 rounds, [min, max] in brackets. Memory = peak host RAM of the process (Windows peak working set); GPU memory was **not reported** by `nvidia-smi` on this Windows driver (NOT MEASURED).
+
+## Results
+
+| Configuration | Short notes / hour | Long notes / hour | CSV rows / hour | Peak RAM |
+|---|---|---|---|---|
+| CPU, 1 note per call, 8 threads | 27,000 [26,200 - 28,800] | 4,000 [3,900 - 4,400] | 14,200 [14,000 - 18,000] | 773 MB |
+| CPU, 32 per call, 8 threads | 9,300 [8,100 - 9,800] | 3,000 [2,600 - 3,400] | 3,800 [3,100 - 4,100] | 3,178 MB |
+| GPU (CUDA), 1 note per call | 345,500 [241,400 - 357,700] | 92,900 [80,400 - 98,800] | 151,400 [105,400 - 158,600] | 1,115 MB |
+| GPU (CUDA), 32 per call | 197,300 [182,500 - 205,800] | 60,600 [56,100 - 63,600] | 83,000 [77,100 - 83,500] | 1,115 MB |
+
+Latency per item, one per call (median p50 / p95): CPU short 104 / 316 ms, long 864 / 1,344 ms; GPU short 9.2 / 16.9 ms, long 35.8 / 58.6 ms. Model load 1.5 to 2.8 s in every configuration (warm disk cache).
+
+## 1 million items: EXTRAPOLATION, not measured
+
+Hours = 1,000,000 / measured rate (median [range]). Assumes the rate holds for the whole run: no thermal throttling, no file I/O, one process.
+
+| Configuration | 1M short notes | 1M long notes | 1M CSV rows |
+|---|---|---|---|
+| CPU, 1 per call | 37.0 h [34.7 - 38.2] | 251.7 h [227.8 - 259.1] | 70.5 h [55.7 - 71.5] |
+| CPU, 32 per call | 107.1 h [102.2 - 123.5] | 329.9 h [292.1 - 379.7] | 263.1 h [245.3 - 322.1] |
+| GPU, 1 per call | 2.9 h [2.8 - 4.1] | 10.8 h [10.1 - 12.4] | 6.6 h [6.3 - 9.5] |
+| GPU, 32 per call | 5.1 h [4.9 - 5.5] | 16.5 h [15.7 - 17.8] | 12.0 h [12.0 - 13.0] |
+
+## What this says
+
+- **The GPU is the big lever:** about 13x (short) to 23x (long) the best CPU rate on this laptop, at the same model and the same results path (fp32 is batch-invariant, `docs/ONNX.md`; GPU output parity with CPU was **NOT VERIFIED** in this run).
+- **Batching made it slower on both devices** here, and much slower on CPU with 4x the RAM. Likely cause (NOT VERIFIED): a batch is padded to its longest window, and the notes vary a lot in length. A batch job should call one note at a time, or sort by length first, until this is measured.
+- **CPU only:** a million long notes is roughly 10 days on this laptop (extrapolated). For large back-catalogues a GPU, or several CPU processes, is needed.
+- **GPU setup:** `onnxruntime-gpu` 1.32.0 needs the CUDA 13 runtime; it worked from a separate environment with `onnxruntime-gpu[cuda,cudnn]` (a large download of NVIDIA runtime wheels; it took over 10 minutes here). It cannot go in the project's `api` group next to `onnxruntime` (same Python module), and the web app asks ONNX Runtime for the CPU provider only; using the GPU in the product is not built.
