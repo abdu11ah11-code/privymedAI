@@ -7,9 +7,9 @@ Each column gets one action:
   non-empty cell is redacted as that label, without the model;
 * ``keep``: copied unchanged (numbers, codes, flags).
 
-``auto`` decides from the header and the first rows: a header word from ``HEADER_LABELS``
-means ``cell``; otherwise a column whose sampled cells average at least ``TEXT_MIN_WORDS``
-words means ``text``; everything else is ``keep``. Auto-detection is a heuristic and can be
+``auto`` decides from the first rows and the header: a column whose sampled cells average at
+least ``TEXT_MIN_WORDS`` words is ``text``; otherwise a header word from ``HEADER_LABELS``
+means ``cell``; everything else is ``keep``. Auto-detection is a heuristic and can be
 wrong: check the policy written to the job report, and override it with a YAML file::
 
     columns:
@@ -74,13 +74,12 @@ def header_label(name: str) -> EntityType | None:
 
 
 def auto_action(name: str, sample: Sequence[str]) -> str:
-    label = header_label(name)
-    if label is not None:
-        return f"cell:{label.value}"
+    # Long cells are free text whatever the header says ("nurse_comment" is not a name).
     filled = [v for v in sample if v.strip()]
     if filled and sum(len(v.split()) for v in filled) / len(filled) >= TEXT_MIN_WORDS:
         return "text"
-    return "keep"
+    label = header_label(name)
+    return f"cell:{label.value}" if label is not None else "keep"
 
 
 def decide(

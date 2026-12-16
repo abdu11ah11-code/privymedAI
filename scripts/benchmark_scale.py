@@ -100,16 +100,16 @@ def _last_sentence(text: str) -> str:
     return text.rsplit(". ", 1)[-1].strip()[:200]
 
 
-def make_csv(texts: list[str]) -> None:
+def make_csv(texts: list[str], rows: int = CSV_ROWS, path: Path = CSV_PATH) -> None:
     """47 structured + 3 free-text columns; values invented by a seeded RNG."""
     rng = random.Random(SCALE_SEED)
     structured = [f"col_{i:02d}" for i in range(47)]
     header = ["row_id", *structured[1:], *TEXT_COLUMNS]
-    tmp = CSV_PATH.with_suffix(".csv.part")
+    tmp = path.with_suffix(".csv.part")
     with tmp.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.writer(fh)
         writer.writerow(header)
-        for row in range(CSV_ROWS):
+        for row in range(rows):
             values: list[Any] = [row]
             for i in range(1, 47):
                 kind = i % 4
@@ -125,7 +125,7 @@ def make_csv(texts: list[str]) -> None:
             values.append(_first_sentence(rng.choice(texts)))
             values.append(_last_sentence(rng.choice(texts)))
             writer.writerow(values)
-    tmp.replace(CSV_PATH)
+    tmp.replace(path)
 
 
 def load_sets(n_short: int, n_long: int, n_rows: int) -> dict[str, list[list[str]]]:
@@ -301,6 +301,7 @@ def note_stats(sets: dict[str, list[list[str]]]) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--make-data", action="store_true")
+    parser.add_argument("--make-csv-rows", type=int, help="write data/scale/wide_<N>.csv only")
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--sizes", type=int, nargs=3, default=[1000, 200, 500],
                         metavar=("SHORT", "LONG", "CSV_ROWS"))  # fmt: skip
@@ -312,6 +313,13 @@ def main() -> None:
     if args.worker:
         cfg = next(c for c in CONFIGS if c["name"] == args.worker)
         print(json.dumps(worker(cfg, sizes)))
+        return
+    if args.make_csv_rows:
+        from privymed.io import read_documents
+
+        path = DATA / f"wide_{args.make_csv_rows}.csv"
+        make_csv([d.text for d in read_documents(NOTES)], args.make_csv_rows, path)
+        print(f"wrote {path.name} ({path.stat().st_size / 1e6:.0f} MB)")
         return
     if args.make_data:
         from privymed.io import read_documents
