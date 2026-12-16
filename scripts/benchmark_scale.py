@@ -9,8 +9,9 @@ What runs: the server's hybrid (RoBERTa ``roberta_s7`` ONNX fp32 + the v1.x rule
 round (seeded):
 
 * ``cpu_single_t8``: one note per call, 8 ONNX threads (how the web app serves a request);
-* ``cpu_batch32_t8``: 32 notes per call, 8 threads (a batch job);
-* ``gpu_single`` / ``gpu_batch32``: the same on the CUDA execution provider. Only with
+* ``cpu_batch8_chunk512_t8``: 512 notes per call, windows sorted by length and run 8 at a
+  time, 8 threads (a batch job; Phase 0 measured 32 unsorted notes per call, 3x slower);
+* ``gpu_single`` / ``gpu_batch32_chunk512``: the same idea on the CUDA execution provider. Only with
   ``--gpu-python``: a separate environment with ``onnxruntime-gpu`` and its CUDA wheels.
   ``onnxruntime`` and ``onnxruntime-gpu`` install the same module, so the GPU build cannot sit
   in the project's ``api`` group next to the CPU build; the project environment is untouched.
@@ -31,7 +32,7 @@ calls p50 / p95 ms. Median and [min, max] over rounds. The 1-million figures are
 EXTRAPOLATIONS from the measured rates (1e6 / rate), not measurements. One laptop, one
 session, thermals vary: see the spread.
 
-Writes reports/eval/scale/phase0_benchmark.json.
+Writes reports/eval/scale/<--out> (Phase 0: phase0_benchmark.json, older configs).
 """
 
 from __future__ import annotations
@@ -58,11 +59,13 @@ SCALE_SEED = 2027
 N_NOTES = 3000
 CSV_ROWS = 100_000
 TEXT_COLUMNS = ("clinical_note", "nurse_comment", "discharge_advice")
+# "chunk": texts per detect_batch call. Since Phase 1 the windows of one call are sorted by
+# token length before they are cut into batches of "batch", so a large chunk pads little.
 CONFIGS: list[dict[str, Any]] = [
-    {"name": "cpu_single_t8", "device": "cpu", "batch": 1, "threads": 8},
-    {"name": "cpu_batch32_t8", "device": "cpu", "batch": 32, "threads": 8},
-    {"name": "gpu_single", "device": "gpu", "batch": 1, "threads": 8},
-    {"name": "gpu_batch32", "device": "gpu", "batch": 32, "threads": 8},
+    {"name": "cpu_single_t8", "device": "cpu", "batch": 1, "chunk": 1, "threads": 8},
+    {"name": "cpu_batch8_chunk512_t8", "device": "cpu", "batch": 8, "chunk": 512, "threads": 8},
+    {"name": "gpu_single", "device": "gpu", "batch": 1, "chunk": 1, "threads": 8},
+    {"name": "gpu_batch32_chunk512", "device": "gpu", "batch": 32, "chunk": 512, "threads": 8},
 ]
 WARMUP = 5
 ORDER_SEED = 23
@@ -219,8 +222,8 @@ def worker(cfg: dict[str, Any], sizes: tuple[int, int, int]) -> dict[str, Any]:
                 per_item.append((time.perf_counter() - t) * 1000)
         else:
             flat = [text for item in items for text in item]
-            for i in range(0, len(flat), cfg["batch"]):
-                det.detect_batch(flat[i : i + cfg["batch"]])
+            for i in range(0, len(flat), cfg["chunk"]):
+                det.detect_batch(flat[i : i + cfg["chunk"]])
         total = time.perf_counter() - start
         out[name] = {"items": len(items), "seconds": total, "per_hour": len(items) / total * 3600}
         if per_item:
@@ -302,6 +305,7 @@ def main() -> None:
     parser.add_argument("--sizes", type=int, nargs=3, default=[1000, 200, 500],
                         metavar=("SHORT", "LONG", "CSV_ROWS"))  # fmt: skip
     parser.add_argument("--gpu-python", help="python.exe of a venv with onnxruntime-gpu")
+    parser.add_argument("--out", default="phase1_benchmark.json", help="file in reports/eval/scale")
     parser.add_argument("--worker", help=argparse.SUPPRESS)
     args = parser.parse_args()
     sizes = (args.sizes[0], args.sizes[1], args.sizes[2])
@@ -384,7 +388,7 @@ def main() -> None:
             "onnxruntime_gpu": gpu_versions,
         },
     }
-    out = ROOT / "reports/eval/scale/phase0_benchmark.json"
+    out = ROOT / "reports/eval/scale" / args.out
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"report: {out.relative_to(ROOT).as_posix()}")
