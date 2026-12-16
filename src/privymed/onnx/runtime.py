@@ -25,10 +25,14 @@ import numpy as np
 
 from privymed.config import find_repo_root
 from privymed.detectors.base import Detector
+from privymed.logging_utils import get_logger
 from privymed.schema import Span
 from privymed.training.inference import WindowedTokenClassifier
 
+log = get_logger(__name__)
+
 VARIANTS = ("fp32", "int8")
+DEVICES = ("cpu", "cuda")
 BATCH_INVARIANT = {"fp32": True, "int8": False}
 
 
@@ -120,9 +124,12 @@ class OnnxTokenClassifier(WindowedTokenClassifier):
 
 
 class OnnxDetector(Detector):
-    """``variant``: "fp32" (exported graph) or "int8" (dynamic quantisation). CPU only.
+    """``variant``: "fp32" (exported graph) or "int8" (dynamic quantisation).
 
     ``batch_size`` defaults to 32 for fp32 and is fixed at 1 for int8 (see module docstring).
+    ``device``: "cpu" (default; the web app) or "cuda" (PKLI Phase 1, batch jobs). "cuda"
+    needs the separate GPU environment (``scripts/setup_gpu_env.ps1``); without a usable
+    CUDA provider it warns and runs on the CPU.
     """
 
     name = "onnx"
@@ -134,9 +141,12 @@ class OnnxDetector(Detector):
         variant: str = "fp32",
         threads: int | None = None,
         batch_size: int | None = None,
+        device: str = "cpu",
     ) -> None:
         if variant not in VARIANTS:
             raise ValueError(f"variant must be one of {VARIANTS}, got {variant!r}")
+        if device not in DEVICES:
+            raise ValueError(f"device must be one of {DEVICES}, got {device!r}")
         if batch_size is None:
             batch_size = 32 if BATCH_INVARIANT[variant] else 1
         if batch_size != 1 and not BATCH_INVARIANT[variant]:
@@ -146,6 +156,7 @@ class OnnxDetector(Detector):
         self.variant = variant
         self.threads = threads
         self.batch_size = batch_size
+        self.device = device
         self._runner: OnnxTokenClassifier | None = None
         self._lock = threading.Lock()
 
@@ -174,9 +185,9 @@ class OnnxDetector(Detector):
         if self.threads:
             opts.intra_op_num_threads = self.threads
             opts.inter_op_num_threads = 1
-        session = ort.InferenceSession(
-            str(self.model_path), opts, providers=["CPUExecutionProvider"]
-        )
+        session = ort.InferenceSession(str(self.model_path), opts, providers=self._providers(ort))
+        if self.device == "cuda" and session.get_providers()[0] != "CUDAExecutionProvider":
+            log.warning("CUDA could not be used by ONNX Runtime: running on the CPU instead")
         window = self.windowing()
         tokenizer = WindowTokenizer(self.model_dir)
         tokenizer.configure(window["max_length"], window["stride"])
@@ -188,6 +199,19 @@ class OnnxDetector(Detector):
             batch_size=self.batch_size,
             source=self.name,
         )
+
+    def _providers(self, ort: Any) -> list[str]:
+        if self.device == "cpu":
+            return ["CPUExecutionProvider"]
+        if "CUDAExecutionProvider" not in ort.get_available_providers():
+            log.warning(
+                "--device cuda: this environment has the CPU build of ONNX Runtime; running on "
+                "the CPU. Set up the GPU environment with scripts/setup_gpu_env.ps1"
+            )
+            return ["CPUExecutionProvider"]
+        if hasattr(ort, "preload_dlls"):
+            ort.preload_dlls()  # CUDA / cuDNN DLLs from the nvidia-* wheels, if installed
+        return ["CUDAExecutionProvider", "CPUExecutionProvider"]
 
     def windowing(self) -> dict[str, int]:
         cfg = self._json("privymed_train_record.json").get("config", {})
@@ -221,7 +245,7 @@ class OnnxDetector(Detector):
             "file_sha256": record.get("files", {}).get(self.model_path.name, {}).get("sha256"),
             "source_weights_sha256": record.get("source_weights_sha256"),
             "onnxruntime": ort.__version__,
-            "provider": "CPUExecutionProvider",
+            "provider": "CPUExecutionProvider" if self.device == "cpu" else "CUDA (requested)",
             "intra_op_threads": self.threads or "onnxruntime default (physical cores)",
             "batch_size": self.batch_size,
             "batch_invariant": BATCH_INVARIANT[self.variant],
