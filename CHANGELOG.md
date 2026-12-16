@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 ### Added
+- **`privymed-batch`** (PKLI plan, Phase 1): streams JSONL or CSV in and out in chunks with constant memory, CPU worker processes, a checkpoint so a stopped job resumes where it stopped, and a counts-only report. CSV columns follow a per-column policy: auto-detected (identifier columns such as name, CNIC, phone, MRN and dates are redacted whole without the model; free-text columns go to the hybrid; the rest are kept) or set in a YAML file. Excel input is NOT IMPLEMENTED.
+- **Pseudonym mode** (`--mode pseudonym`): keyed HMAC-SHA256 codes such as `[PATIENT_7f3a9c1e04]`; the same value gets the same code across rows, files and workers. The key comes from `PRIVYMED_PSEUDONYM_KEY` or `--key-file` and is never written to outputs, reports or logs.
+- **Optional GPU** for batch jobs: `--device cuda` (ONNX Runtime CUDA provider) from a separate environment made by `scripts/setup_gpu_env.ps1`; without CUDA it warns and runs on the CPU. The default install and the web app stay CPU-only.
+
+### Changed
+- **Length-bucketed batching** in the windowed token classifier: the windows of one call are sorted by token length before they are cut into batches, then put back in order. Measured on all 600 dev notes with `scripts/parity_dev.py`: batched spans equal one-note-per-call spans on CPU and on CUDA (0 notes differ). Detection results are unchanged (model v1.2).
 - **Demo preflight** (`scripts/demo_preflight.py`, PKLI plan Phase 0): checks the environment, the port, the model files (SHA-256) and `web/dist`, starts the server with network access blocked, waits for the hybrid, redacts one synthetic note and prints READY. `docs/pilot/DEMO_DAY_CHECKLIST.md` lists the measured failure causes (a plain `uv run` needs github.com; port 8000 in use) and the fallback.
 - **Scale benchmark** (`scripts/benchmark_scale.py`, `docs/SCALE_BENCHMARK.md`): the current hybrid on CPU (one note per call vs batched) and on the laptop GPU (CUDA, separate environment), on new synthetic notes, long notes and a 100,000-row synthetic CSV, with 1-million extrapolations. No detection change.
 
