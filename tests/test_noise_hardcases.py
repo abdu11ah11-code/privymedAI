@@ -170,3 +170,18 @@ def test_note_context_narrative_is_entity_free() -> None:
     ctx = NoteContext(f)
     text = ctx.resolve("narrative")
     assert isinstance(text, str) and text.count(".") >= 2
+
+
+def test_typo_and_case_are_both_recorded_in_format() -> None:
+    lower = NoiseProfile("test_lower", word_typo_rate=0.0, entity_typo_rate=1.0, case="lower")
+    applier = NoiseApplier(lower, random.Random(0))
+    v = applier.entity(Value("Ayesha Siddiqui", EntityType.PATIENT, "full"))
+    assert v.fmt == "full+typo+case"
+    assert v.text == v.text.lower() and v.text != "ayesha siddiqui"
+
+
+def test_clean_profile_changes_nothing() -> None:
+    applier = NoiseApplier(CLEAN, random.Random(0))
+    value = Value("Ayesha Siddiqui", EntityType.PATIENT, "full")
+    assert applier.entity(value) == value
+    assert applier.literal("Seen in clinic today.") == "Seen in clinic today."
