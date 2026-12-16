@@ -27,6 +27,8 @@ _WORD = re.compile(r"[A-Za-z]{4,}")
 
 @dataclass(frozen=True, slots=True)
 class NoiseProfile:
+    """How much surface noise (typos, casing) a generated document receives."""
+
     name: str
     word_typo_rate: float  # probability that an eligible literal word gets one typo
     entity_typo_rate: float  # probability that an entity value gets one typo
@@ -44,6 +46,7 @@ PROFILES: tuple[tuple[NoiseProfile, float], ...] = (
 
 
 def choose_profile(rng: random.Random) -> NoiseProfile:
+    """Draw a noise profile using the weights in ``PROFILES``."""
     profiles = [p for p, _ in PROFILES]
     weights = [w for _, w in PROFILES]
     return rng.choices(profiles, weights=weights)[0]
@@ -78,6 +81,7 @@ class NoiseApplier:
         self.rng = rng
 
     def literal(self, text: str) -> str:
+        """Apply this profile's noise to template text (not to entity values)."""
         rate = self.profile.word_typo_rate
         if rate > 0:
             text = _WORD.sub(
@@ -89,6 +93,7 @@ class NoiseApplier:
         return _apply_case(text, self.profile.case)
 
     def entity(self, value: Value) -> Value:
+        """Maybe add one typo, then apply casing; the format tag records ``+typo``/``+case``."""
         text, fmt = value.text, value.fmt
         rate = self.profile.entity_typo_rate
         if rate > 0 and self.rng.random() < rate:
