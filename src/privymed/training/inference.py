@@ -77,10 +77,14 @@ class WindowedTokenClassifier(ABC):
             return_offsets_mapping=True,
         )
         owners: list[int] = list(enc["overflow_to_sample_mapping"])
-        per_doc: list[list[list[TokenPrediction]]] = [[] for _ in texts]
         n = len(owners)
+        # Length bucketing (PKLI Phase 1): batch windows of similar token length, so a batch
+        # is padded to little more than its own length. Windows are put back in their
+        # original order before merging, so the output does not depend on the bucketing.
+        by_length = sorted(range(n), key=lambda i: len(enc["input_ids"][i]))
+        windows: list[list[TokenPrediction]] = [[] for _ in range(n)]
         for b in range(0, n, self.batch_size):
-            idx = list(range(b, min(n, b + self.batch_size)))
+            idx = by_length[b : b + self.batch_size]
             batch = self.tokenizer.pad(
                 {"input_ids": [enc["input_ids"][i] for i in idx],
                  "attention_mask": [enc["attention_mask"][i] for i in idx]},
@@ -93,7 +97,7 @@ class WindowedTokenClassifier(ABC):
                 doc = owners[i]
                 offsets = clean_offsets(texts[doc], [tuple(o) for o in enc["offset_mapping"][i]])
                 length = len(offsets)
-                window = [
+                windows[i] = [
                     TokenPrediction(
                         offset=off,
                         label_id=int(label_ids[row, t]),
@@ -103,10 +107,12 @@ class WindowedTokenClassifier(ABC):
                     for t, off in enumerate(offsets)
                     if off[0] != off[1]
                 ]
-                per_doc[doc].append(window)
+        per_doc: list[list[list[TokenPrediction]]] = [[] for _ in texts]
+        for i in range(n):
+            per_doc[owners[i]].append(windows[i])
         out = []
-        for text, windows in zip(texts, per_doc, strict=True):
-            merged = merge_windows(windows)
+        for text, doc_windows in zip(texts, per_doc, strict=True):
+            merged = merge_windows(doc_windows)
             out.append(
                 labels_to_spans(
                     [m.offset for m in merged],
