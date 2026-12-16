@@ -75,9 +75,11 @@ class TextBuilder:
             self._length += len(text)
 
     def add_text(self, text: str) -> None:
+        """Append template text, noised if a noise applier is set."""
         self._append(self._noise.literal(text) if self._noise and text else text)
 
     def add_entity(self, value: Value) -> None:
+        """Append an entity value and record its gold span at the current offset."""
         if self._noise:
             value = self._noise.entity(value)
         start = self._length
@@ -86,9 +88,11 @@ class TextBuilder:
 
     @property
     def text(self) -> str:
+        """All text appended so far."""
         return "".join(self._parts)
 
     def build(self, doc_id: str, metadata: dict[str, str | int | float | bool]) -> Document:
+        """Freeze the accumulated text and spans into a validated :class:`Document`."""
         return Document(doc_id=doc_id, text=self.text, spans=tuple(self._spans), metadata=metadata)
 
 
@@ -342,6 +346,8 @@ def _pronoun(gender: str, kind: str) -> str:
 # ============================================================================ templates
 @dataclass(frozen=True)
 class Section:
+    """One template section: alternative line variants, included with probability ``p``."""
+
     variants: tuple[str, ...]
     p: float = 1.0
 
@@ -354,6 +360,8 @@ class Section:
 
 @dataclass(frozen=True)
 class TemplateFamily:
+    """A document template family; data splits are made by family to avoid leakage."""
+
     family_id: str
     doc_type: str
     sections: tuple[Section, ...]
@@ -369,6 +377,7 @@ class TemplateFamily:
 
     @property
     def entity_free(self) -> bool:
+        """True for families whose documents contain no PII on purpose."""
         return "entity_free" in self.tags
 
 
