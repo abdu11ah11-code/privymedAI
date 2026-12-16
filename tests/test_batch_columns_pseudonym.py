@@ -41,6 +41,12 @@ def test_auto_policy_uses_header_then_sampled_length() -> None:
     }
 
 
+def test_long_cells_are_text_even_with_an_identifier_header() -> None:
+    rows = [["Patient settled overnight, observations stable, family informed."]] * 3
+    assert decide(["nurse_comment"], rows) == {"nurse_comment": "text"}
+    assert decide(["nurse_name"], [["Sana Iqbal"]] * 3) == {"nurse_name": "cell:STAFF"}
+
+
 def test_policy_file_overrides_and_checks_names(tmp_path: Path) -> None:
     policy = tmp_path / "p.yaml"
     policy.write_text("columns:\n  hb: cell:ID\n  note: keep\ndefault: keep\n", encoding="utf-8")
