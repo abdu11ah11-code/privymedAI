@@ -2,7 +2,7 @@
 
 Plan approved by the owner: https://claude.ai/artifact/YZeKVCjEQzejSwSm6PmPXR. Rules: `CLAUDE.md` (never invent numbers, synthetic data only, never run test-ID or test-OOD, no document text in logs, no compliance claims).
 
-**Plan conflict to settle with the owner:** these features (batch processing, input formats, consistent surrogates) are Phase 3 tasks 3.2, 3.4 and 3.5 in `plans/LAUNCH_PLAN.md`, whose gate is not passed. The owner approved the PKLI plan and said "lets do it today", so the work is on its own branch, not on `main`. `LAUNCH_PLAN.md` has not been edited or ticked; the owner should decide how the PKLI plan and the launch plan fit together before this is merged.
+**Place in the launch plan:** the owner chose (2026-12-16) to add the PKLI upgrade as its own phase in `plans/LAUNCH_PLAN.md` (section "PKLI upgrade", unlocked 2026-12-16). This work is its item P1; the overlapping parts of Phase 3 tasks 3.2, 3.4 and 3.5 are marked "covered by PKLI P1" there, not ticked. Tick P1 only when its open items are done and the owner approves.
 
 ## Where
 
@@ -19,6 +19,8 @@ Plan approved by the owner: https://claude.ai/artifact/YZeKVCjEQzejSwSm6PmPXR. R
 | 2-5 | `2b900f2` | `privymed-batch` (`src/privymed/batch.py`): JSONL/CSV streaming, chunks, workers, checkpoint + `--resume`, counts-only report. `--device cuda` in `OnnxDetector` with CPU fallback. CSV column policy (`src/privymed/batch_columns.py`). `--mode pseudonym` (`src/privymed/redaction/pseudonym.py`). |
 
 Findings behind step 1 (scratch measurements, not committed scripts, so not in docs as results): one ONNX call costs about the same per window at batch 1 to 32 on this CPU; the Phase 0 slowdown came from padding 32 notes of different length to the longest. With bucketing, a 512-note call ran at about the one-per-call rate on CPU. **Batching does not make the CPU faster; worker processes might** (not yet measured).
+
+Later commits: `1b4ab09` (long cells are text whatever the header; this handoff), then the LAUNCH_PLAN PKLI phase.
 
 ## Running now / next
 
