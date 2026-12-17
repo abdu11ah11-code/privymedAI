@@ -1,0 +1,14 @@
+# PKLI P3 candidate: OpenMed PII SuperClinical Small (DeBERTa-v3-small, PII pre-trained,
+# Apache-2.0), fine-tuned on dataset v2 with a fresh 37-label head. v1 recipe settings.
+run_name: openmed_small_v2_s42
+model_name: OpenMed/OpenMed-PII-SuperClinical-Small-44M-v1
+manifest: data/manifests/v2.json
+lr: 3.0e-5
+batch_size: 8
+grad_accum: 2
+epochs: 4
+patience: 2
+warmup_ratio: 0.1
+weight_decay: 0.01
+seed: 42
+precision: bf16
