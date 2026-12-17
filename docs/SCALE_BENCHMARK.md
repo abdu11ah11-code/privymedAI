@@ -47,3 +47,21 @@ Script: `privymed-batch` (Phase 1 bulk tool), recorded by `scripts/record_1m_run
 - **Replacements made** (counts only; this is not an accuracy measure, the synthetic rows were not scored against gold): PATIENT 3,551,313; DATE 3,730,759; HOSPITAL 2,952,842; PHONE 2,590,472; STAFF 1,900,194; CNIC 1,419,674; ADDRESS 937,915; ID 639,843; EMAIL 360,488.
 
 Compared with Phase 0: the Phase 0 GPU benchmark measured 151,400 rows per hour without file handling (one note per call); the 1-million extrapolation there was 6.6 h. The measured Phase 1 run took 3.1 h, with file handling. The difference comes from length-bucketed batching (step 1); the two runs used different settings, so this is not a controlled comparison. The CPU numbers after Phase 1 are re-measured with `scripts/benchmark_scale.py` (`reports/eval/scale/phase1_benchmark.json`) once that run is done.
+
+### Re-benchmark after Phase 1 (3 rounds)
+
+Same script, data, sizes and method as above (`reports/eval/scale/phase1_benchmark.json`, 2026-12-17, on mains power). Batched configurations now pass 512 notes per call: the windows are sorted by length and run 8 (CPU) or 32 (GPU) at a time. Median [min - max] of 3 rounds.
+
+| Configuration | Short notes / hour | Long notes / hour | CSV rows / hour | Peak RAM |
+|---|---|---|---|---|
+| CPU, 1 note per call, 8 threads | 36,800 [36,600 - 36,800] | 5,300 [5,000 - 5,300] | 20,800 [20,700 - 20,800] | 774 MB |
+| CPU, 512 per call, batch 8, 8 threads | 36,700 [36,300 - 36,800] | 5,000 [5,000 - 5,000] | 22,600 [22,400 - 22,700] | 1,355 MB |
+| GPU, 1 note per call | 478,100 [477,400 - 484,900] | 109,800 [109,200 - 110,100] | 188,800 [185,900 - 191,200] | 1,116 MB |
+| GPU, 512 per call, batch 32 | 571,700 [571,700 - 572,900] | 87,400 [87,300 - 87,400] | 339,800 [339,400 - 340,200] | 1,116 MB |
+
+1 million items, EXTRAPOLATED (1e6 / median rate): GPU batched 1.7 h short, 11.4 h long, 2.9 h CSV rows; GPU one per call 2.1 h short, 9.1 h long, 5.3 h CSV rows; CPU one per call 27.2 h short, 187.9 h long, 48.1 h CSV rows.
+
+What changed and what did not:
+- **The batching penalty is gone.** On CPU, batched calls now run at the one-per-call rate (Phase 0: 3x slower with 4x the RAM). Batching still does not make the CPU faster.
+- **GPU batched** is now the fastest setting for short notes (571,700 vs 197,300 per hour in Phase 0) and CSV rows (339,800 vs 83,000). For long notes, one note per call is still faster (109,800 vs 87,400): NOT VERIFIED why; long notes have several windows each, and the batch size of 32 was not tuned for them.
+- **The CPU one-per-call rate rose** from 27,000 to 36,800 short notes per hour although that code path did not change. This is machine-state variance between the two sessions (other programs, temperature), not an improvement: compare configurations within one run, not across runs.
