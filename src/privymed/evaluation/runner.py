@@ -122,9 +122,18 @@ def _flag(value: float | str) -> bool:
     raise ValueError(f"expected a 0/1/true/false flag, got {value!r}")
 
 
+def _regex_v2(**params: float | str) -> Detector:
+    from privymed.detectors.regex_v2 import RegexV2Detector
+
+    if params:
+        raise ValueError("regex_v2 takes no params")
+    return RegexV2Detector()
+
+
 SYSTEMS: dict[str, Callable[..., Detector]] = {
     "hybrid": _hybrid,
     "regex": _regex,
+    "regex_v2": _regex_v2,
     "presidio": _presidio,
     "transformer": _transformer,
     "llm": _llm,

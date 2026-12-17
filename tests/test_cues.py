@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from privymed.config import find_repo_root
-from privymed.detectors.cues import ALL_CUES, alternation, cue_pattern
+from privymed.detectors.cues import ALL_CUES, ALL_V2_CUES, alternation, cue_pattern
 from privymed.io import read_documents
 
 ROOT = find_repo_root()
@@ -29,6 +29,24 @@ def train_dev_text() -> str:
 def test_every_cue_occurs_in_train_or_dev(cue: str, train_dev_text: str) -> None:
     pattern = re.compile(rf"(?<![\w#]){cue_pattern(cue)}(?!\w)", re.IGNORECASE)
     assert pattern.search(train_dev_text), f"cue {cue!r} not in train/dev: possible test leak"
+
+
+V2_SPLITS = [ROOT / "data/synthetic/v2/train.jsonl", ROOT / "data/synthetic/v2/dev.jsonl"]
+
+
+@pytest.fixture(scope="module")
+def v2_train_dev_text() -> str:
+    if not all(p.is_file() for p in V2_SPLITS):
+        pytest.skip(
+            "dataset v2 not generated (run privymed-generate --config configs/data_v2.yaml)"
+        )
+    return "\n".join(d.text for p in V2_SPLITS for d in read_documents(Path(p)))
+
+
+@pytest.mark.parametrize("cue", ALL_V2_CUES)
+def test_every_v2_cue_occurs_in_v2_train_or_dev(cue: str, v2_train_dev_text: str) -> None:
+    pattern = re.compile(rf"(?<![\w#]){cue_pattern(cue)}(?!\w)", re.IGNORECASE)
+    assert pattern.search(v2_train_dev_text), f"v2 cue {cue!r} not in v2 train/dev"
 
 
 @pytest.mark.parametrize(
