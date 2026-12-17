@@ -118,3 +118,68 @@ def test_two_workers_keep_order(tmp_path: Path) -> None:
     run(one, src)
     run(tmp_path, src, "--workers", "2", "--chunk", "4")
     assert (tmp_path / "out.jsonl").read_bytes() == (one / "out.jsonl").read_bytes()
+
+
+# ------------------------------------------------------------------ review fixes (Phase 1)
+def test_resume_refuses_changed_settings(tmp_path: Path) -> None:
+    src = jsonl(tmp_path)
+    run(tmp_path, src, "--max-chunks", "1")
+    with pytest.raises(SystemExit, match="settings"):
+        run(tmp_path, src, "--resume", "--mode", "mask")
+
+
+def test_resume_refuses_a_different_pseudonym_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = jsonl(tmp_path)
+    monkeypatch.setenv("PRIVYMED_PSEUDONYM_KEY", "synthetic-key-AAAAAAAAAAAA")
+    run(tmp_path, src, "--mode", "pseudonym", "--max-chunks", "1")
+    ckpt = (tmp_path / "out.jsonl.checkpoint.json").read_text("utf-8")
+    assert "synthetic-key" not in ckpt
+    monkeypatch.setenv("PRIVYMED_PSEUDONYM_KEY", "synthetic-key-BBBBBBBBBBBB")
+    with pytest.raises(SystemExit, match="settings"):
+        run(tmp_path, src, "--mode", "pseudonym", "--resume")
+
+
+def test_jsonl_rejects_non_text_fields_and_non_objects(tmp_path: Path) -> None:
+    src = tmp_path / "bad.jsonl"
+    src.write_text('{"text": {"name": "Amina Khan"}}\n', encoding="utf-8")
+    with pytest.raises(SystemExit, match="not text"):
+        run(tmp_path, src)
+    src.write_text('["Amina Khan"]\n', encoding="utf-8")
+    with pytest.raises(SystemExit, match="not an object"):
+        run(tmp_path, src, "--overwrite")
+
+
+def test_ragged_csv_cells_are_checked(tmp_path: Path) -> None:
+    src = tmp_path / "in.csv"
+    src.write_bytes(b"id,code\r\n1,C1,Pt Amina Khan call 0300-5550123\r\n2,C2\r\n")
+    run(tmp_path, src, "--columns", "code")
+    out = (tmp_path / "out.csv").read_text("utf-8")
+    assert "0300-5550123" not in out and "[PHONE]" in out
+
+
+def test_no_text_columns_with_workers(tmp_path: Path) -> None:
+    src = tmp_path / "in.csv"
+    src.write_bytes(b"patient_name,hb\r\nAmina Khan,11\r\nBilal Ahmed,12\r\n")
+    report = run(tmp_path, src, "--workers", "2")
+    assert (tmp_path / "out.csv").read_text("utf-8").splitlines()[1] == "[PATIENT],11"
+    assert report["text_cells_checked"] == 0
+
+
+def test_duplicate_headers_are_refused(tmp_path: Path) -> None:
+    src = tmp_path / "in.csv"
+    src.write_bytes(b"name,name\r\nA,B\r\n")
+    with pytest.raises(SystemExit, match="duplicate"):
+        run(tmp_path, src)
+
+
+def test_surrogate_with_seed_is_repeatable_across_workers_and_resume(tmp_path: Path) -> None:
+    src = jsonl(tmp_path)
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    run(a, src, "--mode", "surrogate", "--seed", "7")
+    run(b, src, "--mode", "surrogate", "--seed", "7", "--workers", "2", "--max-chunks", "1")
+    run(b, src, "--mode", "surrogate", "--seed", "7", "--workers", "2", "--resume")
+    assert (a / "out.jsonl").read_bytes() == (b / "out.jsonl").read_bytes()

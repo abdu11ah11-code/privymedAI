@@ -41,6 +41,21 @@ def test_auto_policy_uses_header_then_sampled_length() -> None:
     }
 
 
+def test_auto_policy_fails_safe_on_unknown_columns() -> None:
+    assert header_label("PatientName") is EntityType.PATIENT  # camelCase
+    assert header_label("fullname") is EntityType.PATIENT  # "name" inside a word
+    assert header_label("Village") is EntityType.ADDRESS
+    names = ["remarks", "codes", "flags", "amount"]
+    rows = [["called Mr Ahmed", "C12.3", "Y", "1,200"], ["ok", "E11.9", "", "15.5"]] * 3
+    # short words in an unknown column go to the detector instead of being copied
+    assert decide(names, rows) == {
+        "remarks": "text",
+        "codes": "keep",
+        "flags": "keep",
+        "amount": "keep",
+    }
+
+
 def test_long_cells_are_text_even_with_an_identifier_header() -> None:
     rows = [["Patient settled overnight, observations stable, family informed."]] * 3
     assert decide(["nurse_comment"], rows) == {"nurse_comment": "text"}
@@ -106,7 +121,7 @@ def test_codes_are_keyed_consistent_and_label_specific() -> None:
     assert a == code(KEY, EntityType.PATIENT, "amina khan")  # case and spacing ignored
     assert a != code(KEY, EntityType.STAFF, "amina khan")
     assert a != code(b"another-synthetic-key-000000", EntityType.PATIENT, "amina khan")
-    assert a.startswith("[PATIENT_") and len(a) == len("[PATIENT_]") + 10
+    assert a.startswith("[PATIENT_") and len(a) == len("[PATIENT_]") + 16
 
 
 def test_pseudonymise_replaces_merged_spans() -> None:

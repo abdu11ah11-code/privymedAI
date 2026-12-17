@@ -79,3 +79,14 @@ def test_batches_are_cut_from_windows_sorted_by_length() -> None:
     clf.predict(TEXTS)
     lengths = sorted(len(t.split()) for t in TEXTS)
     assert clf.widths == [max(lengths[i : i + 2]) for i in range(0, len(lengths), 2)]
+
+
+def test_token_budget_cuts_long_batches_smaller() -> None:
+    clf = FakeClassifier(4)
+    clf.max_batch_tokens = 20
+    result = keys(clf.predict(TEXTS))
+    assert result == keys(FakeClassifier(1).predict(TEXTS))
+    lengths = sorted(len(t.split()) for t in TEXTS)
+    assert lengths == [1, 2, 3, 5, 13, 17]
+    # 4 short windows fit (4 x 5 = 20 <= 20); 13 and 17 would pad past 20, so one each
+    assert clf.widths == [5, 13, 17]

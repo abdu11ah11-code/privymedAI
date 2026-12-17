@@ -8,9 +8,12 @@ Each column gets one action:
 * ``keep``: copied unchanged (numbers, codes, flags).
 
 ``auto`` decides from the first rows and the header: a column whose sampled cells average at
-least ``TEXT_MIN_WORDS`` words is ``text``; otherwise a header word from ``HEADER_LABELS``
-means ``cell``; everything else is ``keep``. Auto-detection is a heuristic and can be
-wrong: check the policy written to the job report, and override it with a YAML file::
+least ``TEXT_MIN_WORDS`` words is ``text``; otherwise a header word from ``HEADER_LABELS`` (or
+any header word containing "name") means ``cell``; otherwise a column with any word in its
+sampled cells is ``text`` (fail safe: checked by the detector, not copied); only columns of
+numbers, dates, one-letter flags and short codes are ``keep``. Auto-detection is a
+heuristic and can be wrong: check the policy written to the job report, and override it
+with a YAML file::
 
     columns:
       patient_name: cell:PATIENT
@@ -34,6 +37,7 @@ from privymed.schema import EntityType, Span
 TEXT_MIN_WORDS = 5
 SAMPLE_ROWS = 200
 ID_WORDS = {"id", "no", "num", "number"}
+_WORD = re.compile(r"[^\W\d_]{2}")  # two letters in a row, any script
 # Header words (lower case, split on non-letters) that mark an identifier column.
 HEADER_LABELS: dict[str, EntityType] = {
     "name": EntityType.PATIENT, "patient": EntityType.PATIENT, "surname": EntityType.PATIENT,
@@ -47,6 +51,13 @@ HEADER_LABELS: dict[str, EntityType] = {
     "email": EntityType.EMAIL,
     "mrn": EntityType.ID, "passport": EntityType.ID,
     "address": EntityType.ADDRESS, "street": EntityType.ADDRESS, "city": EntityType.ADDRESS,
+    "location": EntityType.ADDRESS, "village": EntityType.ADDRESS, "chak": EntityType.ADDRESS,
+    "tehsil": EntityType.ADDRESS, "district": EntityType.ADDRESS, "town": EntityType.ADDRESS,
+    "zip": EntityType.ADDRESS, "postcode": EntityType.ADDRESS, "postal": EntityType.ADDRESS,
+    "mother": EntityType.PATIENT, "husband": EntityType.PATIENT, "wife": EntityType.PATIENT,
+    "spouse": EntityType.PATIENT, "son": EntityType.PATIENT, "daughter": EntityType.PATIENT,
+    "relative": EntityType.PATIENT, "donor": EntityType.PATIENT,
+    "nicop": EntityType.CNIC, "bform": EntityType.CNIC, "ssn": EntityType.ID,
     "dob": EntityType.DATE, "birth": EntityType.DATE, "date": EntityType.DATE,
     "admitted": EntityType.DATE, "discharged": EntityType.DATE,
     "hospital": EntityType.HOSPITAL, "clinic": EntityType.HOSPITAL,
@@ -62,7 +73,8 @@ def parse_action(action: str) -> str:
 
 
 def header_label(name: str) -> EntityType | None:
-    words = [w for w in re.split(r"[^a-z]+", name.lower()) if w]
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", name)  # "PatientName" -> "Patient Name"
+    words = [w for w in re.split(r"[^a-z]+", spaced.lower()) if w]
     for w in words:
         if w in HEADER_LABELS:
             label = HEADER_LABELS[w]
@@ -70,6 +82,8 @@ def header_label(name: str) -> EntityType | None:
             if label in (EntityType.PATIENT, EntityType.STAFF) and ID_WORDS & set(words):
                 return EntityType.ID
             return label
+    if any("name" in w for w in words):  # "fullname", "patientname", "nameoffather"
+        return EntityType.PATIENT
     return None
 
 
@@ -79,7 +93,14 @@ def auto_action(name: str, sample: Sequence[str]) -> str:
     if filled and sum(len(v.split()) for v in filled) / len(filled) >= TEXT_MIN_WORDS:
         return "text"
     label = header_label(name)
-    return f"cell:{label.value}" if label is not None else "keep"
+    if label is not None:
+        return f"cell:{label.value}"
+    # Fail safe: any sampled cell with a word (two letters in a row) goes to the detector, so
+    # an unknown column of names or remarks is checked, not copied. Only columns of numbers,
+    # dates, one-letter flags and short codes ("C12.3") are kept.
+    if any(_WORD.search(v) for v in filled):
+        return "text"
+    return "keep"
 
 
 def decide(

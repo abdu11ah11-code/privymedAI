@@ -142,6 +142,7 @@ class OnnxDetector(Detector):
         threads: int | None = None,
         batch_size: int | None = None,
         device: str = "cpu",
+        max_batch_tokens: int | None = None,
     ) -> None:
         if variant not in VARIANTS:
             raise ValueError(f"variant must be one of {VARIANTS}, got {variant!r}")
@@ -157,6 +158,7 @@ class OnnxDetector(Detector):
         self.threads = threads
         self.batch_size = batch_size
         self.device = device
+        self.max_batch_tokens = max_batch_tokens
         self._runner: OnnxTokenClassifier | None = None
         self._lock = threading.Lock()
 
@@ -197,6 +199,7 @@ class OnnxDetector(Detector):
             max_length=window["max_length"],
             stride=window["stride"],
             batch_size=self.batch_size,
+            max_batch_tokens=self.max_batch_tokens,
             source=self.name,
         )
 

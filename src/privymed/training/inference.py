@@ -54,18 +54,39 @@ class WindowedTokenClassifier(ABC):
         stride: int = 64,
         batch_size: int = 32,
         source: str = "transformer",
+        max_batch_tokens: int | None = None,
     ) -> None:
         self.tokenizer = tokenizer
         self.max_length = max_length
         self.stride = stride
         self.batch_size = batch_size
         self.source = source
+        # Optional cap on padded tokens per model call (windows x longest window), so a batch
+        # of long windows is cut smaller than ``batch_size`` (PKLI Phase 1). None: no cap.
+        self.max_batch_tokens = max_batch_tokens
 
     @abstractmethod
     def _scores(
         self, input_ids: np.ndarray, attention_mask: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
         """Per-token (max softmax probability, argmax label id), both shaped [batch, seq]."""
+
+    def _batches(self, by_length: list[int], lengths: list[int]) -> list[list[int]]:
+        """Cut windows (sorted by length) into batches of at most ``batch_size`` windows and,
+        if set, at most ``max_batch_tokens`` padded tokens (a lone window always fits)."""
+        batches: list[list[int]] = []
+        cur: list[int] = []
+        for i in by_length:  # ascending length: the newest window is the longest
+            too_many = len(cur) == self.batch_size
+            budget = self.max_batch_tokens
+            too_big = bool(cur) and budget is not None and (len(cur) + 1) * lengths[i] > budget
+            if too_many or too_big:
+                batches.append(cur)
+                cur = []
+            cur.append(i)
+        if cur:
+            batches.append(cur)
+        return batches
 
     def predict(self, texts: Sequence[str]) -> list[list[Span]]:
         enc = self.tokenizer(
@@ -83,8 +104,7 @@ class WindowedTokenClassifier(ABC):
         # original order before merging, so the output does not depend on the bucketing.
         by_length = sorted(range(n), key=lambda i: len(enc["input_ids"][i]))
         windows: list[list[TokenPrediction]] = [[] for _ in range(n)]
-        for b in range(0, n, self.batch_size):
-            idx = by_length[b : b + self.batch_size]
+        for idx in self._batches(by_length, [len(ids) for ids in enc["input_ids"]]):
             batch = self.tokenizer.pad(
                 {"input_ids": [enc["input_ids"][i] for i in idx],
                  "attention_mask": [enc["attention_mask"][i] for i in idx]},
