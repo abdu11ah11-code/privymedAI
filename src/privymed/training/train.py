@@ -102,6 +102,9 @@ def load_token_classifier(name_or_path: str | Path) -> Any:
         id2label=ID2LABEL,
         label2id=LABEL2ID,
         dtype=torch.float32,
+        # PKLI P3: a PII model's own classification head (e.g. OpenMed, 54 types) is replaced
+        # by a fresh PrivyMed head; base models have no head, so this changes nothing there.
+        ignore_mismatched_sizes=True,
     )
 
 
