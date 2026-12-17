@@ -1,0 +1,37 @@
+# Model bake-off for the 19-type schema (PKLI upgrade P3)
+
+**Status: DRAFT, 2026-12-17. Nothing trained or measured yet** except the dev results linked below. Candidate facts come from the public model cards (links), read 2026-12-17; where a card does not say, this file says NOT STATED. Nothing here is a result until a committed script produces it.
+
+## Question
+
+Which on-premises model should detect the 19 types of `docs/CATEGORIES_V2.md` for PKLI? The plan (https://claude.ai/artifact/YZeKVCjEQzejSwSm6PmPXR) asks for a fair comparison of strong open models that run fully inside the hospital, choosing by missed identifiers first, then false redactions, then speed and memory.
+
+## Candidates
+
+| Candidate | Size | Licence | Fits 6 GB to fine-tune? | ONNX | Card |
+|---|---|---|---|---|---|
+| Our RoBERTa-base recipe (baseline, P2 step 5) | 125M | MIT (roberta-base) | yes (v1: 3.7 GiB peak) | yes (our exporter) | — |
+| Our DeBERTa-v3-base recipe | 184M | MIT | yes (trained in v1) | yes (our exporter, v1) | — |
+| OpenMed PII SuperClinical Small | 44M (card); hub metadata says 0.1B | Apache-2.0 | expected yes, NOT MEASURED | NOT STATED (exporter to be tried) | [card](https://huggingface.co/OpenMed/OpenMed-PII-SuperClinical-Small-44M-v1) |
+| OpenMed PII SuperClinical Large | 434M (deberta-v3-large) | Apache-2.0 | uncertain: NOT MEASURED; may need batch 1-2, gradient checkpointing | NOT STATED | [card](https://huggingface.co/openmed/OpenMed-PII-SuperClinical-Large-434M-v1) |
+| mmBERT-base (multilingual, Urdu candidate) | 307M (110M non-embedding), 8,192-token context, Gemma 2 tokenizer | MIT | expected yes, NOT MEASURED | NOT STATED | [card](https://huggingface.co/jhu-clsp/mmBERT-base) |
+| OpenAI Privacy Filter | 1.5B total, 50M active (card; hub metadata says 1B), MoE, 128k context | Apache-2.0 | full fine-tuning: likely not (weights plus optimizer state exceed 6 GB, estimate, NOT MEASURED); adapter tuning to be checked | NOT STATED | [card](https://huggingface.co/openai/privacy-filter) |
+| GLiNER-PII (zero-shot helper only) | knowledgator large: size NOT STATED; nvidia: 570M | Apache-2.0 / NVIDIA Open Model License | not fine-tuned (zero-shot) | knowledgator: ONNX files listed | [knowledgator](https://huggingface.co/knowledgator/gliner-pii-large-v1.0), [nvidia](https://huggingface.co/nvidia/gliner-PII) |
+
+Notes from the cards: OpenMed's label count is inconsistent on its own card (54, 47 or 53 types); Privacy Filter has 8 coarse categories; mmBERT's card shows no token-classification example; the GLiNER cards report F1 0.70 to 0.87 on public PII sets. None was trained on Pakistani formats. Every fine-tuned candidate gets a new 37-label head (O plus B/I for 19 types) and the same v2 train data.
+
+## Protocol (to be frozen before the eval-v2 run)
+
+1. **Train** each fine-tuned candidate on v2 train with the same windowing; choose the epoch on v2 dev only. Hyper-parameters fixed per candidate before training, from the card or the v1 recipe; at most one dev-guided change, recorded.
+2. **Score on v2 dev** for every candidate, alone and inside the hybrid with `regex_v2`: per type strict F1, missed identifier characters, false redactions.
+3. **Speed and memory** with `scripts/benchmark_scale.py` (CPU and GPU, 3 rounds).
+4. **Pre-registration:** before eval-v2 is opened, this section gets the final candidate list, the commit of every checkpoint and the decision rule, in a commit of its own.
+5. **eval-v2, once:** all candidates together, one run, after `verify_manifest()` on `data/manifests/v2.json`. No change after that run.
+6. **Decision rule (proposed):** lowest missed identifier characters on eval-v2 over the types redacted by default; a candidate within 10% of the best that is at least 2x faster on CPU may be preferred; ties broken by false redactions. The owner decides.
+
+## Results
+
+Dev only so far:
+
+- `regex_v2` (rules only): strict F1 0.893 (E-016).
+- RoBERTa recipe on v2: pending (P2 step 5, E-017).
