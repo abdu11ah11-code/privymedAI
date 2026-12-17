@@ -36,3 +36,14 @@ Hours = 1,000,000 / measured rate (median [range]). Assumes the rate holds for t
 - **Batching made it slower on both devices** here, and much slower on CPU with 4x the RAM. Likely cause (NOT VERIFIED): a batch is padded to its longest window, and the notes vary a lot in length. A batch job should call one note at a time, or sort by length first, until this is measured.
 - **CPU only:** a million long notes is roughly 10 days on this laptop (extrapolated). For large back-catalogues a GPU, or several CPU processes, is needed.
 - **GPU setup:** `onnxruntime-gpu` 1.32.0 needs the CUDA 13 runtime; it worked from a separate environment with `onnxruntime-gpu[cuda,cudnn]` (a large download of NVIDIA runtime wheels; it took over 10 minutes here). It cannot go in the project's `api` group next to `onnxruntime` (same Python module), and the web app asks ONNX Runtime for the CPU provider only; using the GPU in the product is not built.
+
+## Phase 1: one million rows, measured (not extrapolated)
+
+Script: `privymed-batch` (Phase 1 bulk tool), recorded by `scripts/record_1m_run.py` in `reports/eval/scale/phase1_1m_run.json`. Run 2026-12-17 on the same laptop, on CUDA (GPU environment from `scripts/setup_gpu_env.ps1`), one run (no rounds).
+
+- **Input:** synthetic CSV, 1,000,000 rows x 50 columns (1,028 MB), made by `scripts/benchmark_scale.py --make-csv-rows 1000000`. The hybrid read the 3 free-text columns of every row (3,000,000 cells); the 47 structured columns were copied unchanged.
+- **Command:** `python -m privymed.batch --input data/scale/wide_1000000.csv --output data/scale/wide_1000000.redacted.csv --columns clinical_note,nurse_comment,discharge_advice --device cuda --batch 64 --chunk 2048`
+- **Result:** 1,000,000 rows out of 1,000,000 in, in **3 h 03 min** (10,975 s from the first to the last log line, including model load, reading and writing the files and a checkpoint every 2,048 rows): **328,000 rows per hour**. Output 898 MB.
+- **Replacements made** (counts only; this is not an accuracy measure, the synthetic rows were not scored against gold): PATIENT 3,551,313; DATE 3,730,759; HOSPITAL 2,952,842; PHONE 2,590,472; STAFF 1,900,194; CNIC 1,419,674; ADDRESS 937,915; ID 639,843; EMAIL 360,488.
+
+Compared with Phase 0: the Phase 0 GPU benchmark measured 151,400 rows per hour without file handling (one note per call); the 1-million extrapolation there was 6.6 h. The measured Phase 1 run took 3.1 h, with file handling. The difference comes from length-bucketed batching (step 1); the two runs used different settings, so this is not a controlled comparison. The CPU numbers after Phase 1 are re-measured with `scripts/benchmark_scale.py` (`reports/eval/scale/phase1_benchmark.json`) once that run is done.
