@@ -106,10 +106,17 @@ export function Docs() {
                   ["DATE", "Full and partial calendar dates, dates of birth"], ["PHONE", "Mobile and landline numbers"],
                   ["EMAIL", "Email addresses"], ["CNIC", "Pakistani national identity numbers"], ["ID", "Medical record and other identifiers"],
                   ["ADDRESS", "Street addresses and localities"], ["HOSPITAL", "Named hospitals, clinics and laboratories"],
+                  ["AGE", "Ages (not redacted unless the policy says so)"], ["GOV_ID", "Passport, NICOP, B-form, NTN, driving licence"],
+                  ["FINANCIAL", "Bank accounts, IBANs, card numbers"], ["VEHICLE", "Vehicle registration numbers"],
+                  ["WEB", "Web addresses and IP addresses"], ["DEVICE_ID", "Serial numbers of implants and devices"],
+                  ["LOCATION", "Cities, villages, tehsils and districts outside an address"],
+                  ["OCCUPATION", "Occupations (not redacted unless the policy says so)"], ["EMPLOYER", "Employers (not redacted unless the policy says so)"],
+                  ["GROUP", "Religion, sect, caste or biradari, ethnicity"],
                 ].map(([t, d]) => <tr key={t}><td><span className={`pill ent-${t}`}>{t}</span></td><td>{d}</td></tr>)}
               </tbody>
             </table>
           </div>
+          <p className="muted">The first nine types are detected by the current model (v1.2). The others (from AGE on) are planned for the PKLI upgrade and can already be set in a policy; the current model does not detect them yet.</p>
         </section>
         <section className="stack" style={{ gap: 8 }}>
           <h2>3. Redaction modes</h2>

@@ -57,6 +57,16 @@
   --ID: #e4e8ee; --ID-b: #4b5a70;
   --ADDRESS: #fbf1c9; --ADDRESS-b: #8a6d00;
   --HOSPITAL: #d8f0f0; --HOSPITAL-b: #0e6b6b;
+  --AGE: #e7f0dc; --AGE-b: #4d7c0f;
+  --GOV_ID: #e0e7ff; --GOV_ID-b: #4338ca;
+  --FINANCIAL: #fef3c7; --FINANCIAL-b: #a16207;
+  --VEHICLE: #ede4dc; --VEHICLE-b: #7c4a2d;
+  --WEB: #e0f2fe; --WEB-b: #0369a1;
+  --DEVICE_ID: #eef0f3; --DEVICE_ID-b: #475569;
+  --LOCATION: #f6ead2; --LOCATION-b: #8a5a00;
+  --OCCUPATION: #f0e6f6; --OCCUPATION-b: #7e22ce;
+  --EMPLOYER: #e6f4ea; --EMPLOYER-b: #2f6b3a;
+  --GROUP: #fce7f3; --GROUP-b: #9d174d;
   color-scheme: light dark;
 }
 :root.theme-light { color-scheme: light; }
@@ -75,6 +85,16 @@
     --CNIC: #4a1f35; --ID: #2c3440; --ADDRESS: #433a14; --HOSPITAL: #123b3b;
     --PATIENT-b: #f29b7c; --STAFF-b: #f0b46a; --DATE-b: #7fb5ec; --PHONE-b: #6fd3a0; --EMAIL-b: #b9a3f0;
     --CNIC-b: #ec8fbf; --ID-b: #a3b1c4; --ADDRESS-b: #e2c75a; --HOSPITAL-b: #6cc9c9;
+    --AGE: #24331a; --AGE-b: #a3d36f;
+    --GOV_ID: #1f2550; --GOV_ID-b: #a5b4fc;
+    --FINANCIAL: #3d3112; --FINANCIAL-b: #f2c94c;
+    --VEHICLE: #3a2a1f; --VEHICLE-b: #d9a27c;
+    --WEB: #12304a; --WEB-b: #7cc4f0;
+    --DEVICE_ID: #2a3038; --DEVICE_ID-b: #b6c0cc;
+    --LOCATION: #3d2f14; --LOCATION-b: #e8b75a;
+    --OCCUPATION: #33224a; --OCCUPATION-b: #c9a0f0;
+    --EMPLOYER: #1c3324; --EMPLOYER-b: #8fd3a0;
+    --GROUP: #45192f; --GROUP-b: #f09ac0;
   }
 }
 
@@ -466,6 +486,16 @@ textarea { min-height: 280px; resize: vertical; font: 14px/1.65 var(--mono); pad
 .ent-ID { background: var(--ID); box-shadow: inset 0 -2px var(--ID-b); }
 .ent-ADDRESS { background: var(--ADDRESS); box-shadow: inset 0 -2px var(--ADDRESS-b); }
 .ent-HOSPITAL { background: var(--HOSPITAL); box-shadow: inset 0 -2px var(--HOSPITAL-b); }
+.ent-AGE { background: var(--AGE); box-shadow: inset 0 -2px var(--AGE-b); }
+.ent-GOV_ID { background: var(--GOV_ID); box-shadow: inset 0 -2px var(--GOV_ID-b); }
+.ent-FINANCIAL { background: var(--FINANCIAL); box-shadow: inset 0 -2px var(--FINANCIAL-b); }
+.ent-VEHICLE { background: var(--VEHICLE); box-shadow: inset 0 -2px var(--VEHICLE-b); }
+.ent-WEB { background: var(--WEB); box-shadow: inset 0 -2px var(--WEB-b); }
+.ent-DEVICE_ID { background: var(--DEVICE_ID); box-shadow: inset 0 -2px var(--DEVICE_ID-b); }
+.ent-LOCATION { background: var(--LOCATION); box-shadow: inset 0 -2px var(--LOCATION-b); }
+.ent-OCCUPATION { background: var(--OCCUPATION); box-shadow: inset 0 -2px var(--OCCUPATION-b); }
+.ent-EMPLOYER { background: var(--EMPLOYER); box-shadow: inset 0 -2px var(--EMPLOYER-b); }
+.ent-GROUP { background: var(--GROUP); box-shadow: inset 0 -2px var(--GROUP-b); }
 
 /* a badge in a vertical stack keeps its own width */
 .stack > .badge, .narrow > .badge { align-self: flex-start; }

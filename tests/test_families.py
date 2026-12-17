@@ -10,7 +10,7 @@ import pytest
 from privymed.data_generation.engine import TemplateFamily, generate_document
 from privymed.data_generation.entities import EntityFactory
 from privymed.data_generation.families import FAMILIES
-from privymed.schema import Document, EntityType
+from privymed.schema import V1_TYPES, Document
 
 RENDERS = 150
 
@@ -70,7 +70,7 @@ def test_family_produces_at_least_three_entity_types(
 
 def test_all_entity_types_covered(rendered: dict[str, list[Document]]) -> None:
     labels = {s.label for docs in rendered.values() for d in docs for s in d.spans}
-    assert labels == set(EntityType)
+    assert labels == set(V1_TYPES)  # the v1 families produce the v1 schema
 
 
 def test_families_render_differently(rendered: dict[str, list[Document]]) -> None:

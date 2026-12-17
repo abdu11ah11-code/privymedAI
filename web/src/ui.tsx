@@ -112,7 +112,11 @@ export function Skeleton({ rows = 4, label = "Loading" }: { rows?: number; label
   );
 }
 
-export const ENTITY_ORDER = ["PATIENT", "STAFF", "DATE", "PHONE", "EMAIL", "CNIC", "ID", "ADDRESS", "HOSPITAL"];
+// v1 types, then the PKLI P2 types (docs/CATEGORIES_V2.md); the order matches the Python schema.
+export const ENTITY_ORDER = [
+  "PATIENT", "STAFF", "DATE", "PHONE", "EMAIL", "CNIC", "ID", "ADDRESS", "HOSPITAL",
+  "AGE", "GOV_ID", "FINANCIAL", "VEHICLE", "WEB", "DEVICE_ID", "LOCATION", "OCCUPATION", "EMPLOYER", "GROUP",
+];
 
 /** Entity-type chips: the type's colour sits in a small square, the label stays readable ink.
  * With `counts`, only types that occurred are shown; with `off`, those types are struck through. */

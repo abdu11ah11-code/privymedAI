@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added (branch `pkli-p2-categories`, PKLI P2, in progress)
+- **Entity categories v2 (draft)**, `docs/CATEGORIES_V2.md`: the 9 v1 types unchanged plus AGE, GOV_ID, FINANCIAL, VEHICLE, WEB, DEVICE_ID, LOCATION, OCCUPATION, EMPLOYER and GROUP (religion, sect, caste or biradari, ethnicity). Owner decisions 2026-12-17: ages, occupation and employer stay visible (off by default in a new policy); GROUP is hidden.
+- The schema, evaluator, validation report, institute policy and web type lists know the new types. New types are appended after the v1 types, so the v1 label ids and the shipped model v1.2 are unchanged; v1 reports keep their exact shape (new types appear only when present). The LLM system keeps the v1 schema. No model detects the new types yet.
+
 PKLI upgrade P0 and P1, merged into `main` on 2026-12-17 (launch plan section "PKLI upgrade"). Detection model v1.2 unchanged.
 
 ### Added
