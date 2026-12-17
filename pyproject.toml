@@ -66,6 +66,9 @@ onnx = [
     "onnxscript>=0.7.2",
     "psutil>=7.2.2",
 ]
+excel = [
+    "openpyxl>=3.1",
+]
 train = [
     "protobuf>=7.36.2",
     "sentencepiece>=0.2.3",
@@ -75,7 +78,7 @@ train = [
 
 [tool.uv]
 # Plain `uv sync` installs everything needed to run the baselines and their tests.
-default-groups = ["dev", "baselines", "train", "onnx", "api"]
+default-groups = ["dev", "baselines", "train", "onnx", "api", "excel"]
 
 # PyTorch CUDA 12.8 wheels (driver 591.62 supports CUDA <= 13.1). Explicit index: only torch uses it.
 [[tool.uv.index]]
@@ -115,7 +118,7 @@ files = ["src", "tests", "scripts"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["datasketch", "datasketch.*", "seqeval", "seqeval.*", "scipy", "scipy.*", "onnxruntime", "onnxruntime.*", "psutil", "psutil.*"]
+module = ["datasketch", "datasketch.*", "seqeval", "seqeval.*", "scipy", "scipy.*", "onnxruntime", "onnxruntime.*", "psutil", "psutil.*", "openpyxl", "openpyxl.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

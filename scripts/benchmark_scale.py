@@ -66,6 +66,23 @@ CONFIGS: list[dict[str, Any]] = [
     {"name": "cpu_batch8_chunk512_t8", "device": "cpu", "batch": 8, "chunk": 512, "threads": 8},
     {"name": "gpu_single", "device": "gpu", "batch": 1, "chunk": 1, "threads": 8},
     {"name": "gpu_batch32_chunk512", "device": "gpu", "batch": 32, "chunk": 512, "threads": 8},
+    # Phase 1: also cap padded tokens per call, so long windows run in smaller batches.
+    {
+        "name": "gpu_batch32_tok1024",
+        "device": "gpu",
+        "batch": 32,
+        "chunk": 512,
+        "threads": 8,
+        "tokens": 1024,
+    },
+    {
+        "name": "gpu_batch32_tok4096",
+        "device": "gpu",
+        "batch": 32,
+        "chunk": 512,
+        "threads": 8,
+        "tokens": 4096,
+    },
 ]
 WARMUP = 5
 ORDER_SEED = 23
@@ -204,6 +221,7 @@ def worker(cfg: dict[str, Any], sizes: tuple[int, int, int]) -> dict[str, Any]:
         variant="fp32",
         threads=cfg["threads"],
         batch_size=cfg["batch"],
+        max_batch_tokens=cfg.get("tokens"),
     )
     providers = model.runner.session.get_providers()
     det = HybridDetector(backend="onnx", model=model, batch_size=cfg["batch"])
@@ -306,6 +324,7 @@ def main() -> None:
     parser.add_argument("--sizes", type=int, nargs=3, default=[1000, 200, 500],
                         metavar=("SHORT", "LONG", "CSV_ROWS"))  # fmt: skip
     parser.add_argument("--gpu-python", help="python.exe of a venv with onnxruntime-gpu")
+    parser.add_argument("--configs", help="comma-separated config names (default: all)")
     parser.add_argument("--out", default="phase1_benchmark.json", help="file in reports/eval/scale")
     parser.add_argument("--worker", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -341,6 +360,8 @@ def main() -> None:
         csv_rows = sum(1 for _ in csv.reader(fh)) - 1
     csv_read_s = time.perf_counter() - t
     configs = [c for c in CONFIGS if args.gpu_python or c["device"] == "cpu"]
+    if args.configs:
+        configs = [c for c in configs if c["name"] in args.configs.split(",")]
     python = {"cpu": sys.executable, "gpu": args.gpu_python or ""}
     rng = random.Random(ORDER_SEED)
     per_round: dict[str, list[dict[str, Any]]] = {c["name"]: [] for c in configs}

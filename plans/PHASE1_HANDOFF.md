@@ -20,15 +20,23 @@ Plan approved by the owner: https://claude.ai/artifact/YZeKVCjEQzejSwSm6PmPXR. R
 
 Findings behind step 1 (scratch measurements, not committed scripts, so not in docs as results): one ONNX call costs about the same per window at batch 1 to 32 on this CPU; the Phase 0 slowdown came from padding 32 notes of different length to the longest. With bucketing, a 512-note call ran at about the one-per-call rate on CPU. **Batching does not make the CPU faster; worker processes might** (not yet measured).
 
-Later commits: `1b4ab09` (long cells are text whatever the header; this handoff), then the LAUNCH_PLAN PKLI phase.
+Later commits: `1b4ab09` (long cells are text whatever the header; this handoff), `7516b87` (LAUNCH_PLAN PKLI phase), `e4920b6` (1M run), `56b5886` (re-benchmark), then the finishing commit (token cap, Excel, workers, BATCH.md, review fixes).
 
-## Running now / next
+## Finished on 2026-12-17
 
-1. **1M-row proof run (step 6): DONE.** 1,000,000 rows in 3 h 03 min on CUDA, 328,000 rows/hour, measured (`reports/eval/scale/phase1_1m_run.json`, `docs/SCALE_BENCHMARK.md`). Data and output stay in `data/scale/` (git-ignored).
-2. **Re-benchmark: DONE** (`reports/eval/scale/phase1_benchmark.json`, `docs/SCALE_BENCHMARK.md`): CPU batched = one-per-call now; GPU batched fastest for short notes and CSV rows; for long notes one per call is still faster (batch size for long notes not tuned).
-3. Measure CPU workers (`privymed-batch --workers 2/4`) on the 100k CSV, 3 rounds.
-4. Docs: a short `docs/BATCH.md` (usage, column policy, pseudonym key handling), README link, `docs/PROJECT_STATUS.md`.
-5. Separate reviewer pass (CLAUDE.md workflow), then the owner decides on merging.
+1. **1M-row proof run:** 1,000,000 rows in 3 h 03 min on CUDA, 328,000 rows/hour (`reports/eval/scale/phase1_1m_run.json`).
+2. **Re-benchmark** (`phase1_benchmark.json`): CPU batched = one per call; GPU batched fastest for short notes and CSV rows.
+3. **Long notes on GPU:** `--max-batch-tokens` (token cap per call). Cap 1024 was the fastest setting in `phase1_gpu_long_tuning.json` and matched one-per-call for long notes; that run was noisy (checks ran during it). Parity with the cap: 0 of 600 dev notes differ on CUDA and CPU.
+4. **Excel** in and out (`openpyxl`, group `excel`, in the default groups; part file + finish step so resume works).
+5. **CPU workers** (`scripts/benchmark_workers.py`, `phase1_workers.json`): 1 / 2 / 4 / 8 workers gave 19,300 / 20,900 / 19,100 / 17,300 CSV rows per hour. No real gain on this 8-core laptop.
+6. **`docs/BATCH.md`** user guide.
+7. **Independent review** (code-reviewer agent) of the branch: 2 HIGH, 6 MEDIUM, 2 LOW findings, all fixed with tests: fail-safe auto column policy; empty chunk with workers; resume checks settings and key (keyed hash, key never stored); 64-bit pseudonym codes and env key stripped; ragged CSV cells checked; JSONL non-text fields and non-objects refused; XLSX part file removed only after the checkpoint; surrogate repeatability with `--seed` tested across workers and resume; `text_cells_checked` (was `cells_redacted`); duplicate headers refused, long CSV cells allowed, "=" text stays text in Excel, control characters removed, empty Excel rows dropped.
+
+## Next
+
+- Owner: review the branch (compare link in the last report) and decide on merging into `main`. Do not merge without the owner.
+- After a merge: README link to `docs/BATCH.md`, `docs/PROJECT_STATUS.md`, `docs/ROADMAP.md`; a release number for the batch tool.
+- PKLI P2 (categories) and P3 (model bake-off) are the next phase items.
 
 ## Tests and checks
 
@@ -39,11 +47,12 @@ uv run --no-sync mypy
 uv run --no-sync pytest
 ```
 
-At `2b900f2`: ruff, format and mypy clean; pytest 1024 passed, 3 skipped, 1 failed. The failure, `test_catalog.py::test_committed_catalog_matches_the_data`, happens only in worktrees: the catalog resolves the junction-linked data files to paths outside this checkout's `data/` and seals them. It passes in the main checkout.
+At the finishing commit: ruff, format and mypy clean; pytest 1038 passed, 3 skipped, 1 failed. The failure, `test_catalog.py::test_committed_catalog_matches_the_data`, happens only in worktrees: the catalog resolves the junction-linked data files to paths outside this checkout's `data/` and seals them. It passes in the main checkout.
 
 ## Open problems
 
-- Auto column policy is a heuristic. A first version sent `nurse_comment` (free text) to whole-cell STAFF redaction because of the header word "nurse"; fixed so long cells are text whatever the header. On the benchmark CSV, auto now picks the same 3 text columns as `--columns`. The 1M run names its columns with `--columns` so it matches the Phase 0 benchmark exactly. Check `column_policy` in each job report.
-- GPU memory use is not reported by `nvidia-smi` on this Windows driver (NOT MEASURED).
-- Excel input: NOT IMPLEMENTED (would need an optional dependency).
-- Surrogate mode across workers is deterministic only for the same `--seed`, `--workers` and `--chunk`; use `--mode pseudonym` for codes that are consistent across files.
+- Auto column policy is a heuristic, now fail-safe (unknown columns with words are checked by the detector). A column that is numeric in its first 200 rows and holds names later is still kept. Check `column_policy` in each job report; use a policy file for real work.
+- GPU memory use is not reported by `nvidia-smi` on this Windows driver (NOT MEASURED). Peak memory with several CPU workers: NOT MEASURED.
+- The long-note token-cap gain is within run-to-run noise on this laptop GPU.
+- The GPU environment used here is still in a temporary folder; `scripts\setup_gpu_env.ps1` makes a lasting `.venv-gpu`.
+- `test_catalog.py::test_committed_catalog_matches_the_data` fails only in worktrees (junction-linked data).

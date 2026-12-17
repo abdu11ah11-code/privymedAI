@@ -17,10 +17,11 @@ Usage::
 * **GPU:** ``--device cuda`` runs the model on CUDA (one worker is enough); it needs the
   separate GPU environment (``scripts/setup_gpu_env.ps1``) and otherwise warns and uses CPU.
 * **Formats:** JSONL (one object per line; ``--text-field``, default ``text``) and CSV
-  (UTF-8, with or without BOM, any line ending). CSV columns follow a policy: by default
+  (UTF-8, with or without BOM, any line ending) and Excel ``.xlsx`` (first sheet; needs the
+  optional ``openpyxl``, group ``excel``). CSV and Excel columns follow a policy: by default
   auto-detected (identifier columns redacted whole, free-text columns sent to the detector,
   the rest kept; ``privymed.batch_columns``), or ``--columns a,b`` (only those, as text), or
-  ``--column-policy policy.yaml``. Excel is NOT IMPLEMENTED.
+  ``--column-policy policy.yaml``.
 * **Modes:** label, mask, surrogate, and ``pseudonym``: keyed codes, the same value gets the
   same code across rows and files (``privymed.redaction.pseudonym``; key from
   ``PRIVYMED_PSEUDONYM_KEY`` or ``--key-file``, never written anywhere).
@@ -52,7 +53,8 @@ from privymed.schema import EntityType
 
 log = get_logger(__name__)
 
-CHECKPOINT_VERSION = 1
+CHECKPOINT_VERSION = 2
+csv.field_size_limit(2**31 - 1)  # long notes in one cell (the default limit is 131,072)
 BOM = "﻿"
 
 _worker: dict[str, Any] = {}  # per-process detector and redaction settings
@@ -68,7 +70,8 @@ class WorkerConfig:
     threads: int | None
     batch: int
     device: str = "cpu"
-    key: bytes | None = field(default=None, repr=False)  # pseudonym mode; never logged
+    key: bytes | None = field(default=None, repr=False)
+    max_batch_tokens: int | None = None  # pseudonym mode; never logged
 
 
 def make_redact(cfg: WorkerConfig) -> Any:
@@ -105,6 +108,7 @@ def build_detector(cfg: WorkerConfig) -> Any:
         threads=cfg.threads,
         batch_size=cfg.batch,
         device=cfg.device,
+        max_batch_tokens=cfg.max_batch_tokens,
     )
     return HybridDetector(backend="onnx", model=model, batch_size=cfg.batch)
 
@@ -136,7 +140,7 @@ class Runner:
             init_worker(cfg)
 
     def __call__(self, texts: list[str]) -> list[tuple[str, dict[str, int]]]:
-        if self.pool is None:
+        if self.pool is None or not texts:
             return redact_texts(texts)
         size = -(-len(texts) // self.workers)  # ceiling division
         parts = [texts[i : i + size] for i in range(0, len(texts), size)]
@@ -154,15 +158,24 @@ class JsonlFormat:
 
     def records(self, path: Path) -> Iterator[Any]:
         with path.open("r", encoding="utf-8-sig", newline="") as fh:
-            for line in fh:
+            for n, line in enumerate(fh, 1):
                 if line.strip():
-                    yield json.loads(line)
+                    record = json.loads(line)
+                    if not isinstance(record, dict):
+                        raise SystemExit(f"JSONL line {n} is not an object")
+                    yield record
 
     def header(self, path: Path) -> str:
         return ""
 
     def texts(self, record: Any) -> list[str]:
-        return [str(record.get(f) or "") for f in self.fields]
+        out = []
+        for f in self.fields:
+            value = record.get(f)
+            if value is not None and not isinstance(value, str):  # fail, never copy unchecked
+                raise SystemExit(f"JSONL field {f!r} holds a {type(value).__name__}, not text")
+            out.append(value or "")
+        return out
 
     def write(self, record: Any, redacted: list[str], _cell: Any = None) -> str:
         out = dict(record)
@@ -195,13 +208,19 @@ class CsvFormat:
             reader = csv.reader(fh)
             self.names = next(reader, [])
             sample = [row for _, row in zip(range(SAMPLE_ROWS), reader, strict=False)]
+        self._decide(sample)
+        return (BOM if self.bom else "") + self._line(self.names)
+
+    def _decide(self, sample: list[list[str]]) -> None:
+        dupes = sorted({n for n in self.names if self.names.count(n) > 1})
+        if dupes:
+            raise SystemExit(f"duplicate column names in the header: {dupes}")
         self.policy = decide(self.names, sample, self.columns, self.policy_file)
         actions = [self.policy[n] for n in self.names]
         self.text_idx = [i for i, a in enumerate(actions) if a == "text"]
         self.cell_idx = [
             (i, EntityType(a[5:])) for i, a in enumerate(actions) if a.startswith("cell:")
         ]
-        return (BOM if self.bom else "") + self._line(self.names)
 
     def records(self, path: Path) -> Iterator[Any]:
         with self._open(path) as fh:
@@ -209,12 +228,16 @@ class CsvFormat:
             next(reader, None)
             yield from reader
 
+    def _text_positions(self, record: Any) -> list[int]:
+        """Text columns, plus any cells past the header (a ragged row): never copied unchecked."""
+        return self.text_idx + list(range(len(self.names), len(record)))
+
     def texts(self, record: Any) -> list[str]:
-        return [record[i] if i < len(record) else "" for i in self.text_idx]
+        return [record[i] if i < len(record) else "" for i in self._text_positions(record)]
 
     def write(self, record: Any, redacted: list[str], cell: Any = None) -> str:
         row = list(record)
-        for i, value in zip(self.text_idx, redacted, strict=True):
+        for i, value in zip(self._text_positions(record), redacted, strict=True):
             if i < len(row):
                 row[i] = value
         for i, label in self.cell_idx:
@@ -229,7 +252,106 @@ class CsvFormat:
         return buf.getvalue()
 
 
+class XlsxFormat(CsvFormat):
+    """Excel (.xlsx), first sheet, first row = header, same column policy as CSV.
+
+    Needs the optional ``openpyxl`` (``excel`` dependency group). Rows are read in streaming
+    mode. An .xlsx file cannot be appended to, so redacted rows go to ``<output>.part.jsonl``
+    (checkpointed like any job) and the workbook is written from it when the job finishes.
+    Values keep their type when JSON has it (text, numbers, booleans); dates and times in
+    kept columns become ISO text. Formulas are read as their last saved value."""
+
+    @staticmethod
+    def _rows(path: Path) -> Iterator[list[Any]]:
+        try:
+            from openpyxl import load_workbook
+        except ImportError:
+            raise SystemExit("Excel needs openpyxl: uv sync --group excel") from None
+        wb = load_workbook(path, read_only=True, data_only=True)
+        try:
+            for row in wb.worksheets[0].iter_rows(values_only=True):
+                if any(v is not None for v in row):  # skip empty rows
+                    yield [_plain(v) for v in row]
+        finally:
+            wb.close()
+
+    def header(self, path: Path) -> str:
+        rows = self._rows(path)
+        self.names = [str(v) for v in next(rows, [])]
+        sample = [[_text(v) for v in r] for _, r in zip(range(SAMPLE_ROWS), rows, strict=False)]
+        self._decide(sample)
+        return json.dumps(self.names, ensure_ascii=False) + "\n"
+
+    def records(self, path: Path) -> Iterator[Any]:
+        rows = self._rows(path)
+        next(rows, None)
+        yield from rows
+
+    def texts(self, record: Any) -> list[str]:
+        return [_text(record[i]) if i < len(record) else "" for i in self._text_positions(record)]
+
+    def write(self, record: Any, redacted: list[str], cell: Any = None) -> str:
+        row = list(record)
+        for i, value in zip(self._text_positions(record), redacted, strict=True):
+            if i < len(row) and isinstance(row[i], str):  # numbers and booleans keep their type
+                row[i] = value
+        for i, label in self.cell_idx:
+            if i < len(row) and row[i] is not None:
+                row[i] = cell(_text(row[i]), label)
+        return json.dumps(row, ensure_ascii=False) + "\n"
+
+    @staticmethod
+    def finish(part: Path, dst: Path) -> None:
+        """Write the workbook from the part file. Text that starts with "=" stays text (not a
+        formula); characters Excel cannot store (control characters) are removed."""
+        from openpyxl import Workbook
+        from openpyxl.cell import WriteOnlyCell
+        from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+        wb = Workbook(write_only=True)
+        ws = wb.create_sheet()
+
+        def cell(value: Any) -> Any:
+            if not isinstance(value, str):
+                return value
+            c = WriteOnlyCell(ws, value=ILLEGAL_CHARACTERS_RE.sub("", value))
+            c.data_type = "s"
+            return c
+
+        with part.open(encoding="utf-8") as fh:
+            for line in fh:
+                ws.append([cell(v) for v in json.loads(line)])
+        tmp = dst.with_name(dst.name + ".tmp.xlsx")
+        wb.save(tmp)
+        tmp.replace(dst)
+
+
+def _plain(value: Any) -> Any:
+    """A cell value JSON can hold: dates and times become ISO text."""
+    if value is None or isinstance(value, str | int | float | bool):
+        return value
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+
+def _text(value: Any) -> str:
+    return "" if value is None else str(value)
+
+
 # ------------------------------------------------------------------ job
+def settings_fingerprint(args: argparse.Namespace, policy: Any, key: bytes | None) -> str:
+    """What must not change between a stopped job and its resume. The key enters only as a
+    keyed hash of a fixed string, which does not reveal it."""
+    import hashlib
+    import hmac
+
+    parts = {
+        "system": args.system, "mode": args.mode, "indexed": args.indexed, "seed": args.seed,
+        "text_field": args.text_field, "policy": policy,
+        "key": hmac.new(key, b"privymed-checkpoint", hashlib.sha256).hexdigest() if key else None,
+    }  # fmt: skip
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
 def fingerprint(path: Path) -> dict[str, int]:
     st = path.stat()
     return {"bytes": st.st_size, "mtime_ns": st.st_mtime_ns}
@@ -253,33 +375,57 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
 
 
 def run_job(args: argparse.Namespace) -> dict[str, Any]:
-    src, dst = Path(args.input), Path(args.output)
-    ckpt_path = dst.with_name(dst.name + ".checkpoint.json")
+    src, final = Path(args.input), Path(args.output)
+    ckpt_path = final.with_name(final.name + ".checkpoint.json")
+    columns = None if args.columns in (None, "auto") else args.columns.split(",")
     fmt: JsonlFormat | CsvFormat
-    if src.suffix.lower() == ".csv":
-        columns = None if args.columns in (None, "auto") else args.columns.split(",")
+    if src.suffix.lower() == ".xlsx":
+        if final.suffix.lower() != ".xlsx":
+            raise SystemExit("Excel input needs an .xlsx output")
+        fmt = XlsxFormat(columns, args.column_policy)
+    elif src.suffix.lower() == ".csv":
         fmt = CsvFormat(columns, args.column_policy)
     else:
         fmt = JsonlFormat(args.text_field.split(","))
+    # Excel output is written at the end from a part file; other formats are appended to.
+    dst = final.with_name(final.name + ".part.jsonl") if isinstance(fmt, XlsxFormat) else final
 
+    key = load_key(args.key_file) if args.mode == "pseudonym" else None
     done, labels, cells = 0, Counter[str](), 0
     if args.resume and ckpt_path.is_file():
         ckpt = json.loads(ckpt_path.read_text(encoding="utf-8"))
         if ckpt["input"] != fingerprint(src) or ckpt["version"] != CHECKPOINT_VERSION:
             raise SystemExit("the input changed since the checkpoint: start again without --resume")
+        header = fmt.header(src)  # same input, same policy
+        policy = getattr(fmt, "policy", None)
+        if ckpt["settings"] != settings_fingerprint(args, policy, key):
+            raise SystemExit(
+                "the job settings (mode, system, columns, policy or key) differ from the stopped "
+                "job: resume with the same settings, or start again without --resume"
+            )
+        if not dst.exists():
+            raise SystemExit(f"{dst} is missing: start again without --resume")
         done, cells, labels = ckpt["records_done"], ckpt["cells"], Counter(ckpt["labels"])
         with dst.open("r+b") as fh:  # drop a chunk that was half written when the job stopped
             fh.truncate(ckpt["output_bytes"])
-        fmt.header(src)  # same input, same policy
-    elif dst.exists() and not args.overwrite:
-        raise SystemExit(f"{dst} exists: pass --resume to continue it or --overwrite")
+    elif (final.exists() or dst.exists()) and not args.overwrite:
+        raise SystemExit(f"{final} exists: pass --resume to continue it or --overwrite")
     else:
-        dst.write_bytes(fmt.header(src).encode("utf-8"))
+        header = fmt.header(src)
+        dst.write_bytes(header.encode("utf-8"))
+    settings = settings_fingerprint(args, getattr(fmt, "policy", None), key)
 
     log.info("batch job: %d records already done", done)
-    key = load_key(args.key_file) if args.mode == "pseudonym" else None
     cfg = WorkerConfig(
-        args.system, args.mode, args.indexed, args.seed, args.threads, args.batch, args.device, key
+        args.system,
+        args.mode,
+        args.indexed,
+        args.seed,
+        args.threads,
+        args.batch,
+        args.device,
+        key,
+        args.max_batch_tokens,
     )
     redact_local = make_redact(cfg)
 
@@ -312,7 +458,7 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
                 os.fsync(out_fh.fileno())
             done, cells, n_chunks = done + len(chunk), cells + len(flat), n_chunks + 1
             _write_json(ckpt_path, {
-                "version": CHECKPOINT_VERSION, "input": fingerprint(src),
+                "version": CHECKPOINT_VERSION, "input": fingerprint(src), "settings": settings,
                 "records_done": done, "cells": cells, "labels": dict(labels),
                 "output_bytes": dst.stat().st_size,
             })  # fmt: skip
@@ -324,7 +470,7 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
     seconds = time.perf_counter() - t0
     report = {
         "records": done,
-        "cells_redacted": cells,
+        "text_cells_checked": cells,
         "replacements_by_label": dict(sorted(labels.items())),
         "records_this_run": done - start_done,
         "seconds_this_run": round(seconds, 2),
@@ -339,8 +485,12 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
     if isinstance(fmt, CsvFormat):  # column names and actions only, never cell values
         report["column_policy"] = fmt.policy
         report["column_actions"] = dict(Counter(a.split(":")[0] for a in fmt.policy.values()))
-    _write_json(dst.with_name(dst.name + ".report.json"), report)
+    if isinstance(fmt, XlsxFormat):
+        fmt.finish(dst, final)
+    _write_json(final.with_name(final.name + ".report.json"), report)
     ckpt_path.unlink(missing_ok=True)
+    if isinstance(fmt, XlsxFormat):
+        dst.unlink()  # only after the checkpoint is gone, so a crash never strands a resume
     log.info("batch job finished: %d records, %d cells", done, cells)
     return report
 
@@ -363,6 +513,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--threads", type=int, help="ONNX threads per worker")
     p.add_argument("--batch", type=int, default=8, help="windows per model call")
+    p.add_argument(
+        "--max-batch-tokens", type=int, help="cap on padded tokens per model call (long notes)"
+    )
     p.add_argument("--chunk", type=int, default=512, help="records per checkpoint")
     p.add_argument("--resume", action="store_true")
     p.add_argument("--overwrite", action="store_true")

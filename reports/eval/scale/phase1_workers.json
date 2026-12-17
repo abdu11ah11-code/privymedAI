@@ -1,0 +1,49 @@
+{
+  "machine_label": "laptop, CPU only, not a server",
+  "input": "first 1000 rows of data/scale/wide_100k.csv (synthetic), 3 text columns",
+  "rounds": 3,
+  "threads_per_worker": {
+    "1": 8,
+    "2": 4,
+    "4": 2,
+    "8": 1
+  },
+  "rows_per_hour": {
+    "1": {
+      "median": 19300,
+      "range": [
+        18800,
+        20000
+      ]
+    },
+    "2": {
+      "median": 20900,
+      "range": [
+        20100,
+        21000
+      ]
+    },
+    "4": {
+      "median": 19100,
+      "range": [
+        18700,
+        19800
+      ]
+    },
+    "8": {
+      "median": 17300,
+      "range": [
+        17300,
+        18000
+      ]
+    }
+  },
+  "note": "includes starting workers and loading one model per worker",
+  "environment": {
+    "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "physical_cores": 8,
+    "logical_cores": 16,
+    "ram_gb": 16.5,
+    "on_ac_power": true
+  }
+}

@@ -65,3 +65,29 @@ What changed and what did not:
 - **The batching penalty is gone.** On CPU, batched calls now run at the one-per-call rate (Phase 0: 3x slower with 4x the RAM). Batching still does not make the CPU faster.
 - **GPU batched** is now the fastest setting for short notes (571,700 vs 197,300 per hour in Phase 0) and CSV rows (339,800 vs 83,000). For long notes, one note per call is still faster (109,800 vs 87,400): NOT VERIFIED why; long notes have several windows each, and the batch size of 32 was not tuned for them.
 - **The CPU one-per-call rate rose** from 27,000 to 36,800 short notes per hour although that code path did not change. This is machine-state variance between the two sessions (other programs, temperature), not an improvement: compare configurations within one run, not across runs.
+
+### Long notes on the GPU: a token cap per call (3 rounds)
+
+`reports/eval/scale/phase1_gpu_long_tuning.json`, 2026-12-17, on mains power. `--max-batch-tokens N` cuts a batch when its padded size (windows x longest window) would pass N tokens, so long windows go in smaller batches. Outputs do not change: all 600 dev notes give the same spans batched with a cap of 1024 as one per call, on CUDA and on CPU (`scripts/parity_dev.py --max-batch-tokens 1024`, `reports/eval/scale/parity_dev_{cuda,cpu}_tok1024.json`).
+
+| GPU configuration | Short notes / hour | Long notes / hour | CSV rows / hour |
+|---|---|---|---|
+| 1 note per call | 336,200 [292,300 - 393,100] | 81,900 [78,800 - 99,100] | 123,500 [118,500 - 146,600] |
+| 512 per call, batch 32 | 513,000 [384,100 - 525,000] | 79,400 [59,800 - 80,100] | 296,900 [254,400 - 309,600] |
+| 512 per call, batch 32, cap 1024 tokens | 561,700 [551,300 - 657,200] | 87,500 [80,800 - 92,300] | 374,000 [371,300 - 395,500] |
+| 512 per call, batch 32, cap 4096 tokens | 546,400 [452,900 - 568,300] | 83,800 [71,800 - 85,200] | 343,800 [298,800 - 350,100] |
+
+In this run the 1024-token cap was the fastest setting for all three sets, and for long notes it matched or beat one note per call (87,500 vs 81,900, overlapping ranges). **This run is noisier than the earlier ones** (spreads up to about 30%): code checks were running on the laptop during part of it, and all its rates are lower than the earlier re-benchmark. Treat the ranking as indicative, not as a measured gain. The GPU is close to saturated by one 512-token window, so long notes gain little from batching on this card.
+
+### CPU worker processes (3 rounds)
+
+`scripts/benchmark_workers.py`, `reports/eval/scale/phase1_workers.json`, 2026-12-17, on mains power: `privymed-batch` (hybrid, CPU) on the first 1,000 rows of the synthetic 100k CSV, the 8 physical cores shared out between the workers. The rate includes starting the workers and loading one model per worker.
+
+| Workers (ONNX threads each) | CSV rows / hour |
+|---|---|
+| 1 (8) | 19,300 [18,800 - 20,000] |
+| 2 (4) | 20,900 [20,100 - 21,000] |
+| 4 (2) | 19,100 [18,700 - 19,800] |
+| 8 (1) | 17,300 [17,300 - 18,000] |
+
+More processes do not make the CPU faster on this laptop: one process already keeps all 8 cores busy, and each extra worker loads another copy of the model. Two workers were slightly faster (about 8%) at a higher memory cost (peak memory NOT MEASURED here). Large jobs need a GPU or more machines, not more workers on one CPU.
