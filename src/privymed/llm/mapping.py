@@ -23,9 +23,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from privymed.detectors.base import strip_leading_title, trim_boundaries
-from privymed.schema import EntityType, Span
+from privymed.schema import V1_TYPES, EntityType, Span
 
-_TYPES = {t.value for t in EntityType}
+_TYPES = {t.value for t in V1_TYPES}  # the LLM system (Milestone 5) uses the v1 schema
 _SPACE = re.compile(r"\s+")
 
 

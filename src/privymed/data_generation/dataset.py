@@ -120,7 +120,9 @@ def _split_shares(
     for f in members:
         total.update(counts[f.family_id])
     n = sum(total.values())
-    return {t: (total[t] / n if n else 0.0) for t in EntityType}
+    # Only the types these families can produce (v1 families: the 9 v1 types).
+    produced = {t for c in counts.values() for t in c}
+    return {t: (total[t] / n if n else 0.0) for t in EntityType if t in produced}
 
 
 def _draw(families: Sequence[TemplateFamily], rng: random.Random) -> dict[str, SplitName]:

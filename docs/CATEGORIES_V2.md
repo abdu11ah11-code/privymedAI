@@ -1,6 +1,6 @@
 # Entity categories v2 (draft, PKLI upgrade P2)
 
-**Status: DRAFT, 2026-12-17.** PKLI has not sent its own list of fields to hide yet. This draft follows the PKLI upgrade plan (https://claude.ai/artifact/YZeKVCjEQzejSwSm6PmPXR) and is built to change: each new type can be renamed, merged into another or switched off without retraining the rules, and a change before the v2 data is generated costs nothing. Nothing below is implemented yet.
+**Status: DRAFT, 2026-12-17, with the owner's decisions of 2026-12-17** (ages and occupation/employer stay visible by default; religion, sect, caste or biradari and ethnicity are hidden). PKLI has not sent its own list of fields to hide yet. This draft follows the PKLI upgrade plan (https://claude.ai/artifact/YZeKVCjEQzejSwSm6PmPXR) and is built to change: each new type can be renamed, merged into another or switched off without retraining the rules, and a change before the v2 data is generated costs nothing. Nothing below is implemented yet.
 
 The kinds of identifier were drafted from the list of identifier kinds in US HIPAA Safe Harbor plus Pakistani formats seen in the synthetic PKLI demo notes. This is a design checklist, not a compliance claim: PrivyMed claims no regulatory compliance.
 
@@ -17,7 +17,7 @@ The kinds of identifier were drafted from the list of identifier kinds in US HIP
 | 7 | ID | v1, widened | on | partly (prefixed formats) | ID |
 | 8 | ADDRESS | v1 | on | no (model) | ADDRESS |
 | 9 | HOSPITAL | v1 | on | no (model) | HOSPITAL |
-| 10 | AGE | new | on | partly (`72 y/o`, `age 91`) | none (not annotated in v1) |
+| 10 | AGE | new | **off** | partly (`72 y/o`, `age 91`) | none (not annotated in v1) |
 | 11 | GOV_ID | new | on | yes (passport, NICOP, NTN, driving licence) | ID |
 | 12 | FINANCIAL | new | on | yes (IBAN, card) / partly (bank account) | ID |
 | 13 | VEHICLE | new | on | yes (Pakistani registration plates) | ID |
@@ -26,8 +26,9 @@ The kinds of identifier were drafted from the list of identifier kinds in US HIP
 | 16 | LOCATION | new | on | no (model) | ADDRESS when inside an address, else none |
 | 17 | OCCUPATION | new | **off** | no (model) | none |
 | 18 | EMPLOYER | new | **off** | no (model) | none (HOSPITAL if a hospital) |
+| 19 | GROUP | new | on | partly (closed word lists after cues) | none |
 
-"Off" means detected and scored, but not redacted unless the institute's policy switches it on (PKLI to decide). The v1 types keep their exact definitions, so v1 gold, v1 metrics and the shipped model v1.2 stay valid.
+"Off" means detected and scored, but not redacted unless the institute's policy switches it on. Owner decisions (2026-12-17): ages stay visible because researchers need them; occupation and employer stay visible; religion, sect, caste or biradari and ethnicity are hidden (GROUP). The v1 types keep their exact definitions, so v1 gold, v1 metrics and the shipped model v1.2 stay valid.
 
 **Decision proposed: no separate HEALTH_ID type.** Sehat card numbers, health-insurance numbers, transplant-registry numbers and donor IDs are record identifiers like an MRN, look alike (prefixed digit strings), and are redacted the same way, so they stay **ID**. A separate type would split one pattern across two labels and cost model accuracy for no redaction benefit. If PKLI needs them counted apart, a sub-label (`ID/health`) in the generator's `fmt` field can report them without a new model label.
 
@@ -38,7 +39,7 @@ The kinds of identifier were drafted from the list of identifier kinds in US HIP
 - **Include:** the number and its unit (`72 years`, `72-year-old`, `72Y`).
 - **Exclude:** durations that are not an age (`for 3 years`, `3 years ago`), gestational age, dose and lab numbers, "adult", "elderly".
 - **Boundary:** `72-year-old` is one span; in `Age/Sex: 72/M` the span is `72`.
-- **Policy note:** HIPAA Safe Harbor treats only ages over 89 as identifying. Proposed: detect every age; the policy offers "all ages" or "ages over 89 only" (the redactor filters by value). PKLI decides.
+- **Policy (owner decision 2026-12-17):** off by default, because researchers need ages. Every age is still annotated and detected, so an institute can switch AGE on. Recommendation, not implemented: very high ages (over 89) are rare and so more identifying than other ages; a later option could hide only those (the US HIPAA Safe Harbor list uses the same cut-off; no compliance claim).
 - **Rules:** numeric patterns after cues (`age`, `aged`, `y/o`, `years old`, `saal`) are rule-detectable; ages in free narrative need the model.
 
 ### GOV_ID
@@ -77,10 +78,17 @@ The kinds of identifier were drafted from the list of identifier kinds in US HIP
 - **Exclude:** hospital names (HOSPITAL), "the village", "in the city".
 - **Rules:** model (a gazetteer can help but would leak test names; see rule 3 of CLAUDE.md).
 
+### GROUP (on by default)
+- **Definition:** a person's religion, sect, caste or biradari, tribe, or ethnicity: `Christian`, `Ahmadi`, `Shia`, `Sunni`, `Hindu`, `Sikh`, `Arain`, `Jatt`, `Rajput`, `Syed` (as a caste), `Pathan`, `Baloch`, `Hazara`.
+- **Why:** owner decision 2026-12-17: hide. In a small community these words narrow a patient down and can expose them to discrimination.
+- **Boundary with names:** a caste or biradari word that is **part of a person's name** stays inside the PATIENT or STAFF span (`Muhammad Ali Arain` is one PATIENT span; `Syed Hassan Raza` is one name). GROUP covers the word only where it describes a person outside their name (`patient is Arain by caste`, `family belongs to the Hazara community`, `Christian, requests chaplain`).
+- **Exclude:** language spoken (`Punjabi-speaking`) unless used as an ethnicity of the person; religious words not about a person (`Ramadan`, `Eid holidays`); nationality (not annotated).
+- **Rules:** closed word lists after cues (`religion:`, `caste:`, `by caste`, `community`) are rule-detectable; free narrative needs the model. Cue words must come from train/dev text (CLAUDE.md rule 3).
+
 ### OCCUPATION (off by default)
 - **Definition:** a person's job or role in society: `farmer`, `school teacher`, `rickshaw driver`, `army officer`, `MPA`.
 - **Exclude:** clinical roles of staff in the note (`consultant`, `nurse`) and patient states (`housewife`? **open: PKLI to decide**).
-- **Why off:** common occupations rarely identify; rare ones can. PKLI decides.
+- **Why off:** owner decision 2026-12-17: keep visible. Common occupations rarely identify; an institute can switch the type on.
 
 ### EMPLOYER (off by default)
 - **Definition:** a named organisation a person works for: `WAPDA`, `Punjab Police`, `ABC Textiles`.
@@ -94,7 +102,7 @@ Donors, guardians and relatives remain **PATIENT**, as in v1. Guardian lines `S/
 
 To compare a v2 system with the v1 numbers, map each v2 span to v1 and drop the rest:
 
-- AGE, WEB, OCCUPATION, EMPLOYER: dropped (not annotated in v1);
+- AGE, WEB, OCCUPATION, EMPLOYER, GROUP: dropped (not annotated in v1);
 - GOV_ID, FINANCIAL, VEHICLE, DEVICE_ID: become ID;
 - LOCATION: dropped (v1 annotated places only inside an address, and those are ADDRESS in v2 too);
 - the 9 v1 types: unchanged.
@@ -104,8 +112,7 @@ The v1 dev set can then be scored with a v2 model through this mapping. The spen
 ## Open questions for PKLI
 
 1. Their official list of fields to hide, and the 2 to 3 approved notes (later, under P4).
-2. Ages: all ages, or over 89 only?
-3. Are OCCUPATION and EMPLOYER hidden?
-4. Generic public URLs: redact or keep?
-5. Do Sehat card, insurance and transplant-registry numbers need to be counted apart from MRNs?
-6. Religion or sect, caste or biradari, ethnicity: the plan lists them as "possibly sensitive". This draft leaves them out (they are not identifiers of one person and would need a different review). PKLI to decide.
+2. Generic public URLs: redact or keep? (Proposed: annotate every URL; personal or record URLs and all IP addresses redacted; a hospital's public website could be kept by policy.)
+3. Do Sehat card, insurance and transplant-registry numbers need to be counted apart from MRNs?
+
+Decided by the owner on 2026-12-17: ages visible (AGE off by default); occupation and employer visible (off by default); religion, sect, caste or biradari and ethnicity hidden (GROUP, on by default).

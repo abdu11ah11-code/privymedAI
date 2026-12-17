@@ -31,7 +31,9 @@ _INVISIBLE = "​‌‍⁠﻿"
 
 
 class EntityType(StrEnum):
-    """The 9-type annotation schema (finalised in Milestone 0)."""
+    """The annotation schema: the 9 v1 types (Milestone 0), then the v2 types (PKLI P2,
+    ``docs/CATEGORIES_V2.md``). New types are only ever appended: the order fixes the BIO
+    label ids, so the v1 models (19 labels) keep their meaning."""
 
     PATIENT = "PATIENT"  # patient and patient-family names
     STAFF = "STAFF"  # doctors, nurses, other clinical staff names
@@ -42,6 +44,30 @@ class EntityType(StrEnum):
     ID = "ID"  # MRNs, patient IDs, other record identifiers
     ADDRESS = "ADDRESS"
     HOSPITAL = "HOSPITAL"  # hospitals, clinics, labs
+    # v2 (PKLI P2, draft): see docs/CATEGORIES_V2.md
+    AGE = "AGE"
+    GOV_ID = "GOV_ID"  # passport, NICOP, B-form, NTN, driving licence
+    FINANCIAL = "FINANCIAL"  # IBAN, card, bank account
+    VEHICLE = "VEHICLE"  # registration numbers
+    WEB = "WEB"  # URLs, IP addresses
+    DEVICE_ID = "DEVICE_ID"  # implant and device serials
+    LOCATION = "LOCATION"  # a place outside a full address
+    OCCUPATION = "OCCUPATION"  # off by default in policies
+    EMPLOYER = "EMPLOYER"  # off by default in policies
+    GROUP = "GROUP"  # religion, sect, caste or biradari, ethnicity (owner decision 2026-12-17)
+
+
+V1_TYPES: tuple[EntityType, ...] = tuple(EntityType)[:9]
+# Annotated and detected, but not redacted unless a policy switches them on (owner decision
+# 2026-12-17: researchers need ages; occupation and employer stay visible).
+OFF_BY_DEFAULT = frozenset({EntityType.AGE, EntityType.OCCUPATION, EntityType.EMPLOYER})
+
+
+def report_types(present: Iterable[str]) -> list[EntityType]:
+    """Types for a per-type table: the 9 v1 types always, v2 types only when present (so
+    v1 reports keep their exact shape)."""
+    seen = set(present)
+    return [t for t in EntityType if t in V1_TYPES or t.value in seen]
 
 
 class Span(BaseModel):

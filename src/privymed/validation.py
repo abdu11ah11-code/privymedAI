@@ -30,7 +30,7 @@ from privymed.bio import AlignmentError, bio_to_spans, spans_to_bio, tokenize
 from privymed.config import find_repo_root
 from privymed.data_generation.dataset import verify_manifest
 from privymed.io import read_documents
-from privymed.schema import Document, EntityType, Span
+from privymed.schema import Document, EntityType, Span, report_types
 
 NEAR_DUP_THRESHOLD = 0.8
 # Structural (template) similarity: entities -> <LABEL>, digits -> 0, 3-word shingles.
@@ -251,7 +251,7 @@ def identifier_overlap(
     for d in other:
         for s in d.spans:
             other_strings[s.label].add(d.span_text(s).lower())
-    for label in EntityType:
+    for label in report_types(t.value for t in (*train_strings, *other_strings)):
         strings = other_strings.get(label, set())
         seen = len(strings & train_strings.get(label, set()))
         # Token level: whole strings understate memorisation (a new full name can be made
@@ -318,9 +318,10 @@ def split_stats(docs: Sequence[Document]) -> dict[str, object]:
         "length_tokens": _dist([len(tokenize(d.text)) for d in docs]),
         "spans": total,
         "spans_per_doc": round(total / len(docs), 2) if docs else 0.0,
-        "spans_by_type": {k: labels.get(k, 0) for k in (t.value for t in EntityType)},
+        "spans_by_type": {t.value: labels.get(t.value, 0) for t in report_types(labels)},
         "share_by_type": {
-            t.value: round(labels.get(t.value, 0) / total, 4) if total else 0.0 for t in EntityType
+            t.value: round(labels.get(t.value, 0) / total, 4) if total else 0.0
+            for t in report_types(labels)
         },
         "entity_free_share": round(sum(not d.spans for d in docs) / len(docs), 4),
         "bundle_share": round(
@@ -331,7 +332,7 @@ def split_stats(docs: Sequence[Document]) -> dict[str, object]:
         "doc_types": dict(Counter(str(d.metadata.get("doc_type")) for d in docs)),
         "formats_by_type": {
             t.value: len({_base_fmt(s) for d in docs for s in d.spans if s.label is t})
-            for t in EntityType
+            for t in report_types(labels)
         },
     }
 
@@ -447,9 +448,10 @@ def _markdown(version: str, report: Mapping[str, object]) -> str:
         )
     lines += ["", "## Entity counts", "", "| Type | " + " | ".join(stats) + " |"]
     lines.append("|---|" + "---:|" * len(stats))
-    for t in EntityType:
+    types = report_types(k for s in stats.values() for k in s["spans_by_type"])
+    for t in types:
         row = " | ".join(
-            f"{s['spans_by_type'][t.value]} ({s['share_by_type'][t.value]:.1%})"
+            f"{s['spans_by_type'].get(t.value, 0)} ({s['share_by_type'].get(t.value, 0.0):.1%})"
             for s in stats.values()
         )
         lines.append(f"| {t.value} | {row} |")
@@ -463,7 +465,7 @@ def _markdown(version: str, report: Mapping[str, object]) -> str:
         "| Type | " + " | ".join(overlap) + " |",
         "|---|" + "---:|" * len(overlap),
     ]
-    for t in EntityType:
+    for t in report_types(k for o in overlap.values() for k in o):
         row = " | ".join(
             f"{o[t.value]['share']:.1%} / {o[t.value]['token_share']:.1%}" for o in overlap.values()
         )

@@ -15,7 +15,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from privymed.schema import Document, EntityType
+from privymed.schema import V1_TYPES, Document, EntityType
 
 INSTRUCTIONS = """You are a de-identification system for clinical notes. Find every piece of
 personally identifying information (PII) in the note and return it as JSON.
@@ -62,7 +62,7 @@ RESPONSE_SCHEMA: dict[str, Any] = {
                 "type": "object",
                 "properties": {
                     "text": {"type": "string"},
-                    "type": {"type": "string", "enum": [t.value for t in EntityType]},
+                    "type": {"type": "string", "enum": [t.value for t in V1_TYPES]},
                 },
                 "required": ["text", "type"],
             },
