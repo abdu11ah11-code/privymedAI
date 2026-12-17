@@ -645,3 +645,28 @@ Model alone, no rules: strict micro precision 0.925, recall 0.938, F1 0.931 (95%
 - **GROUP is the weakest type** (recall 0.564): castes such as "Awan" or "Syed" are also surnames, and the dev split uses different word lists from train (pools are partitioned per split).
 - **Not comparable with v1 numbers:** v2 dev has 19 types, new document families and held-out word lists; v1 dev F1 (0.984, E-009) is on 9 types.
 - **Limits:** one seed; dev was used to pick the epoch; synthetic data from the same author as the rules and templates.
+
+## E-018 — Hybrid v2 (RoBERTa v2 + `regex_v2` + rule G), v2 / dev (PKLI P3)
+
+- **Date:** 2026-12-17. **Dev only;** eval-v2 not opened. Commit `b1c1adf`.
+- **Command:** `uv run --no-sync privymed-eval --system hybrid --manifest data/manifests/v2.json --split dev --param checkpoint=models/roberta_v2_s7 --param v2=1 --report-dir reports/eval/v2` (`reports/eval/v2/hybrid_v2_dev_roberta_v2_s7_v21.json`).
+- **What:** the v1 hybrid rules A to F, with the v2 rules (`regex_v2`), rules B and C extended to GOV_ID, FINANCIAL, VEHICLE, WEB, DEVICE_ID and AGE, and new rule G (a model span overlapped by a differently labelled regex span of those types takes the regex span). Rule G was designed from the E-017 dev confusions (NICOP and B-form called CNIC); its effect is measured on the same dev set, so it is optimistic.
+
+### Results (v2 dev, 900 documents, 163,495 gold identifier characters)
+
+Strict micro F1 **0.965** (precision 0.965, recall 0.965; 95% CI 0.961 to 0.969), macro F1 0.950; **298 gold characters missed (0.18%)**, against 375 for the model alone (E-017) and 22,237 for the rules alone (E-016).
+
+| Type | F1 model (E-017) | F1 hybrid v2 | | Type | F1 model | F1 hybrid v2 |
+|---|---|---|---|---|---|---|
+| PATIENT | 0.950 | 0.955 | | AGE | 0.972 | 0.970 |
+| STAFF | 0.977 | 0.981 | | GOV_ID | 0.419 | 0.929 |
+| DATE | 1.000 | 1.000 | | FINANCIAL | 0.730 | 0.994 |
+| PHONE | 0.970 | 1.000 | | VEHICLE | 0.977 | 1.000 |
+| EMAIL | 0.728 | 1.000 | | WEB | 0.943 | 1.000 |
+| CNIC | 0.924 | 0.998 | | DEVICE_ID | 0.848 | 0.977 |
+| ID | 0.850 | 0.975 | | LOCATION | 0.910 | 0.921 |
+| ADDRESS | 0.985 | 0.985 | | OCCUPATION | 0.781 | 0.789 |
+| HOSPITAL | 0.992 | 0.992 | | EMPLOYER | 0.931 | 0.950 |
+| | | | | GROUP | 0.629 | 0.643 |
+
+- The rules fix the number types; what remains is in the types only the model can find: GROUP (0.643), OCCUPATION (0.789; not redacted by default), LOCATION (0.921). These decide the bake-off.
