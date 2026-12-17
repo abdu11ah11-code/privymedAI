@@ -38,6 +38,7 @@ from privymed.data_generation.entities import (
     Person,
     Value,
 )
+from privymed.data_generation.entities_v2 import SLOT_KINDS
 from privymed.data_generation.noise import CLEAN, NoiseApplier, NoiseProfile, choose_profile
 from privymed.schema import Document, EntityType, Span
 
@@ -238,10 +239,20 @@ class NoteContext:
             return self._cached(slot, self.f.record_id)
         if head.startswith("hospital"):
             return self._cached(slot, lambda: self._hospital_attr(attr))
+        v2_kind = head.rstrip("0123456789")
+        if v2_kind in SLOT_KINDS:  # v2 entity slots ({passport}, {village2}, ...)
+            if self.f.v2 is None:
+                raise ValueError(f"slot {slot!r} needs the v2 schema")
+            if modifier is not None:
+                raise ValueError(f"v2 slot {slot!r} does not take a modifier")
+            return self._cached(slot, lambda: self.f.v2_value(v2_kind))
         if modifier is not None:
             raise ValueError(f"filler slot {slot!r} does not take a modifier")
         # Numbered fillers ({medication2}, {time3}) are independent draws of the same kind.
         base = head.rstrip("0123456789")
+        if self.f.v2 is not None and base in ("age", "city"):
+            # v2 annotates ages (number only) and lone city mentions; v1 leaves them as text.
+            return self._cached(slot, lambda: self._v2_filler_entity(slot))
         self._filler_keys.add(slot)
         return self._cached(slot, lambda: self._filler(base, attr))
 
@@ -281,11 +292,18 @@ class NoteContext:
                 return self.f.email(None)
         raise ValueError(f"unknown hospital attribute {attr!r}")
 
+    def _v2_filler_entity(self, slot: str) -> Value:
+        if slot == "age":  # the patient's age
+            return Value(str(self.age()), EntityType.AGE, "years")
+        if slot.startswith("age"):  # {age2}: someone else (a donor, a relative)
+            return Value(str(self.rng.randint(18, 65)), EntityType.AGE, "years")
+        return Value(self.rng.choice(pools.PK_CITIES)[0], EntityType.LOCATION, "city")
+
     def _filler(self, head: str, attr: str) -> str:
         rng = self.rng
         match head:
             case "age":
-                return str(self.age())
+                return str(self.age())  # v2: an AGE entity (see resolve)
             case "sex":
                 return "male" if self.person("patient").gender == "m" else "female"
             case "sex_short":

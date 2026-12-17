@@ -1,0 +1,16 @@
+# Synthetic dataset v2 (PKLI upgrade P2): the 19-type schema of docs/CATEGORIES_V2.md.
+# Changing ANY value requires a new version name: data/manifests/v2.json freezes the file
+# hashes. test_id here is the NEW held-out evaluation set eval-v2 (not the spent v1 test set):
+# frozen before any v2 model is trained, run once at the end of the P3 bake-off.
+version: v2
+seed: 4242
+split_seed: 7            # as v1: v1 families keep their v1 split; pools partitioned the same way
+pk_ratio: 0.6
+sizes:
+  train: 6000
+  dev: 900
+  test_id: 1500
+bundle_ratio: 0.3
+bundle_parts: [2, 3]
+schema_version: v2
+min_type_share: 0.004    # 19 types: DEVICE_ID and EMPLOYER are rare by nature
