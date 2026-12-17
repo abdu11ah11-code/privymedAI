@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+PKLI upgrade P0 and P1, merged into `main` on 2026-12-17 (launch plan section "PKLI upgrade"). Detection model v1.2 unchanged.
+
 ### Added
 - **`privymed-batch`** (PKLI plan, Phase 1): streams JSONL, CSV or Excel in and out in chunks with constant memory, CPU worker processes, a checkpoint so a stopped job resumes where it stopped, and a counts-only report. CSV columns follow a per-column policy: auto-detected (identifier columns such as name, CNIC, phone, MRN and dates are redacted whole without the model; free-text columns go to the hybrid; the rest are kept) or set in a YAML file.
 - **Pseudonym mode** (`--mode pseudonym`): keyed HMAC-SHA256 codes such as `[PATIENT_7f3a9c1e04b2d861]`; the same value gets the same code across rows, files and workers. The key comes from `PRIVYMED_PSEUDONYM_KEY` or `--key-file` and is never written to outputs, reports or logs.
