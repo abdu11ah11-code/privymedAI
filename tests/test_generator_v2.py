@@ -103,3 +103,11 @@ def test_v2_pools_are_disjoint_across_splits() -> None:
 def test_v2_slot_needs_the_v2_schema() -> None:
     with pytest.raises(ValueError, match="v2 schema"):
         generate_document(FAMILIES_V2[0], EntityFactory(0), 0, 0, noise=CLEAN)
+
+
+def test_glued_ages_cover_the_whole_token() -> None:
+    family = next(f for f in FAMILIES if f.family_id == "dis_terse")  # "{age}{sex_short}"
+    factory = EntityFactory(0, v2=V2Pools.full())
+    docs = [generate_document(family, factory, 0, i, noise=CLEAN) for i in range(20)]
+    ages = [d.span_text(s) for d in docs for s in d.spans if s.label is EntityType.AGE]
+    assert ages and all(a[-1] in "MF" and a[:-1].isdigit() for a in ages)

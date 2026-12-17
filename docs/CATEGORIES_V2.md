@@ -37,7 +37,7 @@ The kinds of identifier were drafted from the list of identifier kinds in US HIP
 ### AGE
 - **Definition:** a person's age, in years, months or days, in any form: `72 years`, `72-year-old`, `72 y/o`, `72Y`, `aged 91`, `age: 91`, `3 months old` (infant), `baba ji 95 saal ke` (Roman Urdu).
 - **Exclude:** durations that are not an age (`for 3 years`, `3 years ago`), gestational age, dose and lab numbers, "adult", "elderly".
-- **Boundary:** the number only (`72` in `72-year-old`, `72 y/o`, `Age/Sex: 72/M`); the unit is context, as a field label is for ID. One rule for every format keeps the boundary consistent.
+- **Boundary:** the number (`72` in `72-year-old`, `72 y/o`, `Age/Sex: 72/M`); the unit is context, as a field label is for ID. Exception: letters glued to the number (`72M`, `45y`) are one token and stay inside the span.
 - **Policy (owner decision 2026-12-17):** off by default, because researchers need ages. Every age is still annotated and detected, so an institute can switch AGE on. Recommendation, not implemented: very high ages (over 89) are rare and so more identifying than other ages; a later option could hide only those (the US HIPAA Safe Harbor list uses the same cut-off; no compliance claim).
 - **Rules:** numeric patterns after cues (`age`, `aged`, `y/o`, `years old`, `saal`) are rule-detectable; ages in free narrative need the model.
 
