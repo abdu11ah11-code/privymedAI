@@ -54,18 +54,39 @@ class WindowedTokenClassifier(ABC):
         stride: int = 64,
         batch_size: int = 32,
         source: str = "transformer",
+        max_batch_tokens: int | None = None,
     ) -> None:
         self.tokenizer = tokenizer
         self.max_length = max_length
         self.stride = stride
         self.batch_size = batch_size
         self.source = source
+        # Optional cap on padded tokens per model call (windows x longest window), so a batch
+        # of long windows is cut smaller than ``batch_size`` (PKLI Phase 1). None: no cap.
+        self.max_batch_tokens = max_batch_tokens
 
     @abstractmethod
     def _scores(
         self, input_ids: np.ndarray, attention_mask: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
         """Per-token (max softmax probability, argmax label id), both shaped [batch, seq]."""
+
+    def _batches(self, by_length: list[int], lengths: list[int]) -> list[list[int]]:
+        """Cut windows (sorted by length) into batches of at most ``batch_size`` windows and,
+        if set, at most ``max_batch_tokens`` padded tokens (a lone window always fits)."""
+        batches: list[list[int]] = []
+        cur: list[int] = []
+        for i in by_length:  # ascending length: the newest window is the longest
+            too_many = len(cur) == self.batch_size
+            budget = self.max_batch_tokens
+            too_big = bool(cur) and budget is not None and (len(cur) + 1) * lengths[i] > budget
+            if too_many or too_big:
+                batches.append(cur)
+                cur = []
+            cur.append(i)
+        if cur:
+            batches.append(cur)
+        return batches
 
     def predict(self, texts: Sequence[str]) -> list[list[Span]]:
         enc = self.tokenizer(
@@ -77,10 +98,13 @@ class WindowedTokenClassifier(ABC):
             return_offsets_mapping=True,
         )
         owners: list[int] = list(enc["overflow_to_sample_mapping"])
-        per_doc: list[list[list[TokenPrediction]]] = [[] for _ in texts]
         n = len(owners)
-        for b in range(0, n, self.batch_size):
-            idx = list(range(b, min(n, b + self.batch_size)))
+        # Length bucketing (PKLI Phase 1): batch windows of similar token length, so a batch
+        # is padded to little more than its own length. Windows are put back in their
+        # original order before merging, so the output does not depend on the bucketing.
+        by_length = sorted(range(n), key=lambda i: len(enc["input_ids"][i]))
+        windows: list[list[TokenPrediction]] = [[] for _ in range(n)]
+        for idx in self._batches(by_length, [len(ids) for ids in enc["input_ids"]]):
             batch = self.tokenizer.pad(
                 {"input_ids": [enc["input_ids"][i] for i in idx],
                  "attention_mask": [enc["attention_mask"][i] for i in idx]},
@@ -93,7 +117,7 @@ class WindowedTokenClassifier(ABC):
                 doc = owners[i]
                 offsets = clean_offsets(texts[doc], [tuple(o) for o in enc["offset_mapping"][i]])
                 length = len(offsets)
-                window = [
+                windows[i] = [
                     TokenPrediction(
                         offset=off,
                         label_id=int(label_ids[row, t]),
@@ -103,10 +127,12 @@ class WindowedTokenClassifier(ABC):
                     for t, off in enumerate(offsets)
                     if off[0] != off[1]
                 ]
-                per_doc[doc].append(window)
+        per_doc: list[list[list[TokenPrediction]]] = [[] for _ in texts]
+        for i in range(n):
+            per_doc[owners[i]].append(windows[i])
         out = []
-        for text, windows in zip(texts, per_doc, strict=True):
-            merged = merge_windows(windows)
+        for text, doc_windows in zip(texts, per_doc, strict=True):
+            merged = merge_windows(doc_windows)
             out.append(
                 labels_to_spans(
                     [m.offset for m in merged],

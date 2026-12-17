@@ -1,0 +1,144 @@
+"""Per-column policy for tables in ``privymed-batch`` (PKLI plan, Phase 1).
+
+Each column gets one action:
+
+* ``text``: free text, sent to the detector (the model and rules);
+* ``cell:<LABEL>``: an identifier column (name, CNIC, phone, MRN, date...): the whole
+  non-empty cell is redacted as that label, without the model;
+* ``keep``: copied unchanged (numbers, codes, flags).
+
+``auto`` decides from the first rows and the header: a column whose sampled cells average at
+least ``TEXT_MIN_WORDS`` words is ``text``; otherwise a header word from ``HEADER_LABELS`` (or
+any header word containing "name") means ``cell``; otherwise a column with any word in its
+sampled cells is ``text`` (fail safe: checked by the detector, not copied); only columns of
+numbers, dates, one-letter flags and short codes are ``keep``. Auto-detection is a
+heuristic and can be wrong: check the policy written to the job report, and override it
+with a YAML file::
+
+    columns:
+      patient_name: cell:PATIENT
+      clinical_note: text
+      ward_code: keep
+    default: keep          # optional: action for columns not listed (else auto)
+
+Column names appear in the report; cell values never do.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from pathlib import Path
+
+import yaml
+
+from privymed.schema import EntityType, Span
+
+TEXT_MIN_WORDS = 5
+SAMPLE_ROWS = 200
+ID_WORDS = {"id", "no", "num", "number"}
+_WORD = re.compile(r"[^\W\d_]{2}")  # two letters in a row, any script
+# Header words (lower case, split on non-letters) that mark an identifier column.
+HEADER_LABELS: dict[str, EntityType] = {
+    "name": EntityType.PATIENT, "patient": EntityType.PATIENT, "surname": EntityType.PATIENT,
+    "firstname": EntityType.PATIENT, "lastname": EntityType.PATIENT,
+    "father": EntityType.PATIENT, "guardian": EntityType.PATIENT, "kin": EntityType.PATIENT,
+    "doctor": EntityType.STAFF, "physician": EntityType.STAFF, "consultant": EntityType.STAFF,
+    "nurse": EntityType.STAFF, "surgeon": EntityType.STAFF,
+    "cnic": EntityType.CNIC, "nic": EntityType.CNIC,
+    "phone": EntityType.PHONE, "mobile": EntityType.PHONE, "cell": EntityType.PHONE,
+    "contact": EntityType.PHONE, "tel": EntityType.PHONE,
+    "email": EntityType.EMAIL,
+    "mrn": EntityType.ID, "passport": EntityType.ID,
+    "address": EntityType.ADDRESS, "street": EntityType.ADDRESS, "city": EntityType.ADDRESS,
+    "location": EntityType.ADDRESS, "village": EntityType.ADDRESS, "chak": EntityType.ADDRESS,
+    "tehsil": EntityType.ADDRESS, "district": EntityType.ADDRESS, "town": EntityType.ADDRESS,
+    "zip": EntityType.ADDRESS, "postcode": EntityType.ADDRESS, "postal": EntityType.ADDRESS,
+    "mother": EntityType.PATIENT, "husband": EntityType.PATIENT, "wife": EntityType.PATIENT,
+    "spouse": EntityType.PATIENT, "son": EntityType.PATIENT, "daughter": EntityType.PATIENT,
+    "relative": EntityType.PATIENT, "donor": EntityType.PATIENT,
+    "nicop": EntityType.CNIC, "bform": EntityType.CNIC, "ssn": EntityType.ID,
+    "dob": EntityType.DATE, "birth": EntityType.DATE, "date": EntityType.DATE,
+    "admitted": EntityType.DATE, "discharged": EntityType.DATE,
+    "hospital": EntityType.HOSPITAL, "clinic": EntityType.HOSPITAL,
+}  # fmt: skip
+
+
+def parse_action(action: str) -> str:
+    if action in ("text", "keep"):
+        return action
+    if action.startswith("cell:") and action[5:] in EntityType.__members__:
+        return action
+    raise SystemExit(f"unknown column action {action!r}: use text, keep or cell:<LABEL>")
+
+
+def header_label(name: str) -> EntityType | None:
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", name)  # "PatientName" -> "Patient Name"
+    words = [w for w in re.split(r"[^a-z]+", spaced.lower()) if w]
+    for w in words:
+        if w in HEADER_LABELS:
+            label = HEADER_LABELS[w]
+            # "patient_id", "doctor no": a record number about a person, not a name
+            if label in (EntityType.PATIENT, EntityType.STAFF) and ID_WORDS & set(words):
+                return EntityType.ID
+            return label
+    if any("name" in w for w in words):  # "fullname", "patientname", "nameoffather"
+        return EntityType.PATIENT
+    return None
+
+
+def auto_action(name: str, sample: Sequence[str]) -> str:
+    # Long cells are free text whatever the header says ("nurse_comment" is not a name).
+    filled = [v for v in sample if v.strip()]
+    if filled and sum(len(v.split()) for v in filled) / len(filled) >= TEXT_MIN_WORDS:
+        return "text"
+    label = header_label(name)
+    if label is not None:
+        return f"cell:{label.value}"
+    # Fail safe: any sampled cell with a word (two letters in a row) goes to the detector, so
+    # an unknown column of names or remarks is checked, not copied. Only columns of numbers,
+    # dates, one-letter flags and short codes ("C12.3") are kept.
+    if any(_WORD.search(v) for v in filled):
+        return "text"
+    return "keep"
+
+
+def decide(
+    names: Sequence[str],
+    sample_rows: Sequence[Sequence[str]],
+    text_columns: Sequence[str] | None = None,
+    policy_file: str | None = None,
+) -> dict[str, str]:
+    """Action per column. ``text_columns`` (``--columns``): those are text, the rest keep."""
+    if text_columns is not None:
+        missing = [c for c in text_columns if c not in names]
+        if missing:
+            raise SystemExit(f"columns not in the CSV header: {missing}")
+        return {n: "text" if n in text_columns else "keep" for n in names}
+    listed: dict[str, str] = {}
+    default: str | None = None
+    if policy_file:
+        data = yaml.safe_load(Path(policy_file).read_text(encoding="utf-8")) or {}
+        listed = {str(k): parse_action(str(v)) for k, v in (data.get("columns") or {}).items()}
+        unknown = [c for c in listed if c not in names]
+        if unknown:
+            raise SystemExit(f"policy names columns not in the CSV header: {unknown}")
+        default = parse_action(str(data["default"])) if data.get("default") else None
+    out = {}
+    for i, name in enumerate(names):
+        if name in listed:
+            out[name] = listed[name]
+        elif default is not None:
+            out[name] = default
+        else:
+            out[name] = auto_action(name, [r[i] for r in sample_rows if i < len(r)])
+    return out
+
+
+def cell_span(value: str, label: EntityType) -> list[Span]:
+    """The whole cell, without surrounding whitespace, as one span (none if blank)."""
+    stripped = value.strip()
+    if not stripped:
+        return []
+    start = value.index(stripped)
+    return [Span(start=start, end=start + len(stripped), label=label, source="column")]

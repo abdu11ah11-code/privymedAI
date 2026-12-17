@@ -1,0 +1,13 @@
+{
+  "split": "dev",
+  "documents": 600,
+  "spans_cpu": 6853,
+  "spans_batched": 6853,
+  "documents_differing": 0,
+  "spans_only_batched": 0,
+  "spans_only_cpu": 0,
+  "batched": "CPUExecutionProvider, batch 32, length-bucketed, one call for all documents",
+  "max_batch_tokens": 1024,
+  "cpu": "CPUExecutionProvider, one note per call",
+  "python": "3.12.10"
+}

@@ -2,7 +2,7 @@
 
 Source: "PrivyMed: Market Readiness and Launch Plan", 2026-12-06. This file is binding for coding work in this repository.
 
-**Goal (owner decision 2026-12-06): PrivyMed becomes a business.** Current phase: **2 (research release)**. Gate 1 passed 2026-12-06.
+**Goal (owner decision 2026-12-06): PrivyMed becomes a business.** Current phase: **2 (research release)**. Gate 1 passed 2026-12-06. The **PKLI upgrade** phase (below) runs alongside Phase 2: unlocked by the owner on 2026-12-16.
 
 ## Rules
 
@@ -44,13 +44,23 @@ Source: "PrivyMed: Market Readiness and Launch Plan", 2026-12-06. This file is b
 
 **Gate 2 (owner marks):** one pilot agreement signed. [ ] passed
 
+## PKLI upgrade (unlocked by the owner 2026-12-16; runs alongside Phase 2)
+
+Source: "PrivyMed upgrade plan for PKLI", 2026-12-16 (https://claude.ai/artifact/YZeKVCjEQzejSwSm6PmPXR), approved by the owner the same day. PKLI asked for more categories, millions of records and wide tables, a stronger model, and a reliable live demo. Rules 1 to 6 above apply: synthetic data only, test sets spent, no compliance claims, show the diff before committing to `main`. It covers parts of Phase 3 tasks 3.2, 3.4 and 3.5: those parts are marked "covered by PKLI P1" there, and the Phase 3 boxes stay open until their remaining parts and Gate 2 are done.
+
+- [x] P0 Demo reliability and a scale benchmark of today's system: `scripts/demo_preflight.py`, `docs/pilot/DEMO_DAY_CHECKLIST.md`, `scripts/benchmark_scale.py`, `docs/SCALE_BENCHMARK.md` (branch `phase0-demo-reliability`, commit `dceb3ab`)
+- [ ] P1 Bulk engine on branch `phase1-scale`: length-bucketed batching with an optional token cap (dev parity 0 of 600 notes differ, CPU and CUDA); `privymed-batch` for JSONL, CSV and Excel (streaming, workers, resume with settings check, counts-only report); optional GPU (`--device cuda`, separate environment); fail-safe column-aware tables; keyed consistent pseudonyms; `docs/BATCH.md`; 1,000,000 synthetic CSV rows measured in 3 h 03 min on the laptop GPU (`reports/eval/scale/phase1_1m_run.json`); independent review done and its findings fixed. Open: the owner's approval and the merge into `main`
+- [ ] P2 More categories: draft the extended category list (PKLI gives the final one), extend the schema, synthetic generator, annotation guide and evaluator
+- [ ] P3 Model bake-off on dev and a new evaluation set: our DeBERTa-v3, OpenMed PII, mmBERT, OpenAI Privacy Filter, GLiNER as a pre-labelling helper; pick model v2.0 by missed identifier characters per category, then false redactions, speed and memory
+- [ ] P4 Validation on PKLI's approved held-out notes (after their approval, on their premises; same as 3.8), then the live demo at PKLI (OWNER)
+
 ## Phase 3: Paid pilot (target Mar to Jun 2027)
 
 - [ ] 3.1 On-premises package: one-command install (Docker), offline operation, update package, admin guide. Measure speed and memory on the pilot server with `scripts/benchmark_cpu.py` (replaces the laptop number from 2.3)
-- [ ] 3.2 Batch processing: many documents per job, progress, retry, per-job report (counts only)
+- [ ] 3.2 Batch processing: many documents per job, progress, retry, per-job report (counts only). Covered by PKLI P1 (`privymed-batch`); open here: running it on the pilot server
 - [ ] 3.3 Review workflow for batches: in-session review and correction already exists (plan 004); add a review queue, reviewer sign-off and a release certificate (model version, policy, reviewer, counts, date)
-- [ ] 3.4 Consistent surrogates per patient across a job, and date shifting that keeps intervals
-- [ ] 3.5 Input formats needed by the pilot hospital (decide with the owner: PDF, DOCX, CSV, HL7/FHIR, OCR)
+- [ ] 3.4 Consistent surrogates per patient across a job, and date shifting that keeps intervals. Consistent keyed codes covered by PKLI P1 (`--mode pseudonym`); open: consistent realistic surrogates and date shifting
+- [ ] 3.5 Input formats needed by the pilot hospital (decide with the owner: PDF, DOCX, CSV, HL7/FHIR, OCR). CSV and JSONL covered by PKLI P1; open: the others
 - [ ] 3.6 Encryption at rest for stored files, backups with a tested restore, malware scanning for uploads
 - [ ] 3.7 OWNER: external penetration test; agent fixes its findings
 - [ ] 3.8 Validation on the hospital's real notes, on their premises, under the agreement, with human annotators; validation report. This is the new evaluation set for any accuracy claim after v1.0. Re-compare the RoBERTa and DeBERTa hybrids on the held-out notes (decision 2.5)
