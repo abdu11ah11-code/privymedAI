@@ -49,7 +49,9 @@ from privymed.data_generation.engine import (
     generate_document,
 )
 from privymed.data_generation.entities import EntityFactory
+from privymed.data_generation.entities_v2 import FULL_POOLS, POOL_NAMES, V2Pools
 from privymed.data_generation.families import FAMILIES
+from privymed.data_generation.families_v2 import FAMILIES_V2
 from privymed.data_generation.noise import CLEAN
 from privymed.io import write_documents
 from privymed.logging_utils import get_logger, setup_logging
@@ -88,6 +90,10 @@ class DataConfig(BaseModel):
     entity_free_ratio: float = Field(default=0.06, ge=0.0, le=1.0)
     output_dir: Path = Path("data/synthetic")
     manifest_dir: Path = Path("data/manifests")
+    # PKLI P2: "v2" adds the v2 families, annotates ages and lone cities, and draws the v2
+    # pools per split. With 19 types some are rare, so the per-split share floor is lower.
+    schema_version: Literal["v1", "v2"] = "v1"
+    min_type_share: float = Field(default=0.025, gt=0.0, lt=1.0)
 
     @model_validator(mode="after")
     def _check_parts(self) -> DataConfig:
@@ -103,9 +109,13 @@ def load_data_config(path: Path) -> DataConfig:
 
 
 # ============================================================================ split assignment
-def _entity_counts(family: TemplateFamily) -> Counter[EntityType]:
+def families_for(schema: str) -> tuple[TemplateFamily, ...]:
+    return FAMILIES + FAMILIES_V2 if schema == "v2" else FAMILIES
+
+
+def _entity_counts(family: TemplateFamily, schema: str = "v1") -> Counter[EntityType]:
     """Per-type span counts over a fixed sample of renders (used for split constraints)."""
-    factory = EntityFactory(0)
+    factory = EntityFactory(0, v2=V2Pools.full() if schema == "v2" else None)
     return Counter(
         s.label
         for i in range(_COVERAGE_RENDERS)
@@ -152,20 +162,28 @@ def _draw(families: Sequence[TemplateFamily], rng: random.Random) -> dict[str, S
 
 
 def assign_splits(
-    families: Sequence[TemplateFamily], split_seed: int
+    families: Sequence[TemplateFamily],
+    split_seed: int,
+    schema: str = "v1",
+    min_share: float = MIN_TYPE_SHARE,
 ) -> tuple[dict[str, SplitName], int]:
     """Return ``(family_id -> split, attempts)`` satisfying the coverage constraints."""
-    counts = {f.family_id: _entity_counts(f) for f in families}
+    counts = {f.family_id: _entity_counts(f, schema) for f in families}
     doc_types = {f.doc_type for f in families if not f.entity_free}
+    # v2: the v1 families keep their v1 split (so no v1 rule was developed on a family that
+    # is now held out); only the v2 families are drawn.
+    fixed = assign_splits(FAMILIES, split_seed)[0] if schema == "v2" else {}
+    drawn = [f for f in families if f.family_id not in fixed]
+    key = "split_v2" if schema == "v2" else "split"
     for attempt in range(1, _MAX_SPLIT_ATTEMPTS + 1):
-        rng = random.Random(derive_seed(split_seed, "split", attempt))
-        assignment = _draw(families, rng)
+        rng = random.Random(derive_seed(split_seed, key, attempt))
+        assignment = {**fixed, **_draw(drawn, rng)}
         ok = True
         for split in SPLITS:
             members = [f for f in families if assignment[f.family_id] == split]
             # Every type present with a usable share, so dev can tune and test can measure
             # every type (review finding M2-4: dev ID was 3.0% vs test 15.0%).
-            if min(_split_shares(members, counts).values()) < MIN_TYPE_SHARE:
+            if min(_split_shares(members, counts).values()) < min_share:
                 ok = False
         train_types = {f.doc_type for f in families if assignment[f.family_id] == "train"}
         if ok and doc_types <= train_types:
@@ -206,6 +224,15 @@ def _is_name_word_negative(sentence: str) -> bool:
     return first in names
 
 
+def split_v2_pools(split_seed: int) -> dict[SplitName, V2Pools]:
+    """Per-split v2 closed pools (villages, castes, occupations ...), partitioned like
+    hospital names so held-out values were never seen in train."""
+    parts = {
+        name: partition_pool(FULL_POOLS[name], split_seed, f"v2:{name}") for name in POOL_NAMES
+    }
+    return {split: V2Pools({n: parts[n][split] for n in POOL_NAMES}) for split in SPLITS}
+
+
 def split_pools(split_seed: int) -> dict[SplitName, dict[str, tuple[str, ...]]]:
     """Per-split hospital-name cores and narrative sentences.
 
@@ -243,6 +270,7 @@ def generate_split(
         pk_ratio=cfg.pk_ratio,
         hospital_cores=split_pool["hospital_cores"],
         narrative=split_pool["narrative"],
+        v2=split_v2_pools(cfg.split_seed)[split] if cfg.schema_version == "v2" else None,
     )
     ordered = sorted(families, key=lambda f: f.family_id)
     pii = [f for f in ordered if not f.entity_free]
@@ -317,12 +345,15 @@ def build_dataset(
         )
     out_dir = root / cfg.output_dir / cfg.version
     manifest_path = root / cfg.manifest_dir / f"{cfg.version}.json"
-    assignment, attempts = assign_splits(FAMILIES, cfg.split_seed)
+    families = families_for(cfg.schema_version)
+    assignment, attempts = assign_splits(
+        families, cfg.split_seed, cfg.schema_version, cfg.min_type_share
+    )
     log.info("split assignment found after %d attempt(s)", attempts)
 
     files: dict[str, dict[str, object]] = {}
     for split in SPLITS:
-        members = [f for f in FAMILIES if assignment[f.family_id] == split]
+        members = [f for f in families if assignment[f.family_id] == split]
         path = out_dir / f"{split}.jsonl"
         docs = list(generate_split(split, members, getattr(cfg.sizes, split), cfg))
         write_documents(path, docs)

@@ -22,7 +22,8 @@ from typing import Literal
 
 from faker import Faker
 
-from privymed.data_generation import pools
+from privymed.data_generation import entities_v2, pools
+from privymed.data_generation.entities_v2 import V2Pools
 from privymed.schema import EntityType
 
 AMBIGUOUS_NAME_RATE = 0.05
@@ -80,6 +81,7 @@ class EntityFactory:
         pk_ratio: float = 0.6,
         hospital_cores: Sequence[str] | None = None,
         narrative: Sequence[str] | None = None,
+        v2: V2Pools | None = None,
     ) -> None:
         """``hospital_cores`` / ``narrative`` restrict pools per split (prevents memorisation
         of hospital names and negative sentences across train/test); default: full pools."""
@@ -89,6 +91,7 @@ class EntityFactory:
         self.pk_ratio = pk_ratio
         self.hospital_cores = tuple(hospital_cores or pools.HOSPITAL_CORES)
         self.narrative = tuple(narrative or pools.NARRATIVE)
+        self.v2 = v2  # v2 schema (PKLI P2): None = v1 (ages and lone cities not annotated)
         if len(self.narrative) < 4:
             raise ValueError("narrative pool needs at least 4 sentences")
         self._fakers: dict[str, Faker] = {loc: Faker(loc) for loc in pools.INTL_LOCALES}
@@ -316,6 +319,11 @@ class EntityFactory:
             )
         )
         return Value(f"{local}@{domain}", EntityType.EMAIL, f"{fmt}_name")
+
+    # ------------------------------------------------------------------ v2 types
+    def v2_value(self, kind: str) -> Value:
+        """A value of a v2 slot kind (``entities_v2.SLOT_KINDS``)."""
+        return entities_v2.make(self, kind, Value)
 
     # ------------------------------------------------------------------ address
     def address(self) -> Value:
