@@ -69,6 +69,8 @@ if TYPE_CHECKING:
 
 E = EntityType
 STRUCTURED = frozenset({E.EMAIL, E.PHONE, E.CNIC, E.ID, E.DATE})
+# Rule G (v2 schema, PKLI P3): types whose rules are near-exact on v2 dev (E-016).
+STRUCTURED_V2 = STRUCTURED | {E.GOV_ID, E.FINANCIAL, E.VEHICLE, E.WEB, E.DEVICE_ID, E.AGE}
 NAMES = frozenset({E.PATIENT, E.STAFF})
 MIN_NAME_LETTERS = 2
 
@@ -164,6 +166,14 @@ def _containing_regex_span(model_span: Span, regex: Sequence[Span]) -> Span | No
     return min(containing, key=lambda r: (r.end - r.start, r.start), default=None)
 
 
+def _relabel(model_span: Span, regex: Sequence[Span]) -> Span:
+    """Rule G: a differently labelled v2-structured regex span over a model span wins."""
+    for r in regex:
+        if r.label in STRUCTURED_V2 and r.label is not model_span.label and r.overlaps(model_span):
+            return r.model_copy(update={"score": model_span.score, "source": "hybrid:relabel"})
+    return model_span
+
+
 def fuse(
     text: str,
     model: Sequence[Span],
@@ -174,19 +184,29 @@ def fuse(
     word_snap: bool = True,
     code_filter: bool = True,
     punct_merge: bool = True,
+    v2: bool = False,
 ) -> list[Span]:
     """Combine model and regex spans for one document (pure function, easy to test).
 
     Rules D and E (model v1.1) and F (model v1.2) default on; v1.0 (Milestone 8) is
     ``word_snap=False, code_filter=False, punct_merge=False``.
+
+    ``v2`` (PKLI P3, 19-type schema; ``regex`` should come from ``regex_v2``): rules B and C
+    cover ``STRUCTURED_V2``, and rule G relabels: a model span overlapped by a regex span of a
+    ``STRUCTURED_V2`` type with a *different* label is replaced by the regex span (E-017: the
+    model calls NICOP and B-form numbers CNIC, and IBANs and passports other types; the cue
+    rules are near-exact there on dev, E-016).
     """
+    structured = STRUCTURED_V2 if v2 else STRUCTURED
     if word_snap:
         model = [snap_to_words(text, m) for m in model]
+    if v2:
+        model = [_relabel(m, regex) for m in model]
     out: list[Span] = []
     for m in model:
         if name_filter and _implausible_standalone_name(text, m, model):
             continue
-        if regex_snap and m.label in STRUCTURED:
+        if regex_snap and m.label in structured:
             match = _containing_regex_span(m, regex)
             if match is not None:
                 out.append(
@@ -196,7 +216,7 @@ def fuse(
         out.append(m.model_copy(update={"source": "hybrid:model"}))
     if regex_add:
         for r in regex:
-            if r.label in STRUCTURED and not any(r.overlaps(o) for o in out):
+            if r.label in structured and not any(r.overlaps(o) for o in out):
                 out.append(r.model_copy(update={"source": "hybrid:regex_add"}))
     # Snapping can make two model spans collapse onto one regex span: keep each range once,
     # and resolve any remaining overlap in favour of the longer span.
@@ -240,6 +260,7 @@ class HybridDetector(Detector):
         backend: str = "torch",
         threads: int | None = None,
         model: TransformerDetector | OnnxDetector | None = None,
+        v2: bool = False,
     ) -> None:
         if backend not in BACKENDS:
             raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
@@ -261,7 +282,12 @@ class HybridDetector(Detector):
         else:
             self.model = TransformerDetector(ckpt, batch_size=batch_size)
         self.batch_size = batch_size
-        self.regex = RegexDetector()
+        if v2:  # PKLI P3: 19-type rules (regex_v2) and rule G
+            from privymed.detectors.regex_v2 import RegexV2Detector
+
+            self.regex: RegexDetector = RegexV2Detector()
+        else:
+            self.regex = RegexDetector()
         self.rules = {
             "name_filter": name_filter,
             "regex_snap": regex_snap,
@@ -270,6 +296,8 @@ class HybridDetector(Detector):
             "code_filter": code_filter,
             "punct_merge": punct_merge,
         }
+        if v2:  # only then, so v1 configs and reports keep their exact shape
+            self.rules["v2"] = True
 
     def _detect(self, text: str) -> list[Span]:
         return self._fuse_one(text, self.model.detect(text))
