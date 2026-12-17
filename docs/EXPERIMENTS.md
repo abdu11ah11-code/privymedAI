@@ -591,3 +591,29 @@ Exact per-run values are in the report. The LLM had 0 parse failures (test-ID 68
 
 - Dev was seen during development. The gain checks that the rule does no harm on dev; it is not an unbiased estimate.
 - A real text could hold two different identifiers of one type joined by these characters, such as a date range written "03/2024-04/2024". Rule F would join them into one span. Both are still redacted, but they count as one entity. Train and dev contain no such case.
+
+## E-016 — Rules for the v2 types (`regex_v2`), dataset v2 / dev (PKLI P2)
+
+- **Date:** 2026-12-17. **Dev only.** The held-out eval-v2 set (`data/manifests/v2.json`, frozen at `649ea7a`) was not opened; it is run once at the end of the P3 bake-off.
+- **Commit:** `adae9d6`. Command: `uv run --no-sync privymed-eval --system regex_v2 --manifest data/manifests/v2.json --split dev --report-dir reports/eval/v2` (`reports/eval/v2/regex_v2_v2_dev.json`).
+- **What:** `src/privymed/detectors/regex_v2.py` = the v1 rules plus shape rules (URL, IP, IBAN, card, plate) and cue rules (GOV_ID, accounts and wallets, device serials, ages, LOCATION, GROUP, OCCUPATION, EMPLOYER). Cues in `detectors/cues.py`, each tested to occur in v2 train/dev (`tests/test_cues.py`). One dev iteration: upper-case URLs, an IP before a full stop, plate-shaped IDs and dates (`MRN-2017`, `AUG-2020`) and upper-case `AGE:`.
+
+### Results (v2 dev, 900 documents, 11,404 gold spans, 163,495 gold identifier characters)
+
+Strict micro: precision 0.993, recall 0.812, F1 0.893 (95% CI 0.886 to 0.901); 22,237 gold characters missed (13.6%).
+
+| Type | P | R | F1 | | Type | P | R | F1 |
+|---|---|---|---|---|---|---|---|---|
+| PATIENT | 0.963 | 0.642 | 0.771 | | AGE | 0.997 | 0.991 | 0.994 |
+| STAFF | 0.996 | 0.751 | 0.857 | | GOV_ID | 1.000 | 0.986 | 0.993 |
+| DATE | 1.000 | 0.999 | 1.000 | | FINANCIAL | 1.000 | 1.000 | 1.000 |
+| PHONE | 1.000 | 1.000 | 1.000 | | VEHICLE | 1.000 | 0.982 | 0.991 |
+| EMAIL | 1.000 | 1.000 | 1.000 | | WEB | 1.000 | 1.000 | 1.000 |
+| CNIC | 0.996 | 1.000 | 0.998 | | DEVICE_ID | 1.000 | 0.961 | 0.980 |
+| ID | 1.000 | 0.950 | 0.974 | | LOCATION | 1.000 | 0.381 | 0.552 |
+| ADDRESS | 1.000 | 0.994 | 0.997 | | OCCUPATION | 1.000 | 0.320 | 0.484 |
+| HOSPITAL | 0.991 | 0.854 | 0.918 | | EMPLOYER | 1.000 | 0.938 | 0.968 |
+| | | | | | GROUP | 1.000 | 0.530 | 0.693 |
+
+- The structured new types (WEB, FINANCIAL, GOV_ID, VEHICLE, DEVICE_ID, AGE) are well covered by rules on dev. LOCATION, OCCUPATION and GROUP without a cue are mostly missed, as expected: they need the model (E-017).
+- **Limits:** dev was used to write the rules, so these numbers are optimistic; the v2 data comes from the same generator author as the rules (CLAUDE.md rule 3); synthetic only.
