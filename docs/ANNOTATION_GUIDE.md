@@ -30,7 +30,7 @@ Data v2 (`configs/data_v2.yaml`) uses the 19-type schema of `docs/CATEGORIES_V2.
 
 | Type | Include | Exclude | Notes |
 |---|---|---|---|
-| AGE | The number of an age: `72` in `72-year-old`, `72 y/o`, `Age: 72`, `72M` | The unit or label (`years`, `y/o`, `Age:`), durations (`for 3 years`) | Number only, so every age has the same boundary. Not redacted by default (owner decision). |
+| AGE | The number of an age: `72` in `72-year-old`, `72 y/o`, `Age: 72`; with letters glued to it, the whole token (`72M`, `45y`) | A separate unit or label (`years`, `y/o`, `Age:`), durations (`for 3 years`) | The tokenizer cannot split `72M`, so a glued unit is inside the span. Not redacted by default (owner decision). |
 | GOV_ID | Passport, NICOP, B-form, NTN, driving licence numbers | Their labels (`Passport:`, `NTN`) | A 5-7-1 number is CNIC unless a NICOP or B-form cue names it. |
 | FINANCIAL | IBAN, bank account, card and mobile-wallet numbers | Amounts of money, labels | |
 | VEHICLE | Registration numbers (`LEA-1234`, `ICT-567`) | The vehicle type (`motorbike`, `van`) | |

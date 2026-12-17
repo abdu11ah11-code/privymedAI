@@ -75,6 +75,19 @@ def shape_violation(label: EntityType, surface: str) -> str | None:
             ok = has_letter and _digits(surface) == 0 and "@" not in surface
         case EntityType.HOSPITAL | EntityType.ADDRESS:
             ok = has_letter and "@" not in surface
+        # v2 types (PKLI P2)
+        case EntityType.AGE:
+            ok = re.fullmatch(r"\d{1,3}[A-Za-z]{0,4}", surface) is not None
+        case EntityType.GOV_ID | EntityType.FINANCIAL | EntityType.VEHICLE | EntityType.DEVICE_ID:
+            ok = _digits(surface) > 0
+        case EntityType.WEB:
+            ok = "://" in surface or re.fullmatch(r"(?i)[\d.]+|[0-9a-f:]+", surface) is not None
+        case EntityType.LOCATION:
+            ok = (has_letter or surface.isdigit()) and "@" not in surface
+        case EntityType.OCCUPATION | EntityType.GROUP:
+            ok = has_letter and _digits(surface) == 0
+        case EntityType.EMPLOYER:  # "Rescue 1122"
+            ok = has_letter and "@" not in surface
     return None if ok else f"{label.value} surface fails shape rule"
 
 

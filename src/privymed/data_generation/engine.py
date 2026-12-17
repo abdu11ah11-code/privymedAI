@@ -448,16 +448,35 @@ def generate_document(
     """Render one document. ``noise=None`` samples a noise profile; pass ``CLEAN`` to disable."""
     ctx, builder, profile = _start(family.family_id, factory, global_seed, index, noise)
     _render_family(family, ctx, builder)
-    return builder.build(
-        doc_id=f"{family.family_id}-{index:05d}",
-        metadata={
-            "family": family.family_id,
-            "doc_type": family.doc_type,
-            "index": index,
-            "global_seed": global_seed,
-            "noise": profile.name,
-        },
+    return _finish(
+        factory,
+        builder.build(
+            doc_id=f"{family.family_id}-{index:05d}",
+            metadata={
+                "family": family.family_id,
+                "doc_type": family.doc_type,
+                "index": index,
+                "global_seed": global_seed,
+                "noise": profile.name,
+            },
+        ),
     )
+
+
+def _finish(factory: EntityFactory, doc: Document) -> Document:
+    """v2 only: an age glued to letters ("45M", "72y") is one token, so the AGE span covers
+    the whole token (the tokenizer cannot split it, and the BIO tags must align)."""
+    if factory.v2 is None:
+        return doc
+    spans = []
+    for s in doc.spans:
+        if s.label is EntityType.AGE:
+            end = s.end
+            while end < len(doc.text) and doc.text[end].isalnum():
+                end += 1
+            s = Span(start=s.start, end=end, label=s.label, fmt=s.fmt)
+        spans.append(s)
+    return doc.with_spans(spans)
 
 
 def generate_bundle(
@@ -482,13 +501,16 @@ def generate_bundle(
             builder.add_text(ctx.rng.choice(BUNDLE_SEPARATORS))
             ctx.new_part()  # fresh fillers per part: no repeated narrative inside a bundle
         _render_family(family, ctx, builder)
-    return builder.build(
-        doc_id=f"bundle-{key}-{index:05d}",
-        metadata={
-            "family": key,
-            "doc_type": "bundle",
-            "index": index,
-            "global_seed": global_seed,
-            "noise": profile.name,
-        },
+    return _finish(
+        factory,
+        builder.build(
+            doc_id=f"bundle-{key}-{index:05d}",
+            metadata={
+                "family": key,
+                "doc_type": "bundle",
+                "index": index,
+                "global_seed": global_seed,
+                "noise": profile.name,
+            },
+        ),
     )
