@@ -34,4 +34,5 @@ Notes from the cards: OpenMed's label count is inconsistent on its own card (54,
 Dev only so far:
 
 - `regex_v2` (rules only): strict F1 0.893 (E-016).
-- RoBERTa recipe on v2, model alone: strict F1 0.931, 375 of 163,495 gold characters missed (0.23%); weak on GOV_ID, FINANCIAL, EMAIL and GROUP, where the rules are strong (E-017). Next: the v2 hybrid (model + `regex_v2`).
+- RoBERTa recipe on v2, model alone: strict F1 0.931, 375 of 163,495 gold characters missed (0.23%); weak on GOV_ID, FINANCIAL, EMAIL and GROUP, where the rules are strong (E-017).
+- Hybrid v2 (RoBERTa v2 + `regex_v2` + rule G): strict F1 0.965, 298 gold characters missed (0.18%); weakest GROUP 0.643, OCCUPATION 0.789, LOCATION 0.921 (E-018). Every fine-tuned candidate is also scored inside this hybrid.

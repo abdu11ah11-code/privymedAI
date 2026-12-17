@@ -13,3 +13,7 @@ Worktree `C:\PrivMed AI\.worktrees\p2`, branch `pkli-p2-categories` from `main` 
 P3 draft: `docs/MODEL_BAKEOFF.md` (candidates from the model cards, protocol, pre-registration to be frozen before eval-v2).
 
 Then P3 (model bake-off), dev v2 only; eval-v2 run once at the end, pre-registered.
+
+## P3 (model bake-off)
+
+1. **Hybrid v2 done** (`b1c1adf`): `HybridDetector(v2=True)` / `--param v2=1`; dev strict F1 0.965, 298 chars missed (E-018).
