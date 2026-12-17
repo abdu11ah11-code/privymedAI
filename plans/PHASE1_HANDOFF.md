@@ -25,8 +25,7 @@ Later commits: `1b4ab09` (long cells are text whatever the header; this handoff)
 ## Running now / next
 
 1. **1M-row proof run (step 6): DONE.** 1,000,000 rows in 3 h 03 min on CUDA, 328,000 rows/hour, measured (`reports/eval/scale/phase1_1m_run.json`, `docs/SCALE_BENCHMARK.md`). Data and output stay in `data/scale/` (git-ignored).
-2. **Re-measure with `scripts/benchmark_scale.py`** (configs now `cpu_batch8_chunk512_t8`, `gpu_batch32_chunk512`) after the 1M run, so the two don't compete for the GPU and CPU:
-   `uv run --no-sync python scripts/benchmark_scale.py --rounds 3 --sizes 1000 200 300 --gpu-python <gpu venv python> --out phase1_benchmark.json`
+2. **Re-benchmark: DONE** (`reports/eval/scale/phase1_benchmark.json`, `docs/SCALE_BENCHMARK.md`): CPU batched = one-per-call now; GPU batched fastest for short notes and CSV rows; for long notes one per call is still faster (batch size for long notes not tuned).
 3. Measure CPU workers (`privymed-batch --workers 2/4`) on the 100k CSV, 3 rounds.
 4. Docs: a short `docs/BATCH.md` (usage, column policy, pseudonym key handling), README link, `docs/PROJECT_STATUS.md`.
 5. Separate reviewer pass (CLAUDE.md workflow), then the owner decides on merging.
