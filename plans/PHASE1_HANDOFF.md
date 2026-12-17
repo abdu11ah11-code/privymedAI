@@ -24,10 +24,7 @@ Later commits: `1b4ab09` (long cells are text whatever the header; this handoff)
 
 ## Running now / next
 
-1. **1M-row proof run (step 6), started 2026-12-17 02:26** on CUDA, detached (PID 39628):
-   `gpuvenv python -m privymed.batch --input data/scale/wide_1000000.csv --output data/scale/wide_1000000.redacted.csv --columns clinical_note,nurse_comment,discharge_advice --device cuda --batch 64 --chunk 2048`
-   Log: `data\scale\phase1_1m_run.log` (counts only). Report on success: `data\scale\wide_1000000.redacted.csv.report.json`. If it stopped, rerun the same command with `--resume`.
-   When it finishes: copy the report's numbers into `reports/eval/scale/phase1_1m_run.json` (with file sizes, device, start/end from the log) and a "Phase 1" section in `docs/SCALE_BENCHMARK.md`.
+1. **1M-row proof run (step 6): DONE.** 1,000,000 rows in 3 h 03 min on CUDA, 328,000 rows/hour, measured (`reports/eval/scale/phase1_1m_run.json`, `docs/SCALE_BENCHMARK.md`). Data and output stay in `data/scale/` (git-ignored).
 2. **Re-measure with `scripts/benchmark_scale.py`** (configs now `cpu_batch8_chunk512_t8`, `gpu_batch32_chunk512`) after the 1M run, so the two don't compete for the GPU and CPU:
    `uv run --no-sync python scripts/benchmark_scale.py --rounds 3 --sizes 1000 200 300 --gpu-python <gpu venv python> --out phase1_benchmark.json`
 3. Measure CPU workers (`privymed-batch --workers 2/4`) on the 100k CSV, 3 rounds.
