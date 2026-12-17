@@ -10,7 +10,7 @@ Which on-premises model should detect the 19 types of `docs/CATEGORIES_V2.md` fo
 
 | Candidate | Size | Licence | Fits 6 GB to fine-tune? | ONNX | Card |
 |---|---|---|---|---|---|
-| Our RoBERTa-base recipe (baseline, P2 step 5) | 125M | MIT (roberta-base) | yes (v1: 3.7 GiB peak) | yes (our exporter) | — |
+| Our RoBERTa-base recipe (baseline, P2 step 5) | 125M | MIT (roberta-base) | yes (v2: 3.7 GiB peak, 556 s, E-017) | yes (our exporter) | — |
 | Our DeBERTa-v3-base recipe | 184M | MIT | yes (trained in v1) | yes (our exporter, v1) | — |
 | OpenMed PII SuperClinical Small | 44M (card); hub metadata says 0.1B | Apache-2.0 | expected yes, NOT MEASURED | NOT STATED (exporter to be tried) | [card](https://huggingface.co/OpenMed/OpenMed-PII-SuperClinical-Small-44M-v1) |
 | OpenMed PII SuperClinical Large | 434M (deberta-v3-large) | Apache-2.0 | uncertain: NOT MEASURED; may need batch 1-2, gradient checkpointing | NOT STATED | [card](https://huggingface.co/openmed/OpenMed-PII-SuperClinical-Large-434M-v1) |
@@ -34,4 +34,4 @@ Notes from the cards: OpenMed's label count is inconsistent on its own card (54,
 Dev only so far:
 
 - `regex_v2` (rules only): strict F1 0.893 (E-016).
-- RoBERTa recipe on v2: pending (P2 step 5, E-017).
+- RoBERTa recipe on v2, model alone: strict F1 0.931, 375 of 163,495 gold characters missed (0.23%); weak on GOV_ID, FINANCIAL, EMAIL and GROUP, where the rules are strong (E-017). Next: the v2 hybrid (model + `regex_v2`).

@@ -617,3 +617,31 @@ Strict micro: precision 0.993, recall 0.812, F1 0.893 (95% CI 0.886 to 0.901); 2
 
 - The structured new types (WEB, FINANCIAL, GOV_ID, VEHICLE, DEVICE_ID, AGE) are well covered by rules on dev. LOCATION, OCCUPATION and GROUP without a cue are mostly missed, as expected: they need the model (E-017).
 - **Limits:** dev was used to write the rules, so these numbers are optimistic; the v2 data comes from the same generator author as the rules (CLAUDE.md rule 3); synthetic only.
+
+## E-017 — RoBERTa recipe on dataset v2 (19 types), v2 / dev (PKLI P2)
+
+- **Date:** 2026-12-17, laptop GPU on mains power. **Dev only;** eval-v2 not opened.
+- **Training:** `uv run --no-sync privymed-train --config configs/train/roberta_v2.yaml` at commit `efa6921` (clean). The v1 recipe unchanged (E-004 hyper-parameters, seed 7), 37 labels. Best dev strict F1 0.9314 at epoch 2 of 4; 556 s; peak GPU memory 3.7 GiB (`reports/train/roberta_v2_s7.json`). Weights in `models/roberta_v2_s7` (not in git).
+- **Evaluation:** `uv run --no-sync privymed-eval --system transformer --manifest data/manifests/v2.json --split dev --param checkpoint=models/roberta_v2_s7 --report-dir reports/eval/v2` (`reports/eval/v2/transformer_v2_dev_roberta_v2_s7.json`).
+
+### Results (v2 dev, 900 documents, 11,404 gold spans, 163,495 gold identifier characters)
+
+Model alone, no rules: strict micro precision 0.925, recall 0.938, F1 0.931 (95% CI 0.926 to 0.937); macro F1 0.869; **375 gold characters missed (0.23%)**, against 22,237 (13.6%) for the rules alone (E-016).
+
+| Type | P | R | F1 | | Type | P | R | F1 |
+|---|---|---|---|---|---|---|---|---|
+| PATIENT | 0.941 | 0.958 | 0.950 | | AGE | 0.945 | 1.000 | 0.972 |
+| STAFF | 0.987 | 0.967 | 0.977 | | GOV_ID | 0.404 | 0.434 | 0.419 |
+| DATE | 1.000 | 1.000 | 1.000 | | FINANCIAL | 0.757 | 0.704 | 0.730 |
+| PHONE | 0.943 | 1.000 | 0.970 | | VEHICLE | 0.973 | 0.982 | 0.977 |
+| EMAIL | 0.665 | 0.802 | 0.728 | | WEB | 0.935 | 0.951 | 0.943 |
+| CNIC | 0.859 | 1.000 | 0.924 | | DEVICE_ID | 0.851 | 0.845 | 0.848 |
+| ID | 0.927 | 0.785 | 0.850 | | LOCATION | 0.896 | 0.924 | 0.910 |
+| ADDRESS | 0.970 | 1.000 | 0.985 | | OCCUPATION | 0.758 | 0.805 | 0.781 |
+| HOSPITAL | 0.988 | 0.996 | 0.992 | | EMPLOYER | 0.887 | 0.979 | 0.931 |
+| | | | | | GROUP | 0.712 | 0.564 | 0.629 |
+
+- **Model and rules are complementary.** The model finds what rules miss (LOCATION 0.910 vs 0.552, OCCUPATION 0.781 vs 0.484, names); the rules are near-perfect where the model confuses look-alike numbers (GOV_ID 0.419 vs 0.993, FINANCIAL 0.730 vs 1.000, EMAIL 0.728 vs 1.000, and CNIC false positives, mostly NICOP and B-form numbers that have the CNIC shape). A v2 hybrid (model + `regex_v2`) is the next measurement (P3).
+- **GROUP is the weakest type** (recall 0.564): castes such as "Awan" or "Syed" are also surnames, and the dev split uses different word lists from train (pools are partitioned per split).
+- **Not comparable with v1 numbers:** v2 dev has 19 types, new document families and held-out word lists; v1 dev F1 (0.984, E-009) is on 9 types.
+- **Limits:** one seed; dev was used to pick the epoch; synthetic data from the same author as the rules and templates.
