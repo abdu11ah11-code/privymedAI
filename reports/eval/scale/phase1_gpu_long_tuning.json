@@ -1,0 +1,407 @@
+{
+  "machine_label": "laptop (RTX 4050 Laptop GPU, 6 GB), not a server",
+  "release": "1.2.5",
+  "model_version": "1.2",
+  "system": "hybrid (roberta_s7 ONNX fp32 + rules), no retraining",
+  "data": "synthetic: v1 generator, dev template families, seed 2027; never the test sets",
+  "git": {
+    "commit": "56b5886",
+    "dirty": true
+  },
+  "rounds": 3,
+  "round_orders": [
+    [
+      "gpu_batch32_chunk512",
+      "gpu_batch32_tok4096",
+      "gpu_single",
+      "gpu_batch32_tok1024"
+    ],
+    [
+      "gpu_single",
+      "gpu_batch32_tok4096",
+      "gpu_batch32_chunk512",
+      "gpu_batch32_tok1024"
+    ],
+    [
+      "gpu_batch32_chunk512",
+      "gpu_batch32_tok4096",
+      "gpu_single",
+      "gpu_batch32_tok1024"
+    ]
+  ],
+  "sets": {
+    "short": {
+      "items": 1000,
+      "texts_per_item": 1,
+      "mean_chars_per_item": 464,
+      "mean_words_per_item": 66
+    },
+    "long": {
+      "items": 200,
+      "texts_per_item": 1,
+      "mean_chars_per_item": 2397,
+      "mean_words_per_item": 340
+    },
+    "csv": {
+      "items": 300,
+      "texts_per_item": 3,
+      "mean_chars_per_item": 770,
+      "mean_words_per_item": 110
+    }
+  },
+  "csv_file": {
+    "rows": 100000,
+    "columns": 50,
+    "free_text_columns": [
+      "clinical_note",
+      "nurse_comment",
+      "discharge_advice"
+    ],
+    "mb": 102.6,
+    "read_all_rows_s": 1.37,
+    "note": "only the free-text cells are detected; structured columns are not handled (NOT IMPLEMENTED, launch plan 3.5)"
+  },
+  "configs": {
+    "gpu_single": {
+      "load_s": {
+        "median": 1.9,
+        "range": [
+          1.52,
+          1.93
+        ]
+      },
+      "peak_host_mb": {
+        "median": 1116.0,
+        "range": [
+          1115.0,
+          1116.0
+        ]
+      },
+      "session_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "gpu_mb_at_end": "NOT REPORTED by nvidia-smi",
+      "short": {
+        "items": 1000,
+        "per_hour": {
+          "median": 336200.0,
+          "range": [
+            292300.0,
+            393100.0
+          ]
+        },
+        "p50_ms": {
+          "median": 9.6,
+          "range": [
+            8.0,
+            12.1
+          ]
+        },
+        "p95_ms": {
+          "median": 16.9,
+          "range": [
+            14.9,
+            17.8
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 3.0,
+          "range": [
+            2.5,
+            3.4
+          ]
+        }
+      },
+      "long": {
+        "items": 200,
+        "per_hour": {
+          "median": 81900.0,
+          "range": [
+            78800.0,
+            99100.0
+          ]
+        },
+        "p50_ms": {
+          "median": 41.3,
+          "range": [
+            34.1,
+            42.7
+          ]
+        },
+        "p95_ms": {
+          "median": 66.3,
+          "range": [
+            53.2,
+            67.7
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 12.2,
+          "range": [
+            10.1,
+            12.7
+          ]
+        }
+      },
+      "csv": {
+        "items": 300,
+        "per_hour": {
+          "median": 123500.0,
+          "range": [
+            118500.0,
+            146600.0
+          ]
+        },
+        "p50_ms": {
+          "median": 28.0,
+          "range": [
+            23.0,
+            29.1
+          ]
+        },
+        "p95_ms": {
+          "median": 41.2,
+          "range": [
+            31.9,
+            43.0
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 8.1,
+          "range": [
+            6.8,
+            8.4
+          ]
+        }
+      }
+    },
+    "gpu_batch32_chunk512": {
+      "load_s": {
+        "median": 1.71,
+        "range": [
+          1.68,
+          2.22
+        ]
+      },
+      "peak_host_mb": {
+        "median": 1116.0,
+        "range": [
+          1116.0,
+          1116.0
+        ]
+      },
+      "session_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "gpu_mb_at_end": "NOT REPORTED by nvidia-smi",
+      "short": {
+        "items": 1000,
+        "per_hour": {
+          "median": 513000.0,
+          "range": [
+            384100.0,
+            525000.0
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 1.9,
+          "range": [
+            1.9,
+            2.6
+          ]
+        }
+      },
+      "long": {
+        "items": 200,
+        "per_hour": {
+          "median": 79400.0,
+          "range": [
+            59800.0,
+            80100.0
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 12.6,
+          "range": [
+            12.5,
+            16.7
+          ]
+        }
+      },
+      "csv": {
+        "items": 300,
+        "per_hour": {
+          "median": 296900.0,
+          "range": [
+            254400.0,
+            309600.0
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 3.4,
+          "range": [
+            3.2,
+            3.9
+          ]
+        }
+      }
+    },
+    "gpu_batch32_tok1024": {
+      "load_s": {
+        "median": 1.69,
+        "range": [
+          1.46,
+          1.9
+        ]
+      },
+      "peak_host_mb": {
+        "median": 1115.0,
+        "range": [
+          1115.0,
+          1116.0
+        ]
+      },
+      "session_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "gpu_mb_at_end": "NOT REPORTED by nvidia-smi",
+      "short": {
+        "items": 1000,
+        "per_hour": {
+          "median": 561700.0,
+          "range": [
+            551300.0,
+            657200.0
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 1.8,
+          "range": [
+            1.5,
+            1.8
+          ]
+        }
+      },
+      "long": {
+        "items": 200,
+        "per_hour": {
+          "median": 87500.0,
+          "range": [
+            80800.0,
+            92300.0
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 11.4,
+          "range": [
+            10.8,
+            12.4
+          ]
+        }
+      },
+      "csv": {
+        "items": 300,
+        "per_hour": {
+          "median": 374000.0,
+          "range": [
+            371300.0,
+            395500.0
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 2.7,
+          "range": [
+            2.5,
+            2.7
+          ]
+        }
+      }
+    },
+    "gpu_batch32_tok4096": {
+      "load_s": {
+        "median": 1.71,
+        "range": [
+          1.62,
+          1.94
+        ]
+      },
+      "peak_host_mb": {
+        "median": 1116.0,
+        "range": [
+          1115.0,
+          1116.0
+        ]
+      },
+      "session_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "gpu_mb_at_end": "NOT REPORTED by nvidia-smi",
+      "short": {
+        "items": 1000,
+        "per_hour": {
+          "median": 546400.0,
+          "range": [
+            452900.0,
+            568300.0
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 1.8,
+          "range": [
+            1.8,
+            2.2
+          ]
+        }
+      },
+      "long": {
+        "items": 200,
+        "per_hour": {
+          "median": 83800.0,
+          "range": [
+            71800.0,
+            85200.0
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 11.9,
+          "range": [
+            11.7,
+            13.9
+          ]
+        }
+      },
+      "csv": {
+        "items": 300,
+        "per_hour": {
+          "median": 343800.0,
+          "range": [
+            298800.0,
+            350100.0
+          ]
+        },
+        "extrapolated_hours_per_million": {
+          "median": 2.9,
+          "range": [
+            2.9,
+            3.3
+          ]
+        }
+      }
+    }
+  },
+  "extrapolation_note": "extrapolated_hours_per_million = 1e6 / measured rate. An EXTRAPOLATION: assumes the rate holds for a whole run (no thermal throttling, no I/O).",
+  "environment": {
+    "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "physical_cores": 8,
+    "logical_cores": 16,
+    "ram_gb": 16.5,
+    "on_ac_power": true,
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10",
+    "onnxruntime_gpu": "1.32.0"
+  }
+}
