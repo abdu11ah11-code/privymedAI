@@ -46,6 +46,8 @@ _MONTH = re.compile(r"(?i)\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-
 
 @dataclass(frozen=True)
 class Issue:
+    """One validation finding; ``doc_id`` is None for dataset-level checks."""
+
     severity: Literal["error", "warning"]
     check: str
     doc_id: str | None
@@ -92,6 +94,7 @@ def shape_violation(label: EntityType, surface: str) -> str | None:
 
 
 def check_document(doc: Document) -> list[Issue]:
+    """Per-document checks: non-empty text, span shape rules, and a BIO round trip."""
     issues: list[Issue] = []
     if not doc.text.strip():
         issues.append(Issue("error", "empty", doc.doc_id, "empty document"))
@@ -297,6 +300,7 @@ def _base_fmt(span: Span) -> str:
 
 
 def unseen_formats(train: Sequence[Document], other: Sequence[Document]) -> dict[str, list[str]]:
+    """Surface formats, per label, that occur in ``other`` but never in ``train``."""
     train_fmts = {(s.label, _base_fmt(s)) for d in train for s in d.spans}
     missing: dict[str, set[str]] = defaultdict(set)
     for d in other:
@@ -321,6 +325,7 @@ def _dist(values: Sequence[int]) -> dict[str, float]:
 
 
 def split_stats(docs: Sequence[Document]) -> dict[str, object]:
+    """Size, length and per-label span statistics for one split (counts only, no text)."""
     labels = Counter(s.label.value for d in docs for s in d.spans)
     total = sum(labels.values())
     return {

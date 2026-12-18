@@ -143,6 +143,7 @@ SYSTEMS: dict[str, Callable[..., Detector]] = {
 
 
 def register(name: str, factory: Callable[..., Detector]) -> None:
+    """Make a detector factory available to the runner under ``name``."""
     SYSTEMS[name] = factory
 
 
@@ -285,6 +286,10 @@ def evaluate_system(
     final: bool = False,
     params: Params | None = None,
 ) -> dict[str, object]:
+    """Run one system on one split of a verified manifest and return its report.
+
+    Test splits are refused unless ``final`` is set (Milestone 8 only).
+    """
     params = params or {}
     if split not in DEV_SPLITS and not final:  # fail fast, before reading anything
         _guard_split(split, {"sha256": ""}, root, final)

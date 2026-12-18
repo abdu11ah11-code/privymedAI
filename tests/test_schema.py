@@ -148,3 +148,24 @@ def test_prediction_validation_allows_overlap_but_checks_bounds() -> None:
     validate_spans_against_text(TEXT, [PATIENT, Span(start=10, end=20, label=EntityType.STAFF)])
     with pytest.raises(ValueError, match="exceeds"):
         validate_spans_against_text("abc", [Span(start=0, end=4, label=EntityType.ID)])
+
+
+def test_span_length_and_range() -> None:
+    assert PATIENT.length == 11
+    assert PATIENT.range == (8, 19)
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "expected"),
+    [
+        ((0, 5), (3, 8), True),  # partial overlap
+        ((0, 10), (2, 4), True),  # nested
+        ((0, 5), (0, 5), True),  # identical
+        ((0, 5), (6, 9), False),  # disjoint with a gap
+    ],
+)
+def test_overlaps_is_symmetric(a: tuple[int, int], b: tuple[int, int], expected: bool) -> None:
+    sa = Span(start=a[0], end=a[1], label=EntityType.ID)
+    sb = Span(start=b[0], end=b[1], label=EntityType.DATE)
+    assert sa.overlaps(sb) is expected
+    assert sb.overlaps(sa) is expected

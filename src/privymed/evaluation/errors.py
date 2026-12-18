@@ -66,6 +66,10 @@ def _family(doc: Document) -> str:
 def analyse(
     docs: Sequence[Document], systems: Mapping[str, Mapping[str, Sequence[Span]]]
 ) -> dict[str, object]:
+    """Error categories per system, with breakdowns, plus cross-system complementarity.
+
+    ``systems`` maps a system name to its predictions keyed by ``doc_id``.
+    """
     per_system: dict[str, object] = {}
     # gold key -> {system: category}; gold keys are (doc_id, start, end, label)
     status: dict[tuple[str, int, int, str], dict[str, str]] = defaultdict(dict)
@@ -141,6 +145,7 @@ def _worst(
 def load_systems(
     root: Path, docs: Sequence[Document], spec: Mapping[str, str]
 ) -> dict[str, dict[str, list[Span]]]:
+    """Load saved predictions per system; a ``raw:`` stem rebuilds LLM spans from raw output."""
     out: dict[str, dict[str, list[Span]]] = {}
     for name, stem in spec.items():
         if stem.startswith("raw:"):

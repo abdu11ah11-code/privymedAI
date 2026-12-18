@@ -43,6 +43,8 @@ DATE_FORMATS: tuple[str, ...] = (
 
 @dataclass(frozen=True, slots=True)
 class Person:
+    """A synthetic person: name parts plus the gender and origin they were drawn for."""
+
     first: str
     last: str
     gender: Gender
@@ -51,6 +53,7 @@ class Person:
 
     @property
     def given(self) -> str:
+        """First name, followed by the middle name when there is one."""
         return f"{self.first} {self.middle}" if self.middle else self.first
 
 
@@ -161,21 +164,25 @@ class EntityFactory:
         return text, s
 
     def patient_name(self, person: Person, style: str | None = None) -> Value:
+        """Render ``person`` as a PATIENT value in ``style`` (random if None)."""
         text, fmt = self.name_text(person, style)
         return Value(text, EntityType.PATIENT, fmt)
 
     def staff_name(self, person: Person, style: str | None = None) -> Value:
+        """Render ``person`` as a STAFF value in ``style`` (random if None)."""
         text, fmt = self.name_text(person, style)
         return Value(text, EntityType.STAFF, fmt)
 
     # ------------------------------------------------------------------ dates
     def random_date(self, kind: Literal["dob", "visit"] = "visit") -> dt.date:
+        """Uniform random date: 2019-2026 for visits, 1935-2024 for dates of birth."""
         lo, hi = (dt.date(1935, 1, 1), dt.date(2024, 12, 31))
         if kind == "visit":
             lo, hi = dt.date(2019, 1, 1), dt.date(2026, 12, 31)
         return lo + dt.timedelta(days=self.rng.randint(0, (hi - lo).days))
 
     def format_date(self, d: dt.date, fmt: str | None = None) -> Value:
+        """Render ``d`` as a DATE value in format ``fmt`` (random if None)."""
         f = fmt or self.rng.choice(DATE_FORMATS)
         month, mon = pools.MONTHS[d.month - 1], pools.MONTHS[d.month - 1][:3]
         day_ord = f"{d.day}{_ordinal_suffix(d.day)}"
@@ -200,6 +207,7 @@ class EntityFactory:
         return Value(text, EntityType.DATE, f)
 
     def date(self, kind: Literal["dob", "visit"] = "visit", fmt: str | None = None) -> Value:
+        """A random date of ``kind``, rendered with :meth:`format_date`."""
         return self.format_date(self.random_date(kind), fmt)
 
     # ------------------------------------------------------------------ phones

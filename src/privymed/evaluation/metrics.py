@@ -47,29 +47,39 @@ _LABELS = tuple(EntityType)
 
 @dataclass
 class Counts:
+    """True-positive, false-positive and false-negative tallies.
+
+    Every ratio below returns 0.0 instead of dividing by zero.
+    """
+
     tp: int = 0
     fp: int = 0
     fn: int = 0
 
     def add(self, other: Counts) -> None:
+        """Accumulate ``other`` into these counts in place."""
         self.tp += other.tp
         self.fp += other.fp
         self.fn += other.fn
 
     @property
     def precision(self) -> float:
+        """tp / (tp + fp): the share of predictions that match gold."""
         return self.tp / (self.tp + self.fp) if self.tp + self.fp else 0.0
 
     @property
     def recall(self) -> float:
+        """tp / (tp + fn): the share of gold spans that were found."""
         return self.tp / (self.tp + self.fn) if self.tp + self.fn else 0.0
 
     @property
     def f1(self) -> float:
+        """Harmonic mean of precision and recall."""
         p, r = self.precision, self.recall
         return 2 * p * r / (p + r) if p + r else 0.0
 
     def as_dict(self) -> dict[str, float | int]:
+        """Raw counts plus ratios rounded to four decimals, for JSON reports."""
         return {
             "tp": self.tp,
             "fp": self.fp,
@@ -169,6 +179,11 @@ def leak_chars(gold: Sequence[Span], preds: Sequence[Span]) -> tuple[int, int]:
 
 
 def leak_rate(gold_docs: Sequence[Document], predictions: Mapping[str, Sequence[Span]]) -> float:
+    """Share of gold PII characters, over all documents, left uncovered by predictions.
+
+    Labels are ignored: any prediction covering a character counts. A document
+    missing from ``predictions`` counts as having no predictions.
+    """
     leaked = total = 0
     for doc in gold_docs:
         lk, tot = leak_chars(doc.spans, predictions.get(doc.doc_id, ()))
@@ -190,17 +205,20 @@ class EvalResult:
     doc_leaks: np.ndarray = field(repr=False)  # [n_docs, 2] (leaked, total)
 
     def micro(self, mode: Mode) -> Counts:
+        """Counts summed over every label for ``mode``."""
         total = Counts()
         for c in self.per_label[mode].values():
             total.add(c)
         return total
 
     def macro_f1(self, mode: Mode) -> float:
+        """Unweighted mean F1 over labels that occur in gold (tp + fn > 0)."""
         present = [c for c in self.per_label[mode].values() if c.tp + c.fn > 0]
         return float(np.mean([c.f1 for c in present])) if present else 0.0
 
     @property
     def leak_rate(self) -> float:
+        """Leaked gold characters divided by all gold characters (0.0 if none)."""
         return self.leaked_chars / self.gold_chars if self.gold_chars else 0.0
 
     def bootstrap(
@@ -227,6 +245,10 @@ class EvalResult:
         return {"precision": ci(p), "recall": ci(r), "f1": ci(f), "leak_rate": ci(lr)}
 
     def summary(self, bootstrap: bool = True) -> dict[str, object]:
+        """JSON-ready report: leak rate, then per mode micro, macro and per-label scores.
+
+        With ``bootstrap=True`` each mode also gets 95% bootstrap CIs under ``ci95``.
+        """
         out: dict[str, object] = {
             "n_docs": self.n_docs,
             "leak_rate": round(self.leak_rate, 4),

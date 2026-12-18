@@ -36,6 +36,8 @@ Offset = tuple[int, int]
 
 @dataclass(frozen=True)
 class AlignmentStats:
+    """Counters describing how well gold spans map onto subword tokens."""
+
     tokens: int = 0
     entity_tokens: int = 0
     straddling: int = 0  # subwords that cross a span boundary and cannot be represented

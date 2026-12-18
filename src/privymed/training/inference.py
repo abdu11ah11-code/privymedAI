@@ -27,6 +27,8 @@ from privymed.training.alignment import IGNORE, Offset, clean_offsets, labels_to
 
 @dataclass(frozen=True)
 class TokenPrediction:
+    """Model output for one token of one window, keyed by its character offsets."""
+
     offset: Offset
     label_id: int
     prob: float
@@ -89,6 +91,11 @@ class WindowedTokenClassifier(ABC):
         return batches
 
     def predict(self, texts: Sequence[str]) -> list[list[Span]]:
+        """Return predicted spans for each text, in input order.
+
+        Long texts are split into overlapping windows of ``max_length`` tokens
+        (``stride`` tokens shared) and merged back with :func:`merge_windows`.
+        """
         enc = self.tokenizer(
             list(texts),
             truncation=True,

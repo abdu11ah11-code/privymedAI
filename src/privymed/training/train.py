@@ -45,6 +45,8 @@ LOG_EVERY = 50  # batches between progress lines
 
 
 class TrainConfig(BaseModel):
+    """Fine-tuning settings, loaded from a YAML file; unknown keys are rejected."""
+
     model_config = ConfigDict(extra="forbid", protected_namespaces=())
 
     run_name: str = Field(pattern=r"^[A-Za-z0-9_.\-]+$")
@@ -70,6 +72,7 @@ class TrainConfig(BaseModel):
 
 
 def load_train_config(path: Path) -> TrainConfig:
+    """Read and validate a training config YAML file."""
     with path.open(encoding="utf-8") as fh:
         return TrainConfig.model_validate(yaml.safe_load(fh))
 

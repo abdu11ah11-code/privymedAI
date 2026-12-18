@@ -70,6 +70,8 @@ log = get_logger(__name__)
 
 # ============================================================================ config
 class SplitSizes(BaseModel):
+    """Target number of documents per split."""
+
     model_config = ConfigDict(extra="forbid")
     train: int = Field(ge=1)
     dev: int = Field(ge=1)
@@ -77,6 +79,8 @@ class SplitSizes(BaseModel):
 
 
 class DataConfig(BaseModel):
+    """Dataset generation settings, loaded from YAML; unknown keys are rejected."""
+
     model_config = ConfigDict(extra="forbid")
 
     version: str = Field(pattern=r"^[a-z0-9_]+$")
@@ -104,6 +108,7 @@ class DataConfig(BaseModel):
 
 
 def load_data_config(path: Path) -> DataConfig:
+    """Read and validate a dataset config YAML file."""
     with path.open(encoding="utf-8") as fh:
         return DataConfig.model_validate(yaml.safe_load(fh))
 
@@ -294,6 +299,7 @@ def generate_split(
 
 
 def sha256_file(path: Path) -> str:
+    """Hex SHA-256 of a file, read in 1 MiB chunks."""
     digest = hashlib.sha256()
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):

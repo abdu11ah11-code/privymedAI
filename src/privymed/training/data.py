@@ -38,6 +38,8 @@ class Encoded:
 
 @dataclass
 class EncodeReport:
+    """Totals from encoding a split: documents, windows and alignment statistics."""
+
     documents: int = 0
     windows: int = 0
     stats: AlignmentStats = field(default_factory=AlignmentStats)

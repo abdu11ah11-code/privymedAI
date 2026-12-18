@@ -43,6 +43,11 @@ COPY_FILES = (
 
 
 def export_fp32(checkpoint: Path, out: Path) -> None:
+    """Export a token-classification checkpoint to an fp32 ONNX graph and check it.
+
+    The graph takes ``input_ids`` and ``attention_mask`` and returns ``logits``,
+    with dynamic batch and sequence axes.
+    """
     import torch
     from transformers import AutoModelForTokenClassification, AutoTokenizer
 
@@ -85,6 +90,7 @@ def export_fp32(checkpoint: Path, out: Path) -> None:
 
 
 def quantize_int8(fp32: Path, out: Path) -> None:
+    """Dynamically quantise an fp32 ONNX model's weights to int8, writing ``out``."""
     from onnxruntime.quantization import QuantType, quantize_dynamic
     from onnxruntime.quantization.shape_inference import quant_pre_process
 

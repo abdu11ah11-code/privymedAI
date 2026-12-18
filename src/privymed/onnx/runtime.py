@@ -95,6 +95,7 @@ class WindowTokenizer:
         return out
 
     def pad(self, batch: dict[str, list[list[int]]], return_tensors: str) -> dict[str, np.ndarray]:
+        """Right-pad a batch of windows to its longest row, as int64 numpy arrays."""
         if return_tensors != "np":
             raise ValueError("WindowTokenizer pads to numpy only")
         width = max(len(ids) for ids in batch["input_ids"])
@@ -107,6 +108,8 @@ class WindowTokenizer:
 
 
 class OnnxTokenClassifier(WindowedTokenClassifier):
+    """Windowed token classifier that scores batches with an ONNX Runtime session."""
+
     def __init__(self, session: Any, tokenizer: Any, **kwargs: Any) -> None:
         super().__init__(tokenizer, **kwargs)
         self.session = session
@@ -164,10 +167,12 @@ class OnnxDetector(Detector):
 
     @property
     def model_path(self) -> Path:
+        """The ``model.<variant>.onnx`` file inside ``model_dir``."""
         return self.model_dir / f"model.{self.variant}.onnx"
 
     @property
     def runner(self) -> OnnxTokenClassifier:
+        """The loaded classifier, created once on first use (thread-safe)."""
         if self._runner is None:
             with self._lock:
                 if self._runner is None:
@@ -217,6 +222,7 @@ class OnnxDetector(Detector):
         return ["CUDAExecutionProvider", "CPUExecutionProvider"]
 
     def windowing(self) -> dict[str, int]:
+        """Window ``max_length`` and ``stride`` from the training record (512/64 if absent)."""
         cfg = self._json("privymed_train_record.json").get("config", {})
         return {"max_length": int(cfg.get("max_length", 512)), "stride": int(cfg.get("stride", 64))}
 
@@ -259,6 +265,7 @@ class OnnxDetector(Detector):
         return list(self.runner.predict([text])[0])
 
     def detect_batch(self, texts: Sequence[str]) -> list[list[Span]]:
+        """Detect spans in several texts at once; each result is bounds-checked and sorted."""
         from privymed.schema import span_sort_key, validate_spans_against_text
 
         out = []

@@ -50,6 +50,8 @@ _KEEP_IN_MASK = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 
 
 class Mode(StrEnum):
+    """How a detected span is replaced in the output text."""
+
     MASK = "mask"
     LABEL = "label"
     SURROGATE = "surrogate"
@@ -69,6 +71,11 @@ class Replacement:
 
 @dataclass(frozen=True, slots=True)
 class RedactionResult:
+    """Redacted text plus a record of every replacement made.
+
+    ``text`` is the output; log :meth:`summary` instead, which holds counts only.
+    """
+
     text: str
     mode: Mode
     replacements: tuple[Replacement, ...]
@@ -133,6 +140,10 @@ class Redactor:
         self.seed = seed
 
     def redact(self, text: str, spans: Sequence[Span]) -> RedactionResult:
+        """Replace ``spans`` in ``text`` using this redactor's mode.
+
+        Overlapping spans are merged first; spans outside ``text`` raise ``ValueError``.
+        """
         validate_spans_against_text(text, spans)
         groups = _merge_groups(spans)
         merged = [g[0] for g in groups]

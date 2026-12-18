@@ -50,10 +50,12 @@ class _Entry:
 
     @property
     def version(self) -> str:
+        """Dataset release this entry belongs to, e.g. ``v1``."""
         return str(self.manifest["version"])
 
     @property
     def id(self) -> str:
+        """Stable catalog id: ``<version>-<split>``."""
         return f"{self.version}-{self.split}"
 
 
@@ -278,6 +280,7 @@ def available_downloads(root: Path) -> list[str]:
 
 
 def write_catalog(catalog: dict[str, Any], out: Path) -> None:
+    """Write ``catalog`` as JSON atomically: a temp file, then ``os.replace``."""
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(f"{out.name}.tmp")
     try:

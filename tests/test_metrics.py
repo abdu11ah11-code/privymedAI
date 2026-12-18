@@ -14,7 +14,7 @@ from privymed.data_generation.entities import EntityFactory
 from privymed.data_generation.families import FAMILIES
 from privymed.data_generation.noise import CLEAN
 from privymed.evaluation import Mode, evaluate, match_document
-from privymed.evaluation.metrics import leak_chars
+from privymed.evaluation.metrics import Counts, leak_chars
 from privymed.schema import Document, EntityType, Span
 
 P, D, PH, ST, ID = (
@@ -232,3 +232,17 @@ def test_strict_mode_matches_seqeval() -> None:
     assert micro.precision == pytest.approx(precision_score(y_true, y_pred, **kw))
     assert micro.recall == pytest.approx(recall_score(y_true, y_pred, **kw))
     assert micro.f1 == pytest.approx(f1_score(y_true, y_pred, **kw))
+
+
+def test_counts_ratios_are_zero_when_empty() -> None:
+    empty = Counts()
+    assert (empty.precision, empty.recall, empty.f1) == (0.0, 0.0, 0.0)
+    only_fp = Counts(fp=3)
+    assert (only_fp.precision, only_fp.recall, only_fp.f1) == (0.0, 0.0, 0.0)
+
+
+def test_counts_add_accumulates_in_place() -> None:
+    total = Counts(tp=1, fp=2, fn=3)
+    total.add(Counts(tp=4, fp=5, fn=6))
+    assert (total.tp, total.fp, total.fn) == (5, 7, 9)
+    assert total.as_dict()["precision"] == round(5 / 12, 4)
