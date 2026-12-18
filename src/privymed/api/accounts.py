@@ -61,7 +61,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "request_access": frozenset({"owner", "admin", "reviewer", "researcher"}),
 }
 MODES = ("mask", "label", "surrogate")
-SYSTEMS = ("hybrid", "onnx", "regex")
+SYSTEMS = ("hybrid", "hybrid_v1", "onnx", "regex")
 ALL_LABELS = tuple(t.value for t in EntityType)
 # A new policy redacts every type except those off by default (PKLI P2: AGE, OCCUPATION,
 # EMPLOYER).

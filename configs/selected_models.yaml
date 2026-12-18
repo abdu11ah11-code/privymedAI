@@ -15,3 +15,10 @@ variants:
 hybrid:
   checkpoint: models/roberta_s7
   rules: {name_filter: true, regex_snap: true, regex_add: true}
+
+# Model v2.0 (PKLI upgrade, owner decision 2026-12-18, docs/MODEL_CHOICE.md): OpenMed PII
+# SuperClinical Small fine-tuned on dataset v2 (19 types), inside the v2 hybrid (regex_v2,
+# rules G and H). Chosen after the single eval-v2 run (E-020). The v1 entries above stay for
+# model v1.2 and for reproducing the Milestone 8 results.
+hybrid_v2:
+  checkpoint: models/openmed_small_v2_s42
