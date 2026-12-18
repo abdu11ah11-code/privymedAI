@@ -1,0 +1,12 @@
+{
+  "a": "hybrid_v2_dev_openmed_small_v2_s42_v21",
+  "b": "hybrid_v2_dev_backendonnx-int8_openmed_small_v2_s42_v21",
+  "docs": 900,
+  "identical_docs": 638,
+  "spans_only_a": 392,
+  "spans_only_b": 292,
+  "git": {
+    "commit": "c0a20bb",
+    "dirty": false
+  }
+}

@@ -44,7 +44,7 @@ from typing import Any
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
-from privymed.schema import EntityType
+from privymed.schema import OFF_BY_DEFAULT, EntityType
 
 ROLES = ("owner", "admin", "reviewer", "researcher", "viewer")
 # Plan 002: the API checks permissions, never role names. Owners are never created via the API.
@@ -61,8 +61,11 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "request_access": frozenset({"owner", "admin", "reviewer", "researcher"}),
 }
 MODES = ("mask", "label", "surrogate")
-SYSTEMS = ("hybrid", "onnx", "regex")
+SYSTEMS = ("hybrid", "hybrid_v1", "onnx", "regex")
 ALL_LABELS = tuple(t.value for t in EntityType)
+# A new policy redacts every type except those off by default (PKLI P2: AGE, OCCUPATION,
+# EMPLOYER).
+DEFAULT_LABELS = tuple(t.value for t in EntityType if t not in OFF_BY_DEFAULT)
 LOCKED_LABELS = frozenset({"PATIENT", "STAFF"})  # always redacted (owner decision)
 SESSION_HOURS = 8
 IDLE_MINUTES = 60
@@ -215,7 +218,7 @@ class User:
 
 @dataclass(frozen=True)
 class Policy:
-    labels: tuple[str, ...] = ALL_LABELS
+    labels: tuple[str, ...] = DEFAULT_LABELS
     mode: str = "label"
     system: str = "hybrid"
     indexed: bool = True

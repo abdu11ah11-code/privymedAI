@@ -1,0 +1,13 @@
+# PKLI P3 pre-registration for the single eval-v2 run (scripts/eval_v2_final.py).
+# Frozen in its own commit BEFORE the run; see docs/MODEL_BAKEOFF.md for the decision rule.
+# Checkpoints are the dev-selected epochs recorded in reports/train/<run>.json.
+systems:
+  regex_v2:            {system: regex_v2}
+  roberta_alone:       {system: transformer, params: {checkpoint: models/roberta_v2_s7}}
+  roberta_hybrid:      {system: hybrid, params: {checkpoint: models/roberta_v2_s7, v2: 1}}
+  deberta_alone:       {system: transformer, params: {checkpoint: models/deberta_v2_s42}}
+  deberta_hybrid:      {system: hybrid, params: {checkpoint: models/deberta_v2_s42, v2: 1}}
+  openmed_small_alone: {system: transformer, params: {checkpoint: models/openmed_small_v2_s42}}
+  openmed_small_hybrid: {system: hybrid, params: {checkpoint: models/openmed_small_v2_s42, v2: 1}}
+  mmbert_alone:        {system: transformer, params: {checkpoint: models/mmbert_v2_s42}}
+  mmbert_hybrid:       {system: hybrid, params: {checkpoint: models/mmbert_v2_s42, v2: 1}}

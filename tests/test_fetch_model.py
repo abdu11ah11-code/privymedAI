@@ -17,6 +17,9 @@ from privymed.config import find_repo_root
 
 def _load(monkeypatch: pytest.MonkeyPatch, target: Path, url: str) -> ModuleType:
     monkeypatch.setenv("PRIVYMED_MODEL_DIR", str(target))
+    monkeypatch.setenv("PRIVYMED_MODEL_V2_DIR", str(target.parent / (target.name + "_v2")))
+    monkeypatch.delenv("PRIVYMED_MODEL_V2_URL", raising=False)
+    monkeypatch.delenv("PRIVYMED_MODEL_V2_REPO", raising=False)
     monkeypatch.setenv("PRIVYMED_MODEL_URL", url)
     path = find_repo_root() / "scripts" / "fetch_model.py"
     spec = importlib.util.spec_from_file_location("fetch_model_under_test", path)
@@ -76,5 +79,39 @@ def test_skips_when_present(
     module = _load(monkeypatch, target, url)
     module.main()
     module.main()
-    assert "already present" in capsys.readouterr().out
+    assert "already present and verified" in capsys.readouterr().out
     assert sys.modules.get("fetch_model_under_test") is None
+
+
+def test_v2_model_is_fetched_and_verified_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    v1 = _source(tmp_path / "a", b"v1 model", b"v1 model")
+    v2 = _source(tmp_path / "b", b"v2 model", b"v2 model")
+    target = tmp_path / "out"
+    module = _load(monkeypatch, target, v1)
+    monkeypatch.setenv("PRIVYMED_MODEL_V2_URL", v2)
+    module.main()
+    assert (target.parent / "out_v2" / "model.fp32.onnx").read_bytes() == b"v2 model"
+
+
+def test_a_present_model_that_was_changed_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = _source(tmp_path, b"model", b"model")
+    target = tmp_path / "out"
+    module = _load(monkeypatch, target, url)
+    module.main()
+    (target / "model.fp32.onnx").write_bytes(b"modified on disk")
+    with pytest.raises(SystemExit, match="does not match"):
+        module.main()
+
+
+def test_no_v2_source_is_not_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    url = _source(tmp_path, b"m", b"m")
+    _load(monkeypatch, tmp_path / "out", url).main()
+    assert "will run model v1.2" in capsys.readouterr().out

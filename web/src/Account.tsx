@@ -26,11 +26,13 @@ import {
 import { Alert, Empty, EntityChips, ENTITY_ORDER, PageHead, Panel, Skeleton, When } from "./ui";
 
 const LABELS = ENTITY_ORDER;
-export const SYSTEMS: Record<string, string> = { hybrid: "Hybrid (RoBERTa + rules)", onnx: "RoBERTa only", regex: "Regex rules" };
-const SYSTEM_SHORT: Record<string, string> = { hybrid: "Hybrid", onnx: "RoBERTa", regex: "Regex" };
-// Dev-split figures from docs/EXPERIMENTS.md (E-007, E-009, E-001), the same ones the reports page shows.
+export const SYSTEMS: Record<string, string> = { hybrid: "Hybrid v2.0 (OpenMed PII + rules, 19 types)", hybrid_v1: "Hybrid v1.2 (RoBERTa + rules, 9 types)", onnx: "RoBERTa only", regex: "Regex rules" };
+const SYSTEM_SHORT: Record<string, string> = { hybrid: "Hybrid v2.0", hybrid_v1: "Hybrid v1.2", onnx: "RoBERTa", regex: "Regex" };
+// Figures from docs/EXPERIMENTS.md: v2.0 from E-020 (held-out synthetic eval-v2, 19 types);
+// the others from the v1 dev split (E-007, E-009, E-001), the same ones the reports page shows.
 const SYSTEM_HELP: Record<string, string> = {
-  hybrid: "Recommended. Best of these three on both measures: strict F1 0.994, 8 PII characters missed.",
+  hybrid: "Recommended. 19 types. On a held-out synthetic set, before its last rule: strict F1 0.976, 74 of 260,883 identifier characters missed.",
+  hybrid_v1: "The previous model, 9 types: strict F1 0.996 and 7 of 105,050 characters missed on the v1 development set.",
   onnx: "The fine-tuned model without the rule layer: strict F1 0.984, 13 characters missed.",
   regex: "Fast pattern rules only: strict F1 0.980, but 2,414 characters missed.",
 };

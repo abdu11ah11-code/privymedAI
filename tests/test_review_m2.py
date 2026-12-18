@@ -19,7 +19,7 @@ from privymed.data_generation.engine import NoteContext, generate_document
 from privymed.data_generation.entities import EntityFactory, Value
 from privymed.data_generation.families import FAMILIES, FAMILIES_BY_ID
 from privymed.data_generation.noise import NoiseApplier, NoiseProfile
-from privymed.schema import Document, EntityType, Span
+from privymed.schema import V1_TYPES, Document, EntityType, Span
 from privymed.validation import find_duplicates, masked_text, title_stats, validate
 
 CFG = DataConfig(
@@ -164,4 +164,4 @@ def test_every_split_meets_min_type_share(splits: dict[str, list[Document]]) -> 
     for split, docs in splits.items():
         c = Counter(s.label for d in docs for s in d.spans)
         total = sum(c.values())
-        assert min(c[t] / total for t in EntityType) >= 0.015, (split, c)
+        assert min(c[t] / total for t in V1_TYPES) >= 0.015, (split, c)

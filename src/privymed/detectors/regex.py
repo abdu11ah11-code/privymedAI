@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import ClassVar
 
 from privymed.detectors.base import Detector, trim_boundaries
 from privymed.detectors.cues import (
@@ -145,9 +146,11 @@ class RegexDetector(Detector):
     """Rule-based baseline. Deterministic, CPU-only, no dependencies beyond ``re``."""
 
     name = "regex"
+    rules: ClassVar[tuple[Rule, ...]] = RULES
+    priority: ClassVar[dict[EntityType, float]] = dict(PRIORITY)  # v2 subclass extends both
 
     def _candidates(self, text: str) -> Iterator[Span]:
-        for rule in RULES:
+        for rule in self.rules:
             for m in rule.pattern.finditer(text):
                 start, end = _trim(text, m.start(rule.group), m.end(rule.group))
                 if end > start:
@@ -156,7 +159,7 @@ class RegexDetector(Detector):
     def _detect(self, text: str) -> list[Span]:
         ranked = sorted(
             self._candidates(text),
-            key=lambda s: (-PRIORITY[s.label], -(s.end - s.start), s.start),
+            key=lambda s: (-self.priority[s.label], -(s.end - s.start), s.start),
         )
         kept: list[Span] = []
         for cand in ranked:

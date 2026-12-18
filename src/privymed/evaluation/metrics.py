@@ -38,7 +38,7 @@ from typing import Literal
 
 import numpy as np
 
-from privymed.schema import Document, EntityType, Span
+from privymed.schema import Document, EntityType, Span, report_types
 
 Mode = Literal["strict", "boundary", "partial", "overlap"]
 MODES: tuple[Mode, ...] = ("strict", "boundary", "partial", "overlap")
@@ -237,8 +237,12 @@ class EvalResult:
             block: dict[str, object] = {
                 "micro": self.micro(mode).as_dict(),
                 "macro_f1": round(self.macro_f1(mode), 4),
+                # v1 types always; v2 types only if they occur (v1 reports keep their shape)
                 "per_label": {
-                    label.value: c.as_dict() for label, c in self.per_label[mode].items()
+                    label.value: self.per_label[mode][label].as_dict()
+                    for label in report_types(
+                        lab.value for lab, c in self.per_label[mode].items() if c.tp + c.fp + c.fn
+                    )
                 },
             }
             if bootstrap:

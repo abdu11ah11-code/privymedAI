@@ -1,0 +1,14 @@
+# PKLI P2 step 5: the v1 RoBERTa recipe (E-004, roberta_s7 shipped in model v1.x) on dataset v2
+# (19 types, 37 BIO labels). Same hyper-parameters; seed 7 as the shipped v1 checkpoint.
+run_name: roberta_v2_s7
+model_name: roberta-base
+manifest: data/manifests/v2.json
+lr: 3.0e-5
+batch_size: 8
+grad_accum: 2
+epochs: 4
+patience: 2
+warmup_ratio: 0.1
+weight_decay: 0.01
+seed: 7
+precision: bf16

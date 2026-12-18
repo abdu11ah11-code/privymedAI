@@ -18,7 +18,7 @@ from privymed.data_generation.dataset import (
 )
 from privymed.data_generation.families import FAMILIES, FAMILIES_BY_ID
 from privymed.io import read_documents
-from privymed.schema import EntityType
+from privymed.schema import V1_TYPES
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -109,7 +109,7 @@ def test_every_split_has_all_entity_types_at_scale() -> None:
         from privymed.data_generation.dataset import generate_split
 
         docs = list(generate_split(split, members, 300, _small_cfg()))
-        assert {s.label for d in docs for s in d.spans} == set(EntityType), split
+        assert {s.label for d in docs for s in d.spans} == set(V1_TYPES), split
 
 
 def test_build_is_byte_reproducible(tmp_path: Path, built: tuple[Path, dict[str, object]]) -> None:

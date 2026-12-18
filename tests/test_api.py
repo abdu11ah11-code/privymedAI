@@ -59,7 +59,7 @@ def test_health_systems_and_headers(client: TestClient) -> None:
     h = client.get("/api/health")
     assert h.status_code == 200 and h.json()["status"] == "ok"
     s = client.get("/api/systems").json()
-    assert {x["name"] for x in s["systems"]} == {"hybrid", "onnx", "regex"}
+    assert {x["name"] for x in s["systems"]} == {"hybrid", "hybrid_v1", "onnx", "regex"}
     assert s["modes"] == ["mask", "label", "surrogate"]
     assert "SYNTHETIC" in s["disclaimer"] and s["max_chars"] == api.MAX_CHARS
     assert h.headers["cache-control"] == "no-store"
@@ -99,13 +99,13 @@ def test_redact_regex_all_modes(client: TestClient, mode: str) -> None:
 
 
 @needs_model
-def test_redact_hybrid_and_onnx_share_one_session(client: TestClient) -> None:
-    r = client.post("/api/redact", json={"text": NOTE, "system": "hybrid", "indexed": True})
+def test_redact_hybrid_v1_and_onnx_share_one_session(client: TestClient) -> None:
+    r = client.post("/api/redact", json={"text": NOTE, "system": "hybrid_v1", "indexed": True})
     assert r.status_code == 200
     assert SECRET not in r.json()["redacted_text"]
     assert "[PATIENT_1]" in r.json()["redacted_text"]
     assert client.post("/api/redact", json={"text": NOTE, "system": "onnx"}).status_code == 200
-    assert api._detectors["hybrid"].model is api._detectors["onnx"]  # type: ignore[attr-defined]
+    assert api._detectors["hybrid_v1"].model is api._detectors["onnx"]  # type: ignore[attr-defined]
 
 
 def test_offsets_are_python_code_points(client: TestClient) -> None:
@@ -330,3 +330,20 @@ def test_worst_case_reviewed_body_fits_the_limit(client: TestClient) -> None:
     body = json.dumps(payload, ensure_ascii=False).encode()
     r = client.post("/api/redact", content=body, headers={"content-type": "application/json"})
     assert r.status_code == 200, r.status_code
+
+
+def test_legacy_policy_also_redacts_default_on_v2_types() -> None:
+    v1_only = ["PATIENT", "STAFF", "DATE", "PHONE", "EMAIL", "CNIC", "ID", "ADDRESS", "HOSPITAL"]
+    allowed = api.policy_labels(v1_only, "hybrid")
+    assert {"GOV_ID", "FINANCIAL", "GROUP", "LOCATION"} <= allowed
+    assert not {"AGE", "OCCUPATION", "EMPLOYER"} & allowed
+    assert api.policy_labels(v1_only, "hybrid_v1") == set(v1_only)  # model v1.2: unchanged
+    assert api.policy_labels([*v1_only, "AGE"], "hybrid") == {*v1_only, "AGE"}  # a v2 policy
+
+
+def test_default_hybrid_falls_back_to_v1_without_the_v2_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(api, "available", lambda name: name != "hybrid")
+    assert api.resolve_system("hybrid") == "hybrid_v1"
+    assert api.resolve_system("regex") == "regex"

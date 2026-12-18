@@ -1,0 +1,37 @@
+{
+  "system": "openai/privacy-filter zero-shot, categories mapped to v2 types",
+  "label_map": {
+    "private_person": "PATIENT",
+    "private_address": "ADDRESS",
+    "private_email": "EMAIL",
+    "private_phone": "PHONE",
+    "private_url": "WEB",
+    "private_date": "DATE",
+    "account_number": "FINANCIAL",
+    "secret": "ID"
+  },
+  "unmapped_entity_groups": {},
+  "split": "v2 dev",
+  "n_docs": 900,
+  "seconds": 844.2,
+  "leaked_chars": 59678,
+  "gold_chars": 163495,
+  "leak_rate": 0.365,
+  "overlap_micro": {
+    "tp": 7964,
+    "fp": 8525,
+    "fn": 3440,
+    "precision": 0.483,
+    "recall": 0.6984,
+    "f1": 0.571
+  },
+  "strict_micro": {
+    "tp": 77,
+    "fp": 16412,
+    "fn": 11327,
+    "precision": 0.0047,
+    "recall": 0.0068,
+    "f1": 0.0055
+  },
+  "note": "8 coarse categories: strict and per-type scores are not comparable with the fine-tuned 19-type candidates; leaked_chars is label-independent."
+}
