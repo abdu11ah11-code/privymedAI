@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from privymed.schema import EntityType, Span
+from privymed.schema import V1_TYPES, EntityType, Span
 from privymed.training.alignment import (
     IGNORE,
     LABEL2ID,
@@ -28,8 +28,14 @@ def lab(name: str) -> int:
     return LABEL2ID[name]
 
 
-def test_label_set_is_bio_over_nine_types() -> None:
-    assert len(LABELS) == 1 + 2 * 9 and LABELS[0] == "O"
+def test_label_set_is_bio_over_all_types() -> None:
+    assert len(LABELS) == 1 + 2 * len(EntityType) and LABELS[0] == "O"
+
+
+def test_v1_label_ids_are_unchanged() -> None:
+    """The shipped v1 models output 19 label ids: v2 types are appended after them."""
+    v1 = ["O", *(f"{p}-{t.value}" for t in V1_TYPES for p in ("B", "I"))]
+    assert list(LABELS[:19]) == v1 and len(v1) == 19
 
 
 def test_all_subwords_labelled_b_then_i_and_specials_ignored() -> None:

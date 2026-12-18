@@ -3,7 +3,14 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from privymed.schema import Document, EntityType, Span, validate_spans_against_text
+from privymed.schema import (
+    V1_TYPES,
+    Document,
+    EntityType,
+    Span,
+    report_types,
+    validate_spans_against_text,
+)
 
 TEXT = "Patient Ayesha Khan seen by Dr. John Smith on 12/03/2024."
 #        0123456789...
@@ -12,8 +19,20 @@ STAFF = Span(start=28, end=42, label=EntityType.STAFF)  # "Dr. John Smith"
 DATE = Span(start=46, end=56, label=EntityType.DATE)  # "12/03/2024"
 
 
-def test_schema_has_exactly_nine_types() -> None:
-    assert len(EntityType) == 9
+def test_schema_v1_types_come_first_and_v2_types_are_appended() -> None:
+    assert len(V1_TYPES) == 9 and list(EntityType)[:9] == list(V1_TYPES)
+    assert [t.value for t in V1_TYPES] == [
+        "PATIENT", "STAFF", "DATE", "PHONE", "EMAIL", "CNIC", "ID", "ADDRESS", "HOSPITAL",
+    ]  # fmt: skip
+    assert {t.value for t in EntityType} - {t.value for t in V1_TYPES} == {
+        "AGE", "GOV_ID", "FINANCIAL", "VEHICLE", "WEB", "DEVICE_ID", "LOCATION",
+        "OCCUPATION", "EMPLOYER", "GROUP",
+    }  # fmt: skip
+
+
+def test_report_types_keep_the_v1_shape() -> None:
+    assert report_types([]) == list(V1_TYPES)
+    assert report_types(["GROUP", "PATIENT"]) == [*V1_TYPES, EntityType.GROUP]
 
 
 def test_offsets_match_expected_surface_text() -> None:

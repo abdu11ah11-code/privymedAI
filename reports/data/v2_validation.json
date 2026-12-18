@@ -1,0 +1,621 @@
+{
+  "errors": 0,
+  "warnings": 2,
+  "issues_by_check": {
+    "warning:identifier_overlap": 2
+  },
+  "issue_examples": [
+    {
+      "severity": "warning",
+      "check": "identifier_overlap",
+      "doc_id": null,
+      "message": "dev/AGE: 99% of strings seen in train"
+    },
+    {
+      "severity": "warning",
+      "check": "identifier_overlap",
+      "doc_id": null,
+      "message": "test_id/AGE: 100% of strings seen in train"
+    }
+  ],
+  "duplicates": {
+    "doc_id_collisions": 0,
+    "exact_within": {},
+    "exact_cross": 0,
+    "near_within": {},
+    "near_cross": 0,
+    "near_cross_examples": [],
+    "max_cross_jaccard": 0.0,
+    "structural_cross": 0,
+    "structural_cross_examples": [],
+    "max_structural_cross_jaccard": 0.07
+  },
+  "identifier_overlap_with_train": {
+    "dev": {
+      "PATIENT": {
+        "distinct": 1616,
+        "seen_in_train": 381,
+        "share": 0.236,
+        "token_share": 0.754
+      },
+      "STAFF": {
+        "distinct": 1090,
+        "seen_in_train": 362,
+        "share": 0.332,
+        "token_share": 0.831
+      },
+      "DATE": {
+        "distinct": 1556,
+        "seen_in_train": 380,
+        "share": 0.244,
+        "token_share": 0.354
+      },
+      "PHONE": {
+        "distinct": 797,
+        "seen_in_train": 19,
+        "share": 0.024,
+        "token_share": 0.18
+      },
+      "EMAIL": {
+        "distinct": 231,
+        "seen_in_train": 1,
+        "share": 0.004,
+        "token_share": 0.004
+      },
+      "CNIC": {
+        "distinct": 455,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.019
+      },
+      "ID": {
+        "distinct": 408,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.0
+      },
+      "ADDRESS": {
+        "distinct": 293,
+        "seen_in_train": 21,
+        "share": 0.072,
+        "token_share": 0.468
+      },
+      "HOSPITAL": {
+        "distinct": 223,
+        "seen_in_train": 6,
+        "share": 0.027,
+        "token_share": 0.304
+      },
+      "AGE": {
+        "distinct": 186,
+        "seen_in_train": 184,
+        "share": 0.989,
+        "token_share": 0.989
+      },
+      "GOV_ID": {
+        "distinct": 145,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.0
+      },
+      "FINANCIAL": {
+        "distinct": 159,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.089
+      },
+      "VEHICLE": {
+        "distinct": 109,
+        "seen_in_train": 3,
+        "share": 0.028,
+        "token_share": 0.16
+      },
+      "WEB": {
+        "distinct": 445,
+        "seen_in_train": 22,
+        "share": 0.049,
+        "token_share": 0.049
+      },
+      "DEVICE_ID": {
+        "distinct": 155,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.0
+      },
+      "LOCATION": {
+        "distinct": 31,
+        "seen_in_train": 12,
+        "share": 0.387,
+        "token_share": 0.359
+      },
+      "OCCUPATION": {
+        "distinct": 6,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.0
+      },
+      "EMPLOYER": {
+        "distinct": 5,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.182
+      },
+      "GROUP": {
+        "distinct": 11,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.0
+      }
+    },
+    "test_id": {
+      "PATIENT": {
+        "distinct": 2298,
+        "seen_in_train": 543,
+        "share": 0.236,
+        "token_share": 0.737
+      },
+      "STAFF": {
+        "distinct": 1829,
+        "seen_in_train": 502,
+        "share": 0.274,
+        "token_share": 0.782
+      },
+      "DATE": {
+        "distinct": 2746,
+        "seen_in_train": 781,
+        "share": 0.284,
+        "token_share": 0.344
+      },
+      "PHONE": {
+        "distinct": 1155,
+        "seen_in_train": 28,
+        "share": 0.024,
+        "token_share": 0.148
+      },
+      "EMAIL": {
+        "distinct": 657,
+        "seen_in_train": 32,
+        "share": 0.049,
+        "token_share": 0.049
+      },
+      "CNIC": {
+        "distinct": 493,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.017
+      },
+      "ID": {
+        "distinct": 1696,
+        "seen_in_train": 1,
+        "share": 0.001,
+        "token_share": 0.001
+      },
+      "ADDRESS": {
+        "distinct": 463,
+        "seen_in_train": 35,
+        "share": 0.076,
+        "token_share": 0.425
+      },
+      "HOSPITAL": {
+        "distinct": 260,
+        "seen_in_train": 10,
+        "share": 0.038,
+        "token_share": 0.244
+      },
+      "AGE": {
+        "distinct": 94,
+        "seen_in_train": 94,
+        "share": 1.0,
+        "token_share": 1.0
+      },
+      "GOV_ID": {
+        "distinct": 244,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.0
+      },
+      "FINANCIAL": {
+        "distinct": 264,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.077
+      },
+      "VEHICLE": {
+        "distinct": 258,
+        "seen_in_train": 4,
+        "share": 0.016,
+        "token_share": 0.087
+      },
+      "WEB": {
+        "distinct": 148,
+        "seen_in_train": 18,
+        "share": 0.122,
+        "token_share": 0.122
+      },
+      "DEVICE_ID": {
+        "distinct": 242,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.0
+      },
+      "LOCATION": {
+        "distinct": 27,
+        "seen_in_train": 12,
+        "share": 0.444,
+        "token_share": 0.389
+      },
+      "OCCUPATION": {
+        "distinct": 7,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.111
+      },
+      "EMPLOYER": {
+        "distinct": 7,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.1
+      },
+      "GROUP": {
+        "distinct": 10,
+        "seen_in_train": 0,
+        "share": 0.0,
+        "token_share": 0.0
+      }
+    }
+  },
+  "formats_unseen_in_train": {
+    "dev": {
+      "GOV_ID": [
+        "nicop"
+      ],
+      "GROUP": [
+        "caste"
+      ]
+    },
+    "test_id": {
+      "GROUP": [
+        "caste"
+      ]
+    }
+  },
+  "title_stats": {
+    "train": {
+      "PATIENT_after_dr": 0.003,
+      "STAFF_after_dr": 0.434
+    },
+    "dev": {
+      "PATIENT_after_dr": 0.002,
+      "STAFF_after_dr": 0.651
+    },
+    "test_id": {
+      "PATIENT_after_dr": 0.005,
+      "STAFF_after_dr": 0.506
+    }
+  },
+  "stats": {
+    "train": {
+      "documents": 6000,
+      "characters": 2958983,
+      "word_tokens": 679436,
+      "length_words": {
+        "mean": 72.1,
+        "median": 61.0,
+        "p90": 135.0,
+        "min": 13.0,
+        "max": 282.0
+      },
+      "length_tokens": {
+        "mean": 113.2,
+        "median": 94.0,
+        "p90": 220.0,
+        "min": 19.0,
+        "max": 394.0
+      },
+      "spans": 71966,
+      "spans_per_doc": 11.99,
+      "spans_by_type": {
+        "PATIENT": 11462,
+        "STAFF": 10673,
+        "DATE": 13272,
+        "PHONE": 4974,
+        "EMAIL": 1936,
+        "CNIC": 2128,
+        "ID": 6758,
+        "ADDRESS": 1741,
+        "HOSPITAL": 6934,
+        "AGE": 4085,
+        "GOV_ID": 1021,
+        "FINANCIAL": 951,
+        "VEHICLE": 858,
+        "WEB": 996,
+        "DEVICE_ID": 536,
+        "LOCATION": 1496,
+        "OCCUPATION": 883,
+        "EMPLOYER": 479,
+        "GROUP": 783
+      },
+      "share_by_type": {
+        "PATIENT": 0.1593,
+        "STAFF": 0.1483,
+        "DATE": 0.1844,
+        "PHONE": 0.0691,
+        "EMAIL": 0.0269,
+        "CNIC": 0.0296,
+        "ID": 0.0939,
+        "ADDRESS": 0.0242,
+        "HOSPITAL": 0.0964,
+        "AGE": 0.0568,
+        "GOV_ID": 0.0142,
+        "FINANCIAL": 0.0132,
+        "VEHICLE": 0.0119,
+        "WEB": 0.0138,
+        "DEVICE_ID": 0.0074,
+        "LOCATION": 0.0208,
+        "OCCUPATION": 0.0123,
+        "EMPLOYER": 0.0067,
+        "GROUP": 0.0109
+      },
+      "entity_free_share": 0.0592,
+      "bundle_share": 0.2957,
+      "noise": {
+        "clean": 4186,
+        "light": 1116,
+        "upper": 177,
+        "heavy": 407,
+        "lower": 114
+      },
+      "typo_spans": 163,
+      "doc_types": {
+        "admission_form": 285,
+        "bundle": 1774,
+        "non_phi": 355,
+        "billing": 306,
+        "device_telehealth": 281,
+        "discharge_summary": 299,
+        "lab_report": 304,
+        "medicolegal": 305,
+        "opd_note": 310,
+        "progress_note": 300,
+        "radiology_report": 308,
+        "referral": 294,
+        "prescription": 277,
+        "transplant_workup": 310,
+        "appointment": 292
+      },
+      "formats_by_type": {
+        "PATIENT": 7,
+        "STAFF": 4,
+        "DATE": 14,
+        "PHONE": 17,
+        "EMAIL": 4,
+        "CNIC": 3,
+        "ID": 11,
+        "ADDRESS": 8,
+        "HOSPITAL": 2,
+        "AGE": 1,
+        "GOV_ID": 6,
+        "FINANCIAL": 7,
+        "VEHICLE": 4,
+        "WEB": 5,
+        "DEVICE_ID": 3,
+        "LOCATION": 4,
+        "OCCUPATION": 1,
+        "EMPLOYER": 1,
+        "GROUP": 3
+      }
+    },
+    "dev": {
+      "documents": 900,
+      "characters": 407837,
+      "word_tokens": 92254,
+      "length_words": {
+        "mean": 63.2,
+        "median": 51.0,
+        "p90": 121.0,
+        "min": 19.0,
+        "max": 173.0
+      },
+      "length_tokens": {
+        "mean": 102.5,
+        "median": 78.0,
+        "p90": 200.0,
+        "min": 29.0,
+        "max": 272.0
+      },
+      "spans": 11404,
+      "spans_per_doc": 12.67,
+      "spans_by_type": {
+        "PATIENT": 1859,
+        "STAFF": 1295,
+        "DATE": 1761,
+        "PHONE": 821,
+        "EMAIL": 238,
+        "CNIC": 498,
+        "ID": 419,
+        "ADDRESS": 322,
+        "HOSPITAL": 1140,
+        "AGE": 325,
+        "GOV_ID": 145,
+        "FINANCIAL": 159,
+        "VEHICLE": 109,
+        "WEB": 469,
+        "DEVICE_ID": 155,
+        "LOCATION": 1033,
+        "OCCUPATION": 241,
+        "EMPLOYER": 96,
+        "GROUP": 319
+      },
+      "share_by_type": {
+        "PATIENT": 0.163,
+        "STAFF": 0.1136,
+        "DATE": 0.1544,
+        "PHONE": 0.072,
+        "EMAIL": 0.0209,
+        "CNIC": 0.0437,
+        "ID": 0.0367,
+        "ADDRESS": 0.0282,
+        "HOSPITAL": 0.1,
+        "AGE": 0.0285,
+        "GOV_ID": 0.0127,
+        "FINANCIAL": 0.0139,
+        "VEHICLE": 0.0096,
+        "WEB": 0.0411,
+        "DEVICE_ID": 0.0136,
+        "LOCATION": 0.0906,
+        "OCCUPATION": 0.0211,
+        "EMPLOYER": 0.0084,
+        "GROUP": 0.028
+      },
+      "entity_free_share": 0.0433,
+      "bundle_share": 0.3167,
+      "noise": {
+        "clean": 629,
+        "upper": 44,
+        "light": 156,
+        "heavy": 56,
+        "lower": 15
+      },
+      "typo_spans": 13,
+      "doc_types": {
+        "admission_form": 73,
+        "appointment": 73,
+        "bundle": 285,
+        "device_telehealth": 65,
+        "non_phi": 39,
+        "opd_note": 71,
+        "referral": 78,
+        "transplant_workup": 69,
+        "billing": 79,
+        "medicolegal": 68
+      },
+      "formats_by_type": {
+        "PATIENT": 6,
+        "STAFF": 4,
+        "DATE": 14,
+        "PHONE": 17,
+        "EMAIL": 2,
+        "CNIC": 3,
+        "ID": 11,
+        "ADDRESS": 8,
+        "HOSPITAL": 2,
+        "AGE": 1,
+        "GOV_ID": 3,
+        "FINANCIAL": 2,
+        "VEHICLE": 4,
+        "WEB": 5,
+        "DEVICE_ID": 3,
+        "LOCATION": 4,
+        "OCCUPATION": 1,
+        "EMPLOYER": 1,
+        "GROUP": 4
+      }
+    },
+    "test_id": {
+      "documents": 1500,
+      "characters": 790077,
+      "word_tokens": 175896,
+      "length_words": {
+        "mean": 73.9,
+        "median": 56.0,
+        "p90": 139.0,
+        "min": 23.0,
+        "max": 266.0
+      },
+      "length_tokens": {
+        "mean": 117.3,
+        "median": 108.0,
+        "p90": 226.0,
+        "min": 33.0,
+        "max": 384.0
+      },
+      "spans": 19836,
+      "spans_per_doc": 13.22,
+      "spans_by_type": {
+        "PATIENT": 2675,
+        "STAFF": 2166,
+        "DATE": 3472,
+        "PHONE": 1213,
+        "EMAIL": 857,
+        "CNIC": 519,
+        "ID": 1919,
+        "ADDRESS": 519,
+        "HOSPITAL": 2424,
+        "AGE": 762,
+        "GOV_ID": 244,
+        "FINANCIAL": 264,
+        "VEHICLE": 258,
+        "WEB": 156,
+        "DEVICE_ID": 242,
+        "LOCATION": 1004,
+        "OCCUPATION": 508,
+        "EMPLOYER": 390,
+        "GROUP": 244
+      },
+      "share_by_type": {
+        "PATIENT": 0.1349,
+        "STAFF": 0.1092,
+        "DATE": 0.175,
+        "PHONE": 0.0612,
+        "EMAIL": 0.0432,
+        "CNIC": 0.0262,
+        "ID": 0.0967,
+        "ADDRESS": 0.0262,
+        "HOSPITAL": 0.1222,
+        "AGE": 0.0384,
+        "GOV_ID": 0.0123,
+        "FINANCIAL": 0.0133,
+        "VEHICLE": 0.013,
+        "WEB": 0.0079,
+        "DEVICE_ID": 0.0122,
+        "LOCATION": 0.0506,
+        "OCCUPATION": 0.0256,
+        "EMPLOYER": 0.0197,
+        "GROUP": 0.0123
+      },
+      "entity_free_share": 0.064,
+      "bundle_share": 0.2793,
+      "noise": {
+        "clean": 1054,
+        "heavy": 96,
+        "light": 273,
+        "lower": 32,
+        "upper": 45
+      },
+      "typo_spans": 49,
+      "doc_types": {
+        "non_phi": 96,
+        "billing": 122,
+        "device_telehealth": 106,
+        "discharge_summary": 122,
+        "lab_report": 131,
+        "medicolegal": 128,
+        "prescription": 124,
+        "transplant_workup": 133,
+        "appointment": 119,
+        "bundle": 419
+      },
+      "formats_by_type": {
+        "PATIENT": 6,
+        "STAFF": 4,
+        "DATE": 14,
+        "PHONE": 17,
+        "EMAIL": 4,
+        "CNIC": 3,
+        "ID": 11,
+        "ADDRESS": 8,
+        "HOSPITAL": 2,
+        "AGE": 1,
+        "GOV_ID": 1,
+        "FINANCIAL": 2,
+        "VEHICLE": 4,
+        "WEB": 2,
+        "DEVICE_ID": 3,
+        "LOCATION": 3,
+        "OCCUPATION": 1,
+        "EMPLOYER": 1,
+        "GROUP": 2
+      }
+    }
+  }
+}

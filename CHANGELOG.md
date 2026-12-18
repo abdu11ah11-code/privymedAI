@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added (branch `pkli-p2-categories`, PKLI P2, in progress)
+- **Entity categories v2 (draft)**, `docs/CATEGORIES_V2.md`: the 9 v1 types unchanged plus AGE, GOV_ID, FINANCIAL, VEHICLE, WEB, DEVICE_ID, LOCATION, OCCUPATION, EMPLOYER and GROUP (religion, sect, caste or biradari, ethnicity). Owner decisions 2026-12-17: ages, occupation and employer stay visible (off by default in a new policy); GROUP is hidden.
+- The schema, evaluator, validation report, institute policy and web type lists know the new types. New types are appended after the v1 types, so the v1 label ids and the shipped model v1.2 are unchanged; v1 reports keep their exact shape (new types appear only when present). The LLM system keeps the v1 schema. No model detects the new types yet.
+
 PKLI upgrade P0 and P1, merged into `main` on 2026-12-17 (launch plan section "PKLI upgrade"). Detection model v1.2 unchanged.
 
 ### Added
@@ -18,6 +22,12 @@ PKLI upgrade P0 and P1, merged into `main` on 2026-12-17 (launch plan section "P
 - **Length-bucketed batching** in the windowed token classifier: the windows of one call are sorted by token length before they are cut into batches, then put back in order. Measured on all 600 dev notes with `scripts/parity_dev.py`: batched spans equal one-note-per-call spans on CPU and on CUDA (0 notes differ). Detection results are unchanged (model v1.2).
 - **Demo preflight** (`scripts/demo_preflight.py`, PKLI plan Phase 0): checks the environment, the port, the model files (SHA-256) and `web/dist`, starts the server with network access blocked, waits for the hybrid, redacts one synthetic note and prints READY. `docs/pilot/DEMO_DAY_CHECKLIST.md` lists the measured failure causes (a plain `uv run` needs github.com; port 8000 in use) and the fallback.
 - **Scale benchmark** (`scripts/benchmark_scale.py`, `docs/SCALE_BENCHMARK.md`): the current hybrid on CPU (one note per call vs batched) and on the laptop GPU (CUDA, separate environment), on new synthetic notes, long notes and a 100,000-row synthetic CSV, with 1-million extrapolations. No detection change.
+
+## [1.3.0] — 2026-12-18 (detection model v2.0, 19 types; PKLI upgrade P2 and P3)
+
+### Added
+- Model v2.0 as the server's default hybrid (OpenMed PII Small + v2 rules, rules G and H); 19 entity types; model v1.2 kept as `hybrid_v1`. See `docs/RELEASES.md`, `docs/MODEL_CHOICE.md`, `docs/MODEL_BAKEOFF.md` and E-016 to E-022 in `docs/EXPERIMENTS.md`.
+- Synthetic dataset v2 with a held-out eval-v2 set, run once for the model bake-off.
 
 ## [1.2.5] — 2026-12-14 (interface follow-ups; detection model v1.2 unchanged)
 

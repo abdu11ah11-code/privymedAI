@@ -54,7 +54,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data/scale"
 NOTES = DATA / "notes_dev_families_seed2027.jsonl"
 CSV_PATH = DATA / "wide_100k.csv"
-MODEL = "roberta_s7"
+MODEL = os.environ.get("PRIVYMED_BENCH_MODEL", "roberta_s7")  # set by --model for workers
+V2 = os.environ.get("PRIVYMED_BENCH_V2", "0") == "1"  # hybrid v2 mode (model v2.0)
 SCALE_SEED = 2027
 N_NOTES = 3000
 CSV_ROWS = 100_000
@@ -224,7 +225,7 @@ def worker(cfg: dict[str, Any], sizes: tuple[int, int, int]) -> dict[str, Any]:
         max_batch_tokens=cfg.get("tokens"),
     )
     providers = model.runner.session.get_providers()
-    det = HybridDetector(backend="onnx", model=model, batch_size=cfg["batch"])
+    det = HybridDetector(backend="onnx", model=model, batch_size=cfg["batch"], v2=V2)
     load_s = time.perf_counter() - t0
     for item in sets["short"][:WARMUP]:
         det.detect(item[0])
@@ -324,10 +325,19 @@ def main() -> None:
     parser.add_argument("--sizes", type=int, nargs=3, default=[1000, 200, 500],
                         metavar=("SHORT", "LONG", "CSV_ROWS"))  # fmt: skip
     parser.add_argument("--gpu-python", help="python.exe of a venv with onnxruntime-gpu")
+    parser.add_argument("--model", help="ONNX export in models/onnx (default roberta_s7)")
+    parser.add_argument("--v2", action="store_true", help="hybrid v2 mode (model v2.0)")
     parser.add_argument("--configs", help="comma-separated config names (default: all)")
     parser.add_argument("--out", default="phase1_benchmark.json", help="file in reports/eval/scale")
     parser.add_argument("--worker", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.model:  # workers are subprocesses: pass the choice through the environment
+        os.environ["PRIVYMED_BENCH_MODEL"] = args.model
+    if args.v2:
+        os.environ["PRIVYMED_BENCH_V2"] = "1"
+    global MODEL, V2
+    MODEL = os.environ.get("PRIVYMED_BENCH_MODEL", MODEL)
+    V2 = os.environ.get("PRIVYMED_BENCH_V2", "0") == "1"
     sizes = (args.sizes[0], args.sizes[1], args.sizes[2])
     if args.worker:
         cfg = next(c for c in CONFIGS if c["name"] == args.worker)
@@ -353,7 +363,7 @@ def main() -> None:
     import psutil
 
     from privymed.evaluation.runner import _git_state
-    from privymed.release import MODEL_VERSION, RELEASE
+    from privymed.release import RELEASE
 
     t = time.perf_counter()
     with CSV_PATH.open(encoding="utf-8", newline="") as fh:
@@ -387,8 +397,8 @@ def main() -> None:
     report = {
         "machine_label": LABEL,
         "release": RELEASE,
-        "model_version": MODEL_VERSION,
-        "system": f"hybrid ({MODEL} ONNX fp32 + rules), no retraining",
+        "model_version": "2.0" if V2 else "1.2",  # the hybrid measured (v2 mode or not)
+        "system": f"hybrid{' v2' if V2 else ''} ({MODEL} ONNX fp32 + rules)",
         "data": "synthetic: v1 generator, dev template families, seed 2027; never the test sets",
         "git": _git_state(ROOT),
         "rounds": args.rounds,

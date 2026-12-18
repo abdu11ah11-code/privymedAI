@@ -591,3 +591,154 @@ Exact per-run values are in the report. The LLM had 0 parse failures (test-ID 68
 
 - Dev was seen during development. The gain checks that the rule does no harm on dev; it is not an unbiased estimate.
 - A real text could hold two different identifiers of one type joined by these characters, such as a date range written "03/2024-04/2024". Rule F would join them into one span. Both are still redacted, but they count as one entity. Train and dev contain no such case.
+
+## E-016 — Rules for the v2 types (`regex_v2`), dataset v2 / dev (PKLI P2)
+
+- **Date:** 2026-12-17. **Dev only.** The held-out eval-v2 set (`data/manifests/v2.json`, frozen at `649ea7a`) was not opened; it is run once at the end of the P3 bake-off.
+- **Commit:** `adae9d6`. Command: `uv run --no-sync privymed-eval --system regex_v2 --manifest data/manifests/v2.json --split dev --report-dir reports/eval/v2` (`reports/eval/v2/regex_v2_v2_dev.json`).
+- **What:** `src/privymed/detectors/regex_v2.py` = the v1 rules plus shape rules (URL, IP, IBAN, card, plate) and cue rules (GOV_ID, accounts and wallets, device serials, ages, LOCATION, GROUP, OCCUPATION, EMPLOYER). Cues in `detectors/cues.py`, each tested to occur in v2 train/dev (`tests/test_cues.py`). One dev iteration: upper-case URLs, an IP before a full stop, plate-shaped IDs and dates (`MRN-2017`, `AUG-2020`) and upper-case `AGE:`.
+
+### Results (v2 dev, 900 documents, 11,404 gold spans, 163,495 gold identifier characters)
+
+Strict micro: precision 0.993, recall 0.812, F1 0.893 (95% CI 0.886 to 0.901); 22,237 gold characters missed (13.6%).
+
+| Type | P | R | F1 | | Type | P | R | F1 |
+|---|---|---|---|---|---|---|---|---|
+| PATIENT | 0.963 | 0.642 | 0.771 | | AGE | 0.997 | 0.991 | 0.994 |
+| STAFF | 0.996 | 0.751 | 0.857 | | GOV_ID | 1.000 | 0.986 | 0.993 |
+| DATE | 1.000 | 0.999 | 1.000 | | FINANCIAL | 1.000 | 1.000 | 1.000 |
+| PHONE | 1.000 | 1.000 | 1.000 | | VEHICLE | 1.000 | 0.982 | 0.991 |
+| EMAIL | 1.000 | 1.000 | 1.000 | | WEB | 1.000 | 1.000 | 1.000 |
+| CNIC | 0.996 | 1.000 | 0.998 | | DEVICE_ID | 1.000 | 0.961 | 0.980 |
+| ID | 1.000 | 0.950 | 0.974 | | LOCATION | 1.000 | 0.381 | 0.552 |
+| ADDRESS | 1.000 | 0.994 | 0.997 | | OCCUPATION | 1.000 | 0.320 | 0.484 |
+| HOSPITAL | 0.991 | 0.854 | 0.918 | | EMPLOYER | 1.000 | 0.938 | 0.968 |
+| | | | | | GROUP | 1.000 | 0.530 | 0.693 |
+
+- The structured new types (WEB, FINANCIAL, GOV_ID, VEHICLE, DEVICE_ID, AGE) are well covered by rules on dev. LOCATION, OCCUPATION and GROUP without a cue are mostly missed, as expected: they need the model (E-017).
+- **Limits:** dev was used to write the rules, so these numbers are optimistic; the v2 data comes from the same generator author as the rules (CLAUDE.md rule 3); synthetic only.
+
+## E-017 — RoBERTa recipe on dataset v2 (19 types), v2 / dev (PKLI P2)
+
+- **Date:** 2026-12-17, laptop GPU on mains power. **Dev only;** eval-v2 not opened.
+- **Training:** `uv run --no-sync privymed-train --config configs/train/roberta_v2.yaml` at commit `efa6921` (clean). The v1 recipe unchanged (E-004 hyper-parameters, seed 7), 37 labels. Best dev strict F1 0.9314 at epoch 2 of 4; 556 s; peak GPU memory 3.7 GiB (`reports/train/roberta_v2_s7.json`). Weights in `models/roberta_v2_s7` (not in git).
+- **Evaluation:** `uv run --no-sync privymed-eval --system transformer --manifest data/manifests/v2.json --split dev --param checkpoint=models/roberta_v2_s7 --report-dir reports/eval/v2` (`reports/eval/v2/transformer_v2_dev_roberta_v2_s7.json`).
+
+### Results (v2 dev, 900 documents, 11,404 gold spans, 163,495 gold identifier characters)
+
+Model alone, no rules: strict micro precision 0.925, recall 0.938, F1 0.931 (95% CI 0.926 to 0.937); macro F1 0.869; **375 gold characters missed (0.23%)**, against 22,237 (13.6%) for the rules alone (E-016).
+
+| Type | P | R | F1 | | Type | P | R | F1 |
+|---|---|---|---|---|---|---|---|---|
+| PATIENT | 0.941 | 0.958 | 0.950 | | AGE | 0.945 | 1.000 | 0.972 |
+| STAFF | 0.987 | 0.967 | 0.977 | | GOV_ID | 0.404 | 0.434 | 0.419 |
+| DATE | 1.000 | 1.000 | 1.000 | | FINANCIAL | 0.757 | 0.704 | 0.730 |
+| PHONE | 0.943 | 1.000 | 0.970 | | VEHICLE | 0.973 | 0.982 | 0.977 |
+| EMAIL | 0.665 | 0.802 | 0.728 | | WEB | 0.935 | 0.951 | 0.943 |
+| CNIC | 0.859 | 1.000 | 0.924 | | DEVICE_ID | 0.851 | 0.845 | 0.848 |
+| ID | 0.927 | 0.785 | 0.850 | | LOCATION | 0.896 | 0.924 | 0.910 |
+| ADDRESS | 0.970 | 1.000 | 0.985 | | OCCUPATION | 0.758 | 0.805 | 0.781 |
+| HOSPITAL | 0.988 | 0.996 | 0.992 | | EMPLOYER | 0.887 | 0.979 | 0.931 |
+| | | | | | GROUP | 0.712 | 0.564 | 0.629 |
+
+- **Model and rules are complementary.** The model finds what rules miss (LOCATION 0.910 vs 0.552, OCCUPATION 0.781 vs 0.484, names); the rules are near-perfect where the model confuses look-alike numbers (GOV_ID 0.419 vs 0.993, FINANCIAL 0.730 vs 1.000, EMAIL 0.728 vs 1.000, and CNIC false positives, mostly NICOP and B-form numbers that have the CNIC shape). A v2 hybrid (model + `regex_v2`) is the next measurement (P3).
+- **GROUP is the weakest type** (recall 0.564): castes such as "Awan" or "Syed" are also surnames, and the dev split uses different word lists from train (pools are partitioned per split).
+- **Not comparable with v1 numbers:** v2 dev has 19 types, new document families and held-out word lists; v1 dev F1 (0.984, E-009) is on 9 types.
+- **Limits:** one seed; dev was used to pick the epoch; synthetic data from the same author as the rules and templates.
+
+## E-018 — Hybrid v2 (RoBERTa v2 + `regex_v2` + rule G), v2 / dev (PKLI P3)
+
+- **Date:** 2026-12-17. **Dev only;** eval-v2 not opened. Commit `b1c1adf`.
+- **Command:** `uv run --no-sync privymed-eval --system hybrid --manifest data/manifests/v2.json --split dev --param checkpoint=models/roberta_v2_s7 --param v2=1 --report-dir reports/eval/v2` (`reports/eval/v2/hybrid_v2_dev_roberta_v2_s7_v21.json`).
+- **What:** the v1 hybrid rules A to F, with the v2 rules (`regex_v2`), rules B and C extended to GOV_ID, FINANCIAL, VEHICLE, WEB, DEVICE_ID and AGE, and new rule G (a model span overlapped by a differently labelled regex span of those types takes the regex span). Rule G was designed from the E-017 dev confusions (NICOP and B-form called CNIC); its effect is measured on the same dev set, so it is optimistic.
+
+### Results (v2 dev, 900 documents, 163,495 gold identifier characters)
+
+Strict micro F1 **0.965** (precision 0.965, recall 0.965; 95% CI 0.961 to 0.969), macro F1 0.950; **298 gold characters missed (0.18%)**, against 375 for the model alone (E-017) and 22,237 for the rules alone (E-016).
+
+| Type | F1 model (E-017) | F1 hybrid v2 | | Type | F1 model | F1 hybrid v2 |
+|---|---|---|---|---|---|---|
+| PATIENT | 0.950 | 0.955 | | AGE | 0.972 | 0.970 |
+| STAFF | 0.977 | 0.981 | | GOV_ID | 0.419 | 0.929 |
+| DATE | 1.000 | 1.000 | | FINANCIAL | 0.730 | 0.994 |
+| PHONE | 0.970 | 1.000 | | VEHICLE | 0.977 | 1.000 |
+| EMAIL | 0.728 | 1.000 | | WEB | 0.943 | 1.000 |
+| CNIC | 0.924 | 0.998 | | DEVICE_ID | 0.848 | 0.977 |
+| ID | 0.850 | 0.975 | | LOCATION | 0.910 | 0.921 |
+| ADDRESS | 0.985 | 0.985 | | OCCUPATION | 0.781 | 0.789 |
+| HOSPITAL | 0.992 | 0.992 | | EMPLOYER | 0.931 | 0.950 |
+| | | | | GROUP | 0.629 | 0.643 |
+
+- The rules fix the number types; what remains is in the types only the model can find: GROUP (0.643), OCCUPATION (0.789; not redacted by default), LOCATION (0.921). These decide the bake-off.
+
+## E-019 — Bake-off candidates on v2 / dev (PKLI P3)
+
+- **Date:** 2026-12-17 (training) and 2026-12-18 (scoring); laptop GPU on mains power. **Dev only;** eval-v2 not opened.
+- **Training** (`configs/train/<name>.yaml`, reports in `reports/train/`): DeBERTa-v3-base (`deberta_v2`: 2,222 s, 5.4 GiB, best epoch 3), OpenMed PII SuperClinical Small (`openmed_small_v2`: 665 s, 4.5 GiB, best epoch 4), mmBERT-base (`mmbert_v2`: 13,642 s, 6.2 GiB peak, above the 6 GB card, so Windows spilled into system memory, best epoch 3). Every candidate got a fresh 37-label head and the same v2 train data and recipe.
+- **Scoring:** `privymed-eval --system transformer|hybrid --manifest data/manifests/v2.json --split dev --param checkpoint=models/<run> [--param v2=1]` (`reports/eval/v2/`). Latency: PyTorch on the laptop GPU, mean ms per document from those reports, one run each (indicative only; CPU speed after the choice).
+
+### Results (v2 dev, 900 documents, 163,495 gold identifier characters)
+
+| System | Strict F1 | Missed chars | GROUP | LOCATION | OCCUPATION | EMPLOYER | GOV_ID | ms/doc (GPU) |
+|---|---|---|---|---|---|---|---|---|
+| Rules only (`regex_v2`) | 0.893 | 22,237 | 0.693 | 0.552 | 0.484 | 0.968 | 0.993 | 1.3 |
+| RoBERTa alone | 0.931 | 375 | 0.629 | 0.910 | 0.781 | 0.931 | 0.419 | 14.7 |
+| RoBERTa hybrid | 0.965 | **298** | 0.643 | 0.921 | 0.790 | 0.950 | 0.929 | 17.1 |
+| DeBERTa-v3 alone | 0.955 | 325 | 0.647 | 0.956 | 0.786 | 0.714 | 0.468 | 29.2 |
+| DeBERTa-v3 hybrid | **0.972** | 311 | 0.683 | 0.961 | 0.790 | 0.766 | 0.938 | 70.5 |
+| OpenMed Small alone | 0.949 | 458 | 0.601 | 0.949 | 0.908 | 0.462 | 0.574 | 19.0 |
+| OpenMed Small hybrid | 0.966 | 481 | 0.613 | 0.967 | **0.908** | 0.546 | 0.993 | 19.6 |
+| mmBERT alone | 0.919 | 1,349 | 0.856 | 0.943 | 0.632 | 0.688 | 0.345 | 34.7 |
+| mmBERT hybrid | 0.968 | 1,094 | **0.910** | 0.963 | 0.637 | 0.750 | 0.947 | 26.1 |
+
+- **No candidate wins everything on dev.** RoBERTa hybrid leaves the fewest characters visible; DeBERTa-v3 hybrid has the best strict F1; mmBERT is clearly best on GROUP (religion, caste, ethnicity: 0.910 vs 0.61 to 0.68) but leaves the most characters; OpenMed Small is best on OCCUPATION (0.908) but weak on EMPLOYER.
+- **mmBERT's GROUP lead** fits its multilingual pre-training (castes and sects are South Asian words), but its DEVICE_ID and VEHICLE are weak alone (0.083, 0.715); the rules repair them in the hybrid.
+- **Limits:** one seed each; dev picked the epoch; the GPU latency is one run per system and the DeBERTa hybrid figure (70.5 ms) is far above DeBERTa alone (29.2 ms), so it is probably disturbed by other load: NOT VERIFIED; synthetic data only.
+
+## E-020 — The single eval-v2 run of the bake-off (PKLI P3)
+
+- **Date:** 2026-12-18. `uv run --no-sync python scripts/eval_v2_final.py` at commit `cce7e41` (clean), pre-registration `configs/bakeoff_v2.yaml` (commit `bc1212c`, SHA-256 `4b3cdb0b99ee...`). Report: `reports/eval/v2/final/eval_v2_final.json`. **Run once; nothing was tuned after it.** Laptop GPU on mains power.
+- **Data:** eval-v2 (`data/manifests/v2.json`, `test_id`, 1,500 documents, 19,836 gold spans): held-out template families and word lists, never opened before this run.
+
+### Results (eval-v2)
+
+Primary metric (pre-registered): gold characters left visible over the types redacted by default (all but AGE, OCCUPATION, EMPLOYER; 260,883 gold characters).
+
+| System | Missed (default types) | Missed (all) | Strict F1 | False positives | GROUP F1 | ms/doc (GPU) |
+|---|---|---|---|---|---|---|
+| Rules only | 52,306 | 60,101 | 0.824 | 303 | 0.000 | 1.4 |
+| RoBERTa alone | 1,212 | 1,244 | 0.941 | 1,276 | 0.496 | 25.4 |
+| RoBERTa hybrid | 244 | 265 | 0.963 | 767 | 0.496 | 33.4 |
+| DeBERTa-v3 alone | 130 | 166 | 0.964 | 925 | 0.625 | 55.2 |
+| DeBERTa-v3 hybrid | 125 | 160 | 0.975 | 542 | **0.727** | 56.8 |
+| OpenMed Small alone | 226 | 361 | 0.955 | 1,139 | 0.379 | 27.8 |
+| **OpenMed Small hybrid** | **74** | 179 | **0.976** | 543 | 0.406 | 33.2 |
+| mmBERT alone | 343 | 438 | 0.914 | 2,831 | 0.425 | 70.6 |
+| mmBERT hybrid | 261 | 341 | 0.934 | 2,083 | 0.673 | 67.7 |
+
+- **By the pre-registered rule, OpenMed Small hybrid comes first** (74 characters missed), with the best strict F1 (0.976) and the speed of the current RoBERTa hybrid. No other system is within 10% of its missed count, so the speed clause does not apply.
+- **Its weak point is GROUP** (religion, sect, caste, ethnicity: F1 0.406), the owner's new hidden type; DeBERTa-v3 hybrid does best there (0.727) and is second overall (125 missed), at about 1.7x the GPU time. GROUP spans are short words, so they weigh little in a character count.
+- **The v2 hybrid rules help every model:** missed characters fall by 2 to 5x and false positives by about 40%.
+- **mmBERT's dev lead on GROUP did not hold on eval-v2** (0.673 vs 0.910 on dev), and it has the most false positives.
+- **Limits:** one seed per model; synthetic data from the same author as templates and rules; held-out families and word lists, but the same generator; GPU latency is one run per system (CPU speed: NOT MEASURED); no real notes (task 3.8 / PKLI P4). The choice is the owner's.
+
+## E-021 — Model v2.0 candidate (OpenMed Small hybrid) with rule H, v2 / dev
+
+- **Date:** 2026-12-18, after the owner chose OpenMed PII Small hybrid as model v2.0. **Dev only:** eval-v2 is spent (E-020) and is not run again; the eval-v2 numbers in E-020 are for the system without rule H.
+- **Commit:** `9f6e5ce`. `privymed-eval --system hybrid --manifest data/manifests/v2.json --split dev --param checkpoint=models/openmed_small_v2_s42 --param v2=1` (`reports/eval/v2/hybrid_v2_dev_openmed_small_v2_s42_v21.json`, overwritten from E-019).
+- **Rule H** (`hybrid/fusion.py`, v2 mode): a GROUP span over "Christian / Shia" is split at the " / ". On dev, 122 of the 137 GROUP misses of the OpenMed hybrid were such merged pairs; 15 were ethnicities labelled LOCATION, HOSPITAL or EMPLOYER, or missed.
+- **Dev results:** GROUP F1 0.613 to **0.928** (precision 0.905, recall 0.953); strict micro F1 0.966 to **0.974**; gold characters missed unchanged at 481 (the rule only fixes boundaries, so nothing more is hidden or revealed).
+- **Limits:** designed and measured on the same dev set; no word list was added (the generator's word lists are split by family and split, so a list built from train would not cover dev or eval words, and a full list would leak the eval pools).
+
+## E-022 — ONNX export of model v2.0 (OpenMed Small), v2 / dev
+
+- **Date:** 2026-12-18, commit `c0a20bb`. `uv run --no-sync privymed-onnx-export --checkpoint models/openmed_small_v2_s42 --out models/onnx/openmed_small_v2_s42`: fp32 565.8 MB, int8 (dynamic) 160.5 MB; record with file and source-weight SHA-256 in `models/onnx/openmed_small_v2_s42/privymed_onnx_record.json` (not in git; fp32 SHA-256 `231bb1fc...462639`, source weights `c7a174fe...699ba3`). Logit parity on the exporter's fixed v1 dev sample: fp32 argmax agreement 1.0 (max logit difference 1.4e-5); int8 0.997 (28 token disagreements).
+- **Span parity on all 900 v2 dev notes** (hybrid v2, `scripts/compare_predictions.py`, `reports/eval/compare_hybrid_v2_dev_openmed_small_v2_s42_v21__*.json`):
+  - **ONNX fp32: 900 of 900 notes identical to PyTorch.** Strict F1 0.974, 481 characters missed (as E-021).
+  - **ONNX int8: 638 of 900 identical;** strict F1 0.965 and 1.08% of gold characters missed (1,761), against 0.29% for fp32. **int8 is not good enough to ship**; the in-browser demo, which needs int8, stays on model v1.2.
+
+## E-023 — Model v2.0 after the review's rule G change, v2 / dev
+
+- **Date:** 2026-12-18, commit `864c712` (rule G changed at `1b7a641`: the regex span must cover 80% of the model span and must not turn a redacted type into an off-by-default one). **Dev only;** eval-v2 is spent and was not run again.
+- **Commands:** `privymed-eval --system hybrid --manifest data/manifests/v2.json --split dev --param checkpoint=models/openmed_small_v2_s42 --param v2=1 --param backend=torch|onnx` (`reports/eval/v2/hybrid_v2_dev_backend{torch,onnx}_openmed_small_v2_s42_v21.json`).
+- **Results:** strict F1 0.974 (precision 0.966, recall 0.983), GROUP F1 0.928, as in E-021; **gold characters missed 481 to 439** (0.29% to 0.27%): the stricter rule G no longer replaces long model spans with short regex spans. PyTorch and ONNX fp32: 900 of 900 dev notes identical (`reports/eval/compare_hybrid_v2_dev_backendtorch_*__*backendonnx*.json`).

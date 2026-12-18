@@ -50,3 +50,22 @@ def cue_pattern(cue: str) -> str:
 def alternation(cues: Iterable[str]) -> str:
     """Non-capturing alternation, longest cue first so 'Patient name' beats 'Patient'."""
     return "(?:" + "|".join(cue_pattern(c) for c in sorted(cues, key=len, reverse=True)) + ")"
+
+
+# ------------------------------------------------------------------ v2 cues (PKLI P2)
+# Same protocol, on the v2 data: every v2 cue must occur in v2 train or dev text
+# (tests/test_cues.py). Used only by the v2 rules (detectors/regex_v2.py).
+GOV_ID_CUES: tuple[str, ...] = ("Passport", "NICOP", "B-form", "NTN", "driving licence")
+FINANCIAL_CUES: tuple[str, ...] = ("account", "IBAN", "card", "mobile wallet")
+VEHICLE_CUES: tuple[str, ...] = ("motorbike", "motorcycle", "van", "Vehicle involved")
+DEVICE_CUES: tuple[str, ...] = ("serial",)
+AGE_CUES: tuple[str, ...] = ("Age", "aged")
+LOCATION_CUES: tuple[str, ...] = ("Tehsil", "District")
+GROUP_CUES: tuple[str, ...] = ("Religion", "Caste", "Sect", "Community", "ethnicity")
+OCCUPATION_CUES: tuple[str, ...] = ("Occupation", "Works as", "employed as")
+EMPLOYER_CUES: tuple[str, ...] = ("Employer", "Sponsor")
+
+ALL_V2_CUES: tuple[str, ...] = (
+    GOV_ID_CUES + FINANCIAL_CUES + VEHICLE_CUES + DEVICE_CUES + AGE_CUES + LOCATION_CUES
+    + GROUP_CUES + OCCUPATION_CUES + EMPLOYER_CUES
+)  # fmt: skip

@@ -81,7 +81,7 @@ def _hybrid(**params: float | str) -> Detector:
     from privymed.hybrid.fusion import HybridDetector
 
     rules = ("name_filter", "regex_snap", "regex_add", "word_snap", "code_filter", "punct_merge")
-    unknown = set(params) - {"checkpoint", "backend", *rules}
+    unknown = set(params) - {"checkpoint", "backend", "v2", *rules}
     if unknown:
         raise ValueError(f"unknown hybrid params: {sorted(unknown)}")
     ckpt = params.get("checkpoint")
@@ -94,6 +94,7 @@ def _hybrid(**params: float | str) -> Detector:
         code_filter=_flag(params.get("code_filter", 1)),
         punct_merge=_flag(params.get("punct_merge", 1)),
         backend=str(params.get("backend", "torch")),
+        v2=_flag(params.get("v2", 0)),
     )
 
 
@@ -122,9 +123,18 @@ def _flag(value: float | str) -> bool:
     raise ValueError(f"expected a 0/1/true/false flag, got {value!r}")
 
 
+def _regex_v2(**params: float | str) -> Detector:
+    from privymed.detectors.regex_v2 import RegexV2Detector
+
+    if params:
+        raise ValueError("regex_v2 takes no params")
+    return RegexV2Detector()
+
+
 SYSTEMS: dict[str, Callable[..., Detector]] = {
     "hybrid": _hybrid,
     "regex": _regex,
+    "regex_v2": _regex_v2,
     "presidio": _presidio,
     "transformer": _transformer,
     "llm": _llm,

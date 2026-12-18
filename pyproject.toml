@@ -1,6 +1,6 @@
 [project]
 name = "privymed"
-version = "1.2.5"
+version = "1.3.0"
 description = "Research prototype for de-identifying synthetic clinical-style text: rules vs Presidio vs fine-tuned transformer vs local LLM vs hybrid."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -110,6 +110,8 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
 "src/privymed/data_generation/pools.py" = ["E501"]
 # Template strings are data; short S/F aliases keep the family tables readable.
 "src/privymed/data_generation/families.py" = ["E501", "N817"]
+"src/privymed/data_generation/families_v2.py" = ["E501", "N817"]
+"src/privymed/data_generation/entities_v2.py" = ["E501", "N806"]
 
 [tool.mypy]
 python_version = "3.12"
