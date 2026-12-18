@@ -1,6 +1,6 @@
 # Model bake-off for the 19-type schema (PKLI upgrade P3)
 
-**Status: 2026-12-18. Candidates trained and scored on dev (E-016 to E-019); pre-registered below; eval-v2 not yet run.** Candidate facts come from the public model cards (links), read 2026-12-17; where a card does not say, this file says NOT STATED. Nothing here is a result until a committed script produces it.
+**Status: 2026-12-18. eval-v2 run once (E-020). The owner chooses the model.** Candidate facts come from the public model cards (links), read 2026-12-17; where a card does not say, this file says NOT STATED. Nothing here is a result until a committed script produces it.
 
 ## Question
 
@@ -50,3 +50,16 @@ Dev only so far:
 - **Run:** `uv run --no-sync python scripts/eval_v2_final.py`, once, from a clean commit; it refuses a second run. Output `reports/eval/v2/final/eval_v2_final.json`.
 - **Primary metric:** gold identifier characters left visible on eval-v2 over the types a new policy redacts (all but AGE, OCCUPATION, EMPLOYER), `missed_chars_default_types`. Secondary: strict micro F1, per-type F1 (GROUP above all, the owner's new hidden type), false positives, speed.
 - **Decision (the owner's):** recommend the system with the fewest missed characters; a system within 10% of that count and at least 2x faster on CPU may be preferred; ties by false positives. Nothing is tuned after the run.
+
+## eval-v2 result (E-020, run once)
+
+| System | Missed chars, default types | Strict F1 | GROUP F1 | ms/doc (GPU) |
+|---|---|---|---|---|
+| OpenMed Small hybrid | **74** | **0.976** | 0.406 | 33.2 |
+| DeBERTa-v3 hybrid | 125 | 0.975 | **0.727** | 56.8 |
+| DeBERTa-v3 alone | 130 | 0.964 | 0.625 | 55.2 |
+| OpenMed Small alone | 226 | 0.955 | 0.379 | 27.8 |
+| RoBERTa hybrid (current recipe) | 244 | 0.963 | 0.496 | 33.4 |
+| mmBERT hybrid | 261 | 0.934 | 0.673 | 67.7 |
+
+By the pre-registered rule OpenMed Small hybrid ranks first; DeBERTa-v3 hybrid is second and much better on GROUP. **Decision: the owner's.** CPU speed and ONNX export of the chosen model are the next steps.
