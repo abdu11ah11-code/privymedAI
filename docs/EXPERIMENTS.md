@@ -736,3 +736,9 @@ Primary metric (pre-registered): gold characters left visible over the types red
 - **Span parity on all 900 v2 dev notes** (hybrid v2, `scripts/compare_predictions.py`, `reports/eval/compare_hybrid_v2_dev_openmed_small_v2_s42_v21__*.json`):
   - **ONNX fp32: 900 of 900 notes identical to PyTorch.** Strict F1 0.974, 481 characters missed (as E-021).
   - **ONNX int8: 638 of 900 identical;** strict F1 0.965 and 1.08% of gold characters missed (1,761), against 0.29% for fp32. **int8 is not good enough to ship**; the in-browser demo, which needs int8, stays on model v1.2.
+
+## E-023 — Model v2.0 after the review's rule G change, v2 / dev
+
+- **Date:** 2026-12-18, commit `864c712` (rule G changed at `1b7a641`: the regex span must cover 80% of the model span and must not turn a redacted type into an off-by-default one). **Dev only;** eval-v2 is spent and was not run again.
+- **Commands:** `privymed-eval --system hybrid --manifest data/manifests/v2.json --split dev --param checkpoint=models/openmed_small_v2_s42 --param v2=1 --param backend=torch|onnx` (`reports/eval/v2/hybrid_v2_dev_backend{torch,onnx}_openmed_small_v2_s42_v21.json`).
+- **Results:** strict F1 0.974 (precision 0.966, recall 0.983), GROUP F1 0.928, as in E-021; **gold characters missed 481 to 439** (0.29% to 0.27%): the stricter rule G no longer replaces long model spans with short regex spans. PyTorch and ONNX fp32: 900 of 900 dev notes identical (`reports/eval/compare_hybrid_v2_dev_backendtorch_*__*backendonnx*.json`).
