@@ -13,4 +13,7 @@ the UI; ``tests/test_release.py`` keeps every copy in step.
 from privymed import __version__
 
 RELEASE = __version__
-MODEL_VERSION = "1.2"
+MODEL_VERSION = "2.0"  # the server's default hybrid (19 types, PKLI upgrade)
+# Model v1.2 (RoBERTa hybrid, 9 types) stays available on the server as "hybrid_v1" and is
+# what the in-browser demo runs (v2.0 has no good int8 version, E-022).
+MODEL_VERSION_V1 = "1.2"

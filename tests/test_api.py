@@ -59,7 +59,7 @@ def test_health_systems_and_headers(client: TestClient) -> None:
     h = client.get("/api/health")
     assert h.status_code == 200 and h.json()["status"] == "ok"
     s = client.get("/api/systems").json()
-    assert {x["name"] for x in s["systems"]} == {"hybrid", "onnx", "regex"}
+    assert {x["name"] for x in s["systems"]} == {"hybrid", "hybrid_v1", "onnx", "regex"}
     assert s["modes"] == ["mask", "label", "surrogate"]
     assert "SYNTHETIC" in s["disclaimer"] and s["max_chars"] == api.MAX_CHARS
     assert h.headers["cache-control"] == "no-store"
@@ -99,13 +99,13 @@ def test_redact_regex_all_modes(client: TestClient, mode: str) -> None:
 
 
 @needs_model
-def test_redact_hybrid_and_onnx_share_one_session(client: TestClient) -> None:
-    r = client.post("/api/redact", json={"text": NOTE, "system": "hybrid", "indexed": True})
+def test_redact_hybrid_v1_and_onnx_share_one_session(client: TestClient) -> None:
+    r = client.post("/api/redact", json={"text": NOTE, "system": "hybrid_v1", "indexed": True})
     assert r.status_code == 200
     assert SECRET not in r.json()["redacted_text"]
     assert "[PATIENT_1]" in r.json()["redacted_text"]
     assert client.post("/api/redact", json={"text": NOTE, "system": "onnx"}).status_code == 200
-    assert api._detectors["hybrid"].model is api._detectors["onnx"]  # type: ignore[attr-defined]
+    assert api._detectors["hybrid_v1"].model is api._detectors["onnx"]  # type: ignore[attr-defined]
 
 
 def test_offsets_are_python_code_points(client: TestClient) -> None:

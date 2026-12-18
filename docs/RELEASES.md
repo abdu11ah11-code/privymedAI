@@ -7,6 +7,17 @@ PrivyMed carries two version numbers (launch plan task 2.4):
 
 Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on every redaction result) and in the footer of the website and the workspace. The single source is `src/privymed/release.py`; `web/src/version.ts` repeats it and `tests/test_release.py` checks that every copy agrees.
 
+## 1.3.0, detection model v2.0 (2026-12-18)
+
+**A new detection model for the PKLI upgrade: 19 entity types instead of 9.** Branch `pkli-p2-categories`; owner decision 2026-12-18 (`docs/MODEL_CHOICE.md`).
+
+- **Model v2.0** is OpenMed PII SuperClinical Small (Apache-2.0, `NOTICE`) fine-tuned on synthetic dataset v2, inside the v2 hybrid: the v2 rules (`regex_v2`), rule G (rule labels win for look-alike numbers such as NICOP vs CNIC) and rule H (splits "Christian / Shia").
+- **New types** (`docs/CATEGORIES_V2.md`): AGE, GOV_ID, FINANCIAL, VEHICLE, WEB, DEVICE_ID, LOCATION, OCCUPATION, EMPLOYER and GROUP (religion, sect, caste or biradari, ethnicity). A new institute policy redacts all of them except AGE, OCCUPATION and EMPLOYER (owner decision). **Existing policies keep their saved types:** an admin has to tick the new ones in Settings.
+- **Measured:** on the held-out synthetic eval-v2 set, run once (E-020), strict F1 0.976 and 74 of 260,883 identifier characters of the default-redacted types left visible, before rule H. Rule H was added afterwards and measured on dev only (GROUP F1 0.613 to 0.928, E-021). Synthetic data only; no real notes yet (PKLI P4).
+- **Model v1.2 stays available** as the system "Hybrid v1.2" (`hybrid_v1`); the RoBERTa-only and regex systems are unchanged. Every redaction result names the model version that produced it.
+- **The in-browser demo stays on v1.2:** the int8 version of v2.0 left 1.08% of identifier characters visible on dev, against 0.29% for fp32 (E-022).
+- **Deployment:** the server needs `models/onnx/openmed_small_v2_s42` (ONNX fp32, 566 MB); the Docker image and `scripts/fetch_model.py` still fetch only v1.2: NOT IMPLEMENTED.
+
 ## 1.2.5, detection model v1.2 (2026-12-14)
 
 **Interface follow-ups R16 and R17 from the 1.2.4 review; the detection model is unchanged (v1.2).**

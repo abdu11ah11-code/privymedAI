@@ -50,7 +50,7 @@ from privymed.config import find_repo_root
 from privymed.detectors.base import Detector
 from privymed.logging_utils import get_logger
 from privymed.redaction import Mode, Redactor
-from privymed.release import MODEL_VERSION, RELEASE
+from privymed.release import MODEL_VERSION, MODEL_VERSION_V1, RELEASE
 from privymed.schema import EntityType, Span, validate_spans_against_text
 
 log = get_logger(__name__)
@@ -73,7 +73,7 @@ SECURITY_HEADERS = [
         b"frame-ancestors 'self' https://huggingface.co https://*.hf.space",
     ),
 ]
-SystemName = Literal["hybrid", "onnx", "regex"]
+SystemName = Literal["hybrid", "hybrid_v1", "onnx", "regex"]
 # Institute deployments: refuse anonymous redaction so the policy and the audit cannot be
 # bypassed by simply not signing in (review P001-I4). Off for the public demo.
 REQUIRE_LOGIN = os.environ.get("PRIVYMED_REQUIRE_LOGIN", "0") == "1"
@@ -113,6 +113,15 @@ def _shared_onnx(model_dir: Path) -> Any:
 
 
 def _make_hybrid() -> Detector:
+    """Model v2.0: OpenMed PII Small (19 types) in the v2 hybrid (owner decision 2026-12-18)."""
+    from privymed.hybrid.fusion import HybridDetector
+
+    model = _shared_onnx(_onnx_dir("hybrid_v2"))
+    return HybridDetector(backend="onnx", model=model, batch_size=1, v2=True)
+
+
+def _make_hybrid_v1() -> Detector:
+    """Model v1.2: RoBERTa hybrid, 9 types (kept available)."""
     from privymed.hybrid.fusion import HybridDetector
 
     return HybridDetector(backend="onnx", model=_shared_onnx(_onnx_dir("hybrid")), batch_size=1)
@@ -130,12 +139,22 @@ def _make_regex() -> Detector:
 
 SYSTEMS: dict[str, dict[str, Any]] = {
     "hybrid": {
-        "label": "Hybrid (RoBERTa + rules)",
-        "description": "Fine-tuned RoBERTa (ONNX) refined by five rules (model v1.1). Dev result "
-        "(E-013): strict F1 0.996; 7 of 105,050 gold PII characters missed. v1.1 has no "
-        "test-set result.",
+        "label": "Hybrid v2.0 (OpenMed PII + rules, 19 types)",
+        "description": "OpenMed PII Small fine-tuned on synthetic data (ONNX), refined by rules "
+        "(model v2.0, 19 types). Held-out synthetic eval-v2 (E-020, before rule H): strict F1 "
+        "0.976; 74 of 260,883 identifier characters of the default-redacted types missed.",
         "factory": _make_hybrid,
+        "model": "hybrid_v2",
+        "model_version": MODEL_VERSION,
+    },
+    "hybrid_v1": {
+        "label": "Hybrid v1.2 (RoBERTa + rules, 9 types)",
+        "description": "Fine-tuned RoBERTa (ONNX) refined by six rules (model v1.2, 9 types). "
+        "Dev result (E-015): strict F1 0.996; 7 of 105,050 gold PII characters missed. No "
+        "test-set result.",
+        "factory": _make_hybrid_v1,
         "model": "hybrid",
+        "model_version": MODEL_VERSION_V1,
     },
     "onnx": {
         "label": "RoBERTa only",
@@ -143,6 +162,7 @@ SYSTEMS: dict[str, dict[str, Any]] = {
         "(E-009): strict F1 0.984; 13 of 105,050 gold PII characters missed.",
         "factory": _make_onnx,
         "model": "primary",
+        "model_version": MODEL_VERSION_V1,
     },
     "regex": {
         "label": "Regex rules",
@@ -150,6 +170,7 @@ SYSTEMS: dict[str, dict[str, Any]] = {
         "(E-001): strict F1 0.980.",
         "factory": _make_regex,
         "model": None,
+        "model_version": MODEL_VERSION_V1,
     },
 }
 _detectors: dict[str, Detector] = {}
@@ -322,7 +343,8 @@ def _reviewed_spans(text: str, spans: list[SpanIn]) -> list[Span]:
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     if os.environ.get("PRIVYMED_WARMUP", "1") == "1":
-        for name in ("hybrid", "onnx"):  # one shared session: the second warm-up is cheap
+        # v2.0 (default) and RoBERTa; "hybrid_v1" shares RoBERTa's session, so it is cheap.
+        for name in ("hybrid", "onnx"):
             if not available(name):
                 continue
             try:
@@ -383,6 +405,7 @@ def systems() -> dict[str, Any]:
                 "name": n,
                 "label": s["label"],
                 "description": s["description"],
+                "model_version": s["model_version"],
                 "available": available(n),
             }
             for n, s in SYSTEMS.items()
@@ -476,6 +499,7 @@ def redact(req: RedactRequest, request: Request) -> RedactResponse:
         timing_ms={"detect": round((t1 - t0) * 1000, 2), "redact": round((t2 - t1) * 1000, 2)},
         policy_applied=sess is not None,
         reviewed=reviewed,
+        model_version=SYSTEMS[req.system]["model_version"],
     )
 
 
