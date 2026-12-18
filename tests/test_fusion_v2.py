@@ -32,3 +32,11 @@ def test_rule_g_leaves_names_alone() -> None:
     model = [sp(3, 13, E.PATIENT)]
     regex = [sp(3, 13, E.PATIENT)]
     assert [s.key for s in fuse(text, model, regex, v2=True)] == [(3, 13, E.PATIENT)]
+
+
+def test_rule_h_splits_two_group_values() -> None:
+    text = "Religion/Sect: Christian / Shia"
+    model = [sp(15, 31, E.GROUP)]
+    out = [s.key for s in fuse(text, model, [], v2=True)]
+    assert out == [(15, 24, E.GROUP), (27, 31, E.GROUP)]
+    assert [s.key for s in fuse(text, model, [])] == [(15, 31, E.GROUP)]  # v1 unchanged
