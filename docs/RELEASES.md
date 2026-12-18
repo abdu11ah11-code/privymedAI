@@ -16,7 +16,7 @@ Both are shown in the API (`/api/health`, `/api/systems`, and `model_version` on
 - **Measured:** on the held-out synthetic eval-v2 set, run once (E-020), strict F1 0.976 and 74 of 260,883 identifier characters of the default-redacted types left visible, before rule H. Rule H was added afterwards and measured on dev only (GROUP F1 0.613 to 0.928, E-021). Synthetic data only; no real notes yet (PKLI P4).
 - **Model v1.2 stays available** as the system "Hybrid v1.2" (`hybrid_v1`); the RoBERTa-only and regex systems are unchanged. Every redaction result names the model version that produced it.
 - **The in-browser demo stays on v1.2:** the int8 version of v2.0 left 1.08% of identifier characters visible on dev, against 0.29% for fp32 (E-022).
-- **Deployment:** the server needs `models/onnx/openmed_small_v2_s42` (ONNX fp32, 566 MB); the Docker image and `scripts/fetch_model.py` still fetch only v1.2: NOT IMPLEMENTED. Without the v2.0 model the default "hybrid" is served by model v1.2 (`hybrid_v1`), and the result says so.
+- **Deployment:** the server needs `models/onnx/openmed_small_v2_s42` (ONNX fp32, 566 MB); `scripts/fetch_model.py` and the Docker image fetch it from `PRIVYMED_MODEL_V2_REPO` / `PRIVYMED_MODEL_V2_URL` when set and verify its SHA-256, also offline (`docs/DEPLOY.md`); no public repository holds it yet. Without the v2.0 model the default "hybrid" is served by model v1.2 (`hybrid_v1`), and the result says so.
 
 ## 1.2.5, detection model v1.2 (2026-12-14)
 

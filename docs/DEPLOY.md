@@ -44,3 +44,9 @@ See `docs/THREAT_MODEL.md`.
 
 - The Docker image has not been built on this machine (Docker is not installed here).
 - Server performance on any hosting hardware is NOT MEASURED. E-014 measured the hybrid CPU-only on a Ryzen 7 laptop (`scripts/benchmark_cpu.py`): with `PRIVYMED_THREADS=2`, about 13,400 dev-length notes per hour, peak 736 MB. Run the same script on the target server.
+
+## Model v2.0 on a server (release 1.3.0)
+
+- The default system "hybrid" is model v2.0 (OpenMed PII Small, 19 types) and needs `models/onnx/openmed_small_v2_s42` (`model.fp32.onnx`, 566 MB, plus the tokenizer and export record). Model v1.2 (`models/onnx/roberta_s7`) is still required for the `hybrid_v1` and `onnx` systems.
+- `scripts/fetch_model.py` fetches both: v1.2 from `PRIVYMED_MODEL_REPO` / `PRIVYMED_MODEL_URL` (required), v2.0 from `PRIVYMED_MODEL_V2_REPO` / `PRIVYMED_MODEL_V2_URL` (optional). Each model is checked against the SHA-256 in its export record, also when it is already on disk, so a model copied onto an offline server is verified without network access. With no v2.0 model the default "hybrid" is served by v1.2 and each result names the model version.
+- **Not done (owner's decision):** no public repository holds the v2.0 export yet. Publishing it means redistributing a fine-tuned version of an Apache-2.0 model: include `NOTICE` and the licence with it. For an on-premises install the export can be copied onto the server instead.
