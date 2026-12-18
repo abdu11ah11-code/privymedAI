@@ -62,7 +62,9 @@ describe("committed catalog.json", () => {
   const sealed = CATALOG.datasets.filter((d) => d.access !== "open");
 
   it("has open train and dev sets and sealed test sets", () => {
-    expect(open.map((d) => d.split).sort()).toEqual(["dev", "train"]);
+    // v1 and v2 (PKLI upgrade): each has an open train and dev set; every test set is sealed
+    expect([...new Set(open.map((d) => d.split))].sort()).toEqual(["dev", "train"]);
+    expect(open.every((d) => d.split === "train" || d.split === "dev")).toBe(true);
     expect(sealed.length).toBeGreaterThan(0);
   });
   it("lists families only from open sets", () => {
