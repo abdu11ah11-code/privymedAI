@@ -1,0 +1,134 @@
+{
+  "run_name": "openmed_small_v2_s42",
+  "config": {
+    "run_name": "openmed_small_v2_s42",
+    "model_name": "OpenMed/OpenMed-PII-SuperClinical-Small-44M-v1",
+    "manifest": "data\\manifests\\v2.json",
+    "max_length": 512,
+    "stride": 64,
+    "batch_size": 8,
+    "grad_accum": 2,
+    "eval_batch_size": 32,
+    "lr": 3e-05,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "epochs": 4,
+    "patience": 2,
+    "seed": 42,
+    "precision": "bf16",
+    "max_train_docs": null,
+    "max_dev_docs": null,
+    "output_dir": "models",
+    "report_dir": "reports\\train"
+  },
+  "dataset": "v2",
+  "dataset_sha256": {
+    "train": "a2dedd8fa3e3f955c9cd2e580587f61f810a85a2c5d093b190b05393c61be031",
+    "dev": "aedc6d91fe4be7c804ba2f34cddae7f6bc22acdea4c852708b6a5d317c15541f"
+  },
+  "train_documents": 6000,
+  "train_windows": 6000,
+  "alignment": {
+    "straddling": 0,
+    "merged_prefix": 0,
+    "unlabelled_spans": 0
+  },
+  "best_epoch": 4,
+  "best_dev_strict_f1": 0.9492,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.4437,
+      "dev_loss": 0.09193,
+      "dev_strict": {
+        "tp": 10657,
+        "fp": 1246,
+        "fn": 747,
+        "precision": 0.8953,
+        "recall": 0.9345,
+        "f1": 0.9145
+      },
+      "dev_overlap_f1": 0.9695,
+      "dev_macro_f1": 0.8737,
+      "dev_leak_rate": 0.0051,
+      "epoch_seconds": 142.5
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.00344,
+      "dev_loss": 0.10297,
+      "dev_strict": {
+        "tp": 10930,
+        "fp": 793,
+        "fn": 474,
+        "precision": 0.9324,
+        "recall": 0.9584,
+        "f1": 0.9452
+      },
+      "dev_overlap_f1": 0.9759,
+      "dev_macro_f1": 0.8949,
+      "dev_leak_rate": 0.0054,
+      "epoch_seconds": 177.7
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.00159,
+      "dev_loss": 0.1074,
+      "dev_strict": {
+        "tp": 10967,
+        "fp": 768,
+        "fn": 437,
+        "precision": 0.9346,
+        "recall": 0.9617,
+        "f1": 0.9479
+      },
+      "dev_overlap_f1": 0.978,
+      "dev_macro_f1": 0.8806,
+      "dev_leak_rate": 0.0028,
+      "epoch_seconds": 173.6
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.00106,
+      "dev_loss": 0.10204,
+      "dev_strict": {
+        "tp": 10987,
+        "fp": 760,
+        "fn": 417,
+        "precision": 0.9353,
+        "recall": 0.9634,
+        "f1": 0.9492
+      },
+      "dev_overlap_f1": 0.9775,
+      "dev_macro_f1": 0.905,
+      "dev_leak_rate": 0.0028,
+      "epoch_seconds": 165.9
+    }
+  ],
+  "train_seconds": 665.4,
+  "peak_gpu_memory_gib": 4.49,
+  "device": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "weight_dtype": "torch.float32",
+  "checkpoint": "models/openmed_small_v2_s42",
+  "git": {
+    "commit": "c1a658e",
+    "dirty": false
+  },
+  "packages": {
+    "privymed": "1.2.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "presidio-analyzer": "2.2.362",
+    "spacy": "3.8.18",
+    "en-core-web-lg": "3.8.0",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.24.1",
+    "tokenizers": "0.23.3",
+    "safetensors": "0.8.0"
+  },
+  "environment": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0"
+  }
+}

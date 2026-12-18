@@ -670,3 +670,27 @@ Strict micro F1 **0.965** (precision 0.965, recall 0.965; 95% CI 0.961 to 0.969)
 | | | | | GROUP | 0.629 | 0.643 |
 
 - The rules fix the number types; what remains is in the types only the model can find: GROUP (0.643), OCCUPATION (0.789; not redacted by default), LOCATION (0.921). These decide the bake-off.
+
+## E-019 — Bake-off candidates on v2 / dev (PKLI P3)
+
+- **Date:** 2026-12-17 (training) and 2026-12-18 (scoring); laptop GPU on mains power. **Dev only;** eval-v2 not opened.
+- **Training** (`configs/train/<name>.yaml`, reports in `reports/train/`): DeBERTa-v3-base (`deberta_v2`: 2,222 s, 5.4 GiB, best epoch 3), OpenMed PII SuperClinical Small (`openmed_small_v2`: 665 s, 4.5 GiB, best epoch 4), mmBERT-base (`mmbert_v2`: 13,642 s, 6.2 GiB peak, above the 6 GB card, so Windows spilled into system memory, best epoch 3). Every candidate got a fresh 37-label head and the same v2 train data and recipe.
+- **Scoring:** `privymed-eval --system transformer|hybrid --manifest data/manifests/v2.json --split dev --param checkpoint=models/<run> [--param v2=1]` (`reports/eval/v2/`). Latency: PyTorch on the laptop GPU, mean ms per document from those reports, one run each (indicative only; CPU speed after the choice).
+
+### Results (v2 dev, 900 documents, 163,495 gold identifier characters)
+
+| System | Strict F1 | Missed chars | GROUP | LOCATION | OCCUPATION | EMPLOYER | GOV_ID | ms/doc (GPU) |
+|---|---|---|---|---|---|---|---|---|
+| Rules only (`regex_v2`) | 0.893 | 22,237 | 0.693 | 0.552 | 0.484 | 0.968 | 0.993 | 1.3 |
+| RoBERTa alone | 0.931 | 375 | 0.629 | 0.910 | 0.781 | 0.931 | 0.419 | 14.7 |
+| RoBERTa hybrid | 0.965 | **298** | 0.643 | 0.921 | 0.790 | 0.950 | 0.929 | 17.1 |
+| DeBERTa-v3 alone | 0.955 | 325 | 0.647 | 0.956 | 0.786 | 0.714 | 0.468 | 29.2 |
+| DeBERTa-v3 hybrid | **0.972** | 311 | 0.683 | 0.961 | 0.790 | 0.766 | 0.938 | 70.5 |
+| OpenMed Small alone | 0.949 | 458 | 0.601 | 0.949 | 0.908 | 0.462 | 0.574 | 19.0 |
+| OpenMed Small hybrid | 0.966 | 481 | 0.613 | 0.967 | **0.908** | 0.546 | 0.993 | 19.6 |
+| mmBERT alone | 0.919 | 1,349 | 0.856 | 0.943 | 0.632 | 0.688 | 0.345 | 34.7 |
+| mmBERT hybrid | 0.968 | 1,094 | **0.910** | 0.963 | 0.637 | 0.750 | 0.947 | 26.1 |
+
+- **No candidate wins everything on dev.** RoBERTa hybrid leaves the fewest characters visible; DeBERTa-v3 hybrid has the best strict F1; mmBERT is clearly best on GROUP (religion, caste, ethnicity: 0.910 vs 0.61 to 0.68) but leaves the most characters; OpenMed Small is best on OCCUPATION (0.908) but weak on EMPLOYER.
+- **mmBERT's GROUP lead** fits its multilingual pre-training (castes and sects are South Asian words), but its DEVICE_ID and VEHICLE are weak alone (0.083, 0.715); the rules repair them in the hybrid.
+- **Limits:** one seed each; dev picked the epoch; the GPU latency is one run per system and the DeBERTa hybrid figure (70.5 ms) is far above DeBERTa alone (29.2 ms), so it is probably disturbed by other load: NOT VERIFIED; synthetic data only.
