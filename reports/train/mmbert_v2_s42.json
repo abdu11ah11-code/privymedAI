@@ -1,0 +1,134 @@
+{
+  "run_name": "mmbert_v2_s42",
+  "config": {
+    "run_name": "mmbert_v2_s42",
+    "model_name": "jhu-clsp/mmBERT-base",
+    "manifest": "data\\manifests\\v2.json",
+    "max_length": 512,
+    "stride": 64,
+    "batch_size": 4,
+    "grad_accum": 4,
+    "eval_batch_size": 32,
+    "lr": 3e-05,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "epochs": 4,
+    "patience": 2,
+    "seed": 42,
+    "precision": "bf16",
+    "max_train_docs": null,
+    "max_dev_docs": null,
+    "output_dir": "models",
+    "report_dir": "reports\\train"
+  },
+  "dataset": "v2",
+  "dataset_sha256": {
+    "train": "a2dedd8fa3e3f955c9cd2e580587f61f810a85a2c5d093b190b05393c61be031",
+    "dev": "aedc6d91fe4be7c804ba2f34cddae7f6bc22acdea4c852708b6a5d317c15541f"
+  },
+  "train_documents": 6000,
+  "train_windows": 6049,
+  "alignment": {
+    "straddling": 0,
+    "merged_prefix": 532,
+    "unlabelled_spans": 0
+  },
+  "best_epoch": 3,
+  "best_dev_strict_f1": 0.9193,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.3979,
+      "dev_loss": 0.10152,
+      "dev_strict": {
+        "tp": 10780,
+        "fp": 1468,
+        "fn": 624,
+        "precision": 0.8801,
+        "recall": 0.9453,
+        "f1": 0.9116
+      },
+      "dev_overlap_f1": 0.9597,
+      "dev_macro_f1": 0.8261,
+      "dev_leak_rate": 0.0075,
+      "epoch_seconds": 1701.9
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.00059,
+      "dev_loss": 0.09581,
+      "dev_strict": {
+        "tp": 10722,
+        "fp": 1510,
+        "fn": 682,
+        "precision": 0.8766,
+        "recall": 0.9402,
+        "f1": 0.9073
+      },
+      "dev_overlap_f1": 0.9603,
+      "dev_macro_f1": 0.8186,
+      "dev_leak_rate": 0.0075,
+      "epoch_seconds": 1675.1
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.00017,
+      "dev_loss": 0.11976,
+      "dev_strict": {
+        "tp": 10699,
+        "fp": 1173,
+        "fn": 705,
+        "precision": 0.9012,
+        "recall": 0.9382,
+        "f1": 0.9193
+      },
+      "dev_overlap_f1": 0.9726,
+      "dev_macro_f1": 0.8277,
+      "dev_leak_rate": 0.0083,
+      "epoch_seconds": 2253.6
+    },
+    {
+      "epoch": 4,
+      "train_loss": 6e-05,
+      "dev_loss": 0.12073,
+      "dev_strict": {
+        "tp": 10710,
+        "fp": 1203,
+        "fn": 694,
+        "precision": 0.899,
+        "recall": 0.9391,
+        "f1": 0.9186
+      },
+      "dev_overlap_f1": 0.9721,
+      "dev_macro_f1": 0.8288,
+      "dev_leak_rate": 0.0072,
+      "epoch_seconds": 8004.7
+    }
+  ],
+  "train_seconds": 13641.8,
+  "peak_gpu_memory_gib": 6.17,
+  "device": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "weight_dtype": "torch.float32",
+  "checkpoint": "models/mmbert_v2_s42",
+  "git": {
+    "commit": "849248b",
+    "dirty": false
+  },
+  "packages": {
+    "privymed": "1.2.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "presidio-analyzer": "2.2.362",
+    "spacy": "3.8.18",
+    "en-core-web-lg": "3.8.0",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.24.1",
+    "tokenizers": "0.23.3",
+    "safetensors": "0.8.0"
+  },
+  "environment": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0"
+  }
+}

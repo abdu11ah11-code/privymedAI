@@ -1,6 +1,6 @@
 # Model bake-off for the 19-type schema (PKLI upgrade P3)
 
-**Status: DRAFT, 2026-12-17. Nothing trained or measured yet** except the dev results linked below. Candidate facts come from the public model cards (links), read 2026-12-17; where a card does not say, this file says NOT STATED. Nothing here is a result until a committed script produces it.
+**Status: 2026-12-18. Candidates trained and scored on dev (E-016 to E-019); pre-registered below; eval-v2 not yet run.** Candidate facts come from the public model cards (links), read 2026-12-17; where a card does not say, this file says NOT STATED. Nothing here is a result until a committed script produces it.
 
 ## Question
 
@@ -36,3 +36,17 @@ Dev only so far:
 - `regex_v2` (rules only): strict F1 0.893 (E-016).
 - RoBERTa recipe on v2, model alone: strict F1 0.931, 375 of 163,495 gold characters missed (0.23%); weak on GOV_ID, FINANCIAL, EMAIL and GROUP, where the rules are strong (E-017).
 - Hybrid v2 (RoBERTa v2 + `regex_v2` + rule G): strict F1 0.965, 298 gold characters missed (0.18%); weakest GROUP 0.643, OCCUPATION 0.789, LOCATION 0.921 (E-018). Every fine-tuned candidate is also scored inside this hybrid.
+
+- Dev results of every candidate: E-019 (`docs/EXPERIMENTS.md`).
+- OpenMed PII SuperClinical Large and full fine-tuning of OpenAI Privacy Filter: **not run**. Both exceed the 6 GB card for full fine-tuning (estimate from parameter counts, NOT MEASURED; mmBERT at 307M already needed 6.2 GB). Privacy Filter is scored zero-shot on dev as a helper (`scripts/zeroshot_dev.py`). GLiNER: NOT DONE (it needs the `gliner` package and a separate environment).
+
+## Pre-registration (frozen before the eval-v2 run)
+
+- **Systems:** `configs/bakeoff_v2.yaml`: rules only, and RoBERTa-base, DeBERTa-v3-base, OpenMed PII Small and mmBERT-base each alone and inside the v2 hybrid (9 systems). Checkpoints are the dev-selected epochs; weight SHA-256 (`weights_sha256`):
+  - `models/roberta_v2_s7`: `bd2a144a8243eab0039286f8275276f8b29ab0cdfb4de48561360a0fac3ef8d3`
+  - `models/deberta_v2_s42`: `3ba90db112e3808094679e9c7a91ba5006a80203e0f06ac135fefa61e9eabd2f`
+  - `models/openmed_small_v2_s42`: `c7a174fe5787806368155358ff54c00648391d3e1c9f986924d6ee544b699ba3`
+  - `models/mmbert_v2_s42`: `2de3172db2346e31fbadb342fe50154b3a34e3917f1d65b4c91cabaaf0611d88`
+- **Run:** `uv run --no-sync python scripts/eval_v2_final.py`, once, from a clean commit; it refuses a second run. Output `reports/eval/v2/final/eval_v2_final.json`.
+- **Primary metric:** gold identifier characters left visible on eval-v2 over the types a new policy redacts (all but AGE, OCCUPATION, EMPLOYER), `missed_chars_default_types`. Secondary: strict micro F1, per-type F1 (GROUP above all, the owner's new hidden type), false positives, speed.
+- **Decision (the owner's):** recommend the system with the fewest missed characters; a system within 10% of that count and at least 2x faster on CPU may be preferred; ties by false positives. Nothing is tuned after the run.
