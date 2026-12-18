@@ -1,14 +1,23 @@
-"""Download the ONNX model for the web app if it is not already present (Milestone 11).
+"""Download the ONNX models for the web app if they are not already present (Milestone 11;
+model v2.0, release 1.3.0).
 
 Used by the Docker image at start-up. Standard library only (urllib, hashlib).
 
-Source, in order of preference:
-* ``PRIVYMED_MODEL_URL`` — a base URL whose files are fetched as ``<url>/<name>``;
-* ``PRIVYMED_MODEL_REPO`` — a public Hugging Face model repo id ("user/privymed-roberta-onnx"),
-  fetched from ``https://huggingface.co/<repo>/resolve/main/<name>``.
+Two models, each optional and independent:
+* **model v1.2** (RoBERTa, the ``hybrid_v1`` / ``onnx`` systems) into
+  ``PRIVYMED_MODEL_DIR`` (default ``models/onnx/roberta_s7``), from ``PRIVYMED_MODEL_URL`` or
+  ``PRIVYMED_MODEL_REPO``;
+* **model v2.0** (OpenMed PII Small, the default ``hybrid``) into ``PRIVYMED_MODEL_V2_DIR``
+  (default ``models/onnx/openmed_small_v2_s42``), from ``PRIVYMED_MODEL_V2_URL`` or
+  ``PRIVYMED_MODEL_V2_REPO``. With no v2 source the server serves "hybrid" with model v1.2.
 
-The export record is fetched first; the model file must match the SHA-256 it lists, so a
-corrupted or substituted download is refused. Logs file names and sizes only.
+Sources: a base URL whose files are fetched as ``<url>/<name>``, or a public Hugging Face model
+repo id, fetched from ``https://huggingface.co/<repo>/resolve/main/<name>``.
+
+Offline: a model already present is checked against the SHA-256 in its own export record and
+used without any network access; a mismatch is refused. A downloaded model must match the
+record it came with, so a corrupted or substituted download is refused. Logs file names and
+sizes only.
 """
 
 from __future__ import annotations
@@ -22,6 +31,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = Path(os.environ.get("PRIVYMED_MODEL_DIR", ROOT / "models" / "onnx" / "roberta_s7"))
+TARGET_V2 = Path(
+    os.environ.get("PRIVYMED_MODEL_V2_DIR", ROOT / "models" / "onnx" / "openmed_small_v2_s42")
+)
 SMALL_FILES = (
     "privymed_onnx_record.json",
     "privymed_train_record.json",
@@ -32,14 +44,14 @@ SMALL_FILES = (
 MODEL_FILE = "model.fp32.onnx"
 
 
-def _base_url() -> str:
-    url = os.environ.get("PRIVYMED_MODEL_URL")
+def _base_url(prefix: str = "PRIVYMED_MODEL") -> str | None:
+    url = os.environ.get(f"{prefix}_URL")
     if url:
         return url.rstrip("/")
-    repo = os.environ.get("PRIVYMED_MODEL_REPO")
+    repo = os.environ.get(f"{prefix}_REPO")
     if repo:
         return f"https://huggingface.co/{repo}/resolve/main"
-    raise SystemExit("set PRIVYMED_MODEL_REPO (or PRIVYMED_MODEL_URL) to download the model")
+    return None
 
 
 def _download(url: str, dest: Path) -> None:
@@ -59,22 +71,40 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def main() -> None:
-    if (TARGET / MODEL_FILE).is_file() and all((TARGET / f).is_file() for f in SMALL_FILES):
-        print("model already present", flush=True)
-        return
-    base = _base_url()
-    TARGET.mkdir(parents=True, exist_ok=True)
+def _expected_sha(target: Path) -> str:
+    record = json.loads((target / SMALL_FILES[0]).read_text(encoding="utf-8"))
+    return str(record["files"][MODEL_FILE]["sha256"])
+
+
+def fetch(target: Path, base: str | None, label: str) -> bool:
+    """Make ``target`` hold a verified model; returns False if it is absent and has no source."""
+    present = (target / MODEL_FILE).is_file() and all((target / f).is_file() for f in SMALL_FILES)
+    if present:
+        if _sha256(target / MODEL_FILE) != _expected_sha(target):
+            sys.exit(
+                f"{label}: {MODEL_FILE} does not match its export record; refusing to serve it"
+            )
+        print(f"{label}: model already present and verified", flush=True)
+        return True
+    if base is None:
+        return False
+    target.mkdir(parents=True, exist_ok=True)
     for name in SMALL_FILES:
-        _download(f"{base}/{name}", TARGET / name)
-    expected = json.loads((TARGET / SMALL_FILES[0]).read_text(encoding="utf-8"))["files"][
-        MODEL_FILE
-    ]
-    _download(f"{base}/{MODEL_FILE}", TARGET / MODEL_FILE)
-    if _sha256(TARGET / MODEL_FILE) != expected["sha256"]:
-        (TARGET / MODEL_FILE).unlink()
-        sys.exit(f"{MODEL_FILE}: SHA-256 does not match the export record; refusing to serve it")
-    print("model verified against the export record", flush=True)
+        _download(f"{base}/{name}", target / name)
+    _download(f"{base}/{MODEL_FILE}", target / MODEL_FILE)
+    if _sha256(target / MODEL_FILE) != _expected_sha(target):
+        (target / MODEL_FILE).unlink()
+        sys.exit(f"{label}: {MODEL_FILE}: SHA-256 does not match the export record; refusing")
+    print(f"{label}: model verified against the export record", flush=True)
+    return True
+
+
+def main() -> None:
+    if not fetch(TARGET, _base_url("PRIVYMED_MODEL"), "model v1.2"):
+        sys.exit("set PRIVYMED_MODEL_REPO (or PRIVYMED_MODEL_URL) to download model v1.2")
+    if not fetch(TARGET_V2, _base_url("PRIVYMED_MODEL_V2"), "model v2.0"):
+        print("model v2.0: no source set (PRIVYMED_MODEL_V2_REPO / _URL) and not present; "
+              "the default hybrid will run model v1.2", flush=True)  # fmt: skip
 
 
 if __name__ == "__main__":

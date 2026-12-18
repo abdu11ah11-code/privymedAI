@@ -26,5 +26,4 @@ Then P3 (model bake-off), dev v2 only; eval-v2 run once at the end, pre-register
 - OpenMed PII Small hybrid is model v2.0 (`docs/MODEL_CHOICE.md`), release 1.3.0, server default "hybrid"; v1.2 kept as "hybrid_v1"; the in-browser demo stays on v1.2.
 - Rule H (GROUP split, E-021), ONNX export (E-022: fp32 identical on dev, int8 not shippable).
 - Independent review (2026-12-18): 5 medium, 4 low, all addressed: rule G now needs 80% cover and never demotes a redacted type to an off-by-default one; legacy 9-type policies also redact the default-on v2 types under v2.0; "hybrid" falls back to "hybrid_v1" when the v2.0 model is missing; text fixes (Account, docs page, bake-off doc); benchmark model_version; training head guard. Note: the v2 cue test skips when `data/synthetic/v2` is not generated (as the v1 cue test does), so run `privymed-generate --config configs/data_v2.yaml` before changing `cues.py`.
-- After the rule G change: re-measure the OpenMed hybrid on dev and update E-021 if it moved.
-- Open: Docker image / `fetch_model.py` still ship v1.2 only.
+- Done 2026-12-18: dev re-check after rule G (E-023: 439 chars missed, F1 0.974); `fetch_model.py` + Dockerfile fetch and SHA-verify v2.0 too (optional, offline-capable). Open: publishing the v2.0 export (owner's decision; Apache-2.0 NOTICE must travel with it); merge into main (owner).

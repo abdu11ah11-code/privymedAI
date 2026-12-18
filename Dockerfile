@@ -1,7 +1,9 @@
 # PrivyMed web app image (Milestone 11) — built by a Hugging Face Space (Docker SDK).
 # Runtime has no PyTorch: FastAPI + ONNX Runtime + tokenizers only (the `api` group).
-# The ONNX model is not baked in; scripts/fetch_model.py downloads it at start-up from
-# PRIVYMED_MODEL_REPO (a public HF model repo) and verifies its SHA-256.
+# The ONNX models are not baked in; scripts/fetch_model.py downloads them at start-up and
+# verifies their SHA-256: model v1.2 from PRIVYMED_MODEL_REPO (required) and, optionally,
+# model v2.0 from PRIVYMED_MODEL_V2_REPO (release 1.3.0). Without v2.0 the default "hybrid"
+# runs model v1.2. Models mounted at models/onnx/<name> are verified and used offline.
 
 # ---- stage 1: build the React UI
 FROM node:22-slim AS web
@@ -24,7 +26,7 @@ ENV PYTHONUNBUFFERED=1 \
     PRIVYMED_UPLOADS=0
 RUN pip install --no-cache-dir uv==0.13.10 && useradd -m -u 1000 user
 WORKDIR /app
-COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY pyproject.toml uv.lock README.md LICENSE NOTICE ./
 COPY src ./src
 COPY configs ./configs
 COPY scripts/fetch_model.py ./scripts/fetch_model.py
