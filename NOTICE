@@ -1,0 +1,13 @@
+PrivyMed
+Copyright (c) 2026 abdu11ah11-code. Licensed under the MIT License (see LICENSE).
+
+Third-party model used by detection model v2.0 (PKLI upgrade):
+
+OpenMed-PII-SuperClinical-Small-44M-v1
+  Copyright OpenMed Science
+  https://huggingface.co/OpenMed/OpenMed-PII-SuperClinical-Small-44M-v1
+  Licensed under the Apache License, Version 2.0 (licence stated on the model card).
+  Base model: microsoft/deberta-v3-small (MIT).
+  PrivyMed fine-tuned this model on synthetic data with a new classification head
+  (19 entity types). The fine-tuned weights are a modified version of the original.
+  A copy of the Apache License 2.0 is at https://www.apache.org/licenses/LICENSE-2.0

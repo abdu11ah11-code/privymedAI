@@ -1,6 +1,6 @@
 # Model bake-off for the 19-type schema (PKLI upgrade P3)
 
-**Status: 2026-12-18. eval-v2 run once (E-020). The owner chooses the model.** Candidate facts come from the public model cards (links), read 2026-12-17; where a card does not say, this file says NOT STATED. Nothing here is a result until a committed script produces it.
+**Status: 2026-12-18. eval-v2 run once (E-020). Owner's choice (2026-12-18): OpenMed PII Small hybrid as model v2.0 (`docs/MODEL_CHOICE.md`).** Candidate facts come from the public model cards (links), read 2026-12-17; where a card does not say, this file says NOT STATED. Nothing here is a result until a committed script produces it.
 
 ## Question
 
@@ -62,4 +62,4 @@ Dev only so far:
 | RoBERTa hybrid (current recipe) | 244 | 0.963 | 0.496 | 33.4 |
 | mmBERT hybrid | 261 | 0.934 | 0.673 | 67.7 |
 
-By the pre-registered rule OpenMed Small hybrid ranks first; DeBERTa-v3 hybrid is second and much better on GROUP. **Decision: the owner's.** CPU speed and ONNX export of the chosen model are the next steps.
+By the pre-registered rule OpenMed Small hybrid ranks first; DeBERTa-v3 hybrid is second and much better on GROUP. **Decision (owner, 2026-12-18): OpenMed PII Small hybrid.** CPU speed and ONNX export of the chosen model are the next steps.
