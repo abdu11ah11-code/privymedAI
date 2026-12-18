@@ -38,7 +38,7 @@ Dev only so far:
 - Hybrid v2 (RoBERTa v2 + `regex_v2` + rule G): strict F1 0.965, 298 gold characters missed (0.18%); weakest GROUP 0.643, OCCUPATION 0.789, LOCATION 0.921 (E-018). Every fine-tuned candidate is also scored inside this hybrid.
 
 - Dev results of every candidate: E-019 (`docs/EXPERIMENTS.md`).
-- OpenMed PII SuperClinical Large and full fine-tuning of OpenAI Privacy Filter: **not run**. Both exceed the 6 GB card for full fine-tuning (estimate from parameter counts, NOT MEASURED; mmBERT at 307M already needed 6.2 GB). Privacy Filter is scored zero-shot on dev as a helper (`scripts/zeroshot_dev.py`). GLiNER: NOT DONE (it needs the `gliner` package and a separate environment).
+- OpenMed PII SuperClinical Large and full fine-tuning of OpenAI Privacy Filter: **not run**. Both exceed the 6 GB card for full fine-tuning (estimate from parameter counts, NOT MEASURED; mmBERT at 307M already needed 6.2 GB). Privacy Filter zero-shot on dev (`scripts/zeroshot_dev.py`, `reports/eval/v2/zeroshot_privacy_filter_v2_dev.json`): 59,678 of 163,495 gold characters missed (36.5%), overlap F1 0.571, 844 s for 900 notes on the laptop GPU; without fine-tuning on our formats it is not a candidate. GLiNER: NOT DONE (it needs the `gliner` package and a separate environment).
 
 ## Pre-registration (frozen before the eval-v2 run)
 
