@@ -2,7 +2,7 @@
 # Runtime has no PyTorch: FastAPI + ONNX Runtime + tokenizers only (the `api` group).
 # The ONNX models are not baked in; scripts/fetch_model.py downloads them at start-up and
 # verifies their SHA-256: model v1.2 from PRIVYMED_MODEL_REPO (required) and, optionally,
-# model v2.0 from PRIVYMED_MODEL_V2_REPO (release 1.3.0). Without v2.0 the default "hybrid"
+# model v2.0 from PRIVYMED_MODEL_V2_REPO (release 1.3.0; set below to the public repo). Without v2.0 the default "hybrid"
 # runs model v1.2. Models mounted at models/onnx/<name> are verified and used offline.
 
 # ---- stage 1: build the React UI
@@ -23,7 +23,8 @@ ENV PYTHONUNBUFFERED=1 \
     PRIVYMED_MAX_CONCURRENT=2 \
     PRIVYMED_SECURE_COOKIES=1 \
     PRIVYMED_REQUIRE_LOGIN=1 \
-    PRIVYMED_UPLOADS=0
+    PRIVYMED_UPLOADS=0 \
+    PRIVYMED_MODEL_V2_REPO=faceabdu11aahh/privymed-openmed-v2-onnx
 RUN pip install --no-cache-dir uv==0.13.10 && useradd -m -u 1000 user
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE NOTICE ./
