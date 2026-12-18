@@ -91,3 +91,16 @@ In this run the 1024-token cap was the fastest setting for all three sets, and f
 | 8 (1) | 17,300 [17,300 - 18,000] |
 
 More processes do not make the CPU faster on this laptop: one process already keeps all 8 cores busy, and each extra worker loads another copy of the model. Two workers were slightly faster (about 8%) at a higher memory cost (peak memory NOT MEASURED here). Large jobs need a GPU or more machines, not more workers on one CPU.
+
+## Model v2.0 vs v1.2, same session (2026-12-18, 3 rounds, mains power)
+
+`scripts/benchmark_scale.py --model openmed_small_v2_s42 --v2` and `--model roberta_s7`, commit `1b7a641`; reports `reports/eval/scale/model_v20_benchmark.json` and `model_v12_same_session_benchmark.json`. Median per hour.
+
+| Configuration | v2.0 short / long / CSV rows | v1.2 short / long / CSV rows | Peak RAM v2.0 / v1.2 |
+|---|---|---|---|
+| CPU, 1 per call, 8 threads | 53,700 / 7,600 / 28,800 | 27,100 / 4,000 / 15,200 | 1,085 / 774 MB |
+| CPU, 512 per call, batch 8 | 57,000 / 7,400 / 32,300 | 29,400 / 4,100 / 17,900 | 1,589 / 1,361 MB |
+| GPU, 1 per call | 384,600 / 103,100 / 143,300 | 376,500 / 92,600 / 136,800 | 1,427 / 1,115 MB |
+| GPU, 512 per call, cap 1024 tokens | 771,000 / 99,300 / 460,100 | 579,800 / 83,900 / 350,800 | 1,427 / 1,116 MB |
+
+Model v2.0 (DeBERTa-v3-small base, 6 layers) is about 2x faster than v1.2 on the CPU and 1.0 to 1.3x on the GPU, with about 300 MB more RAM. One laptop, not a server.
