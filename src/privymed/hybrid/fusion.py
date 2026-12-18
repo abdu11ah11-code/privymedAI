@@ -185,11 +185,25 @@ def _split_group(text: str, span: Span) -> list[Span]:
     return parts or [span]
 
 
+RELABEL_COVER = 0.8  # rule G needs the regex span to cover most of the model span
+
+
 def _relabel(model_span: Span, regex: Sequence[Span]) -> Span:
-    """Rule G: a differently labelled v2-structured regex span over a model span wins."""
+    """Rule G: a differently labelled v2-structured regex span over a model span wins, if it
+    covers at least ``RELABEL_COVER`` of the model span and does not turn a redacted type into
+    one that is off by default (review P3-2: "4F" in "Flat 4F, Gulberg III" must not turn an
+    ADDRESS into an AGE)."""
+    from privymed.schema import OFF_BY_DEFAULT
+
     for r in regex:
-        if r.label in STRUCTURED_V2 and r.label is not model_span.label and r.overlaps(model_span):
-            return r.model_copy(update={"score": model_span.score, "source": "hybrid:relabel"})
+        if r.label not in STRUCTURED_V2 or r.label is model_span.label:
+            continue
+        overlap = min(r.end, model_span.end) - max(r.start, model_span.start)
+        if overlap < RELABEL_COVER * (model_span.end - model_span.start):
+            continue
+        if r.label in OFF_BY_DEFAULT and model_span.label not in OFF_BY_DEFAULT:
+            continue
+        return r.model_copy(update={"score": model_span.score, "source": "hybrid:relabel"})
     return model_span
 
 

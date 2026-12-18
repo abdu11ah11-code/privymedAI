@@ -104,7 +104,8 @@ def load_token_classifier(name_or_path: str | Path) -> Any:
         dtype=torch.float32,
         # PKLI P3: a PII model's own classification head (e.g. OpenMed, 54 types) is replaced
         # by a fresh PrivyMed head; base models have no head, so this changes nothing there.
-        ignore_mismatched_sizes=True,
+        # A PrivyMed checkpoint with another label set must still fail loudly (review P3-9).
+        ignore_mismatched_sizes=not (Path(name_or_path) / "privymed_train_record.json").exists(),
     )
 
 

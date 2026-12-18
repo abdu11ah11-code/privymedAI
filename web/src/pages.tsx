@@ -116,7 +116,7 @@ export function Docs() {
               </tbody>
             </table>
           </div>
-          <p className="muted">The first nine types are detected by the current model (v1.2). The others (from AGE on) are planned for the PKLI upgrade and can already be set in a policy; the current model does not detect them yet.</p>
+          <p className="muted">The server's default model (v2.0) detects all nineteen types. Model v1.2, still selectable on the server and used by the in-browser demo, detects the first nine.</p>
         </section>
         <section className="stack" style={{ gap: 8 }}>
           <h2>3. Redaction modes</h2>

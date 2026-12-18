@@ -20,18 +20,16 @@ Which on-premises model should detect the 19 types of `docs/CATEGORIES_V2.md` fo
 
 Notes from the cards: OpenMed's label count is inconsistent on its own card (54, 47 or 53 types); Privacy Filter has 8 coarse categories; mmBERT's card shows no token-classification example; the GLiNER cards report F1 0.70 to 0.87 on public PII sets. None was trained on Pakistani formats. Every fine-tuned candidate gets a new 37-label head (O plus B/I for 19 types) and the same v2 train data.
 
-## Protocol (to be frozen before the eval-v2 run)
+## Protocol (as planned before the run; the frozen version is the pre-registration below)
 
 1. **Train** each fine-tuned candidate on v2 train with the same windowing; choose the epoch on v2 dev only. Hyper-parameters fixed per candidate before training, from the card or the v1 recipe; at most one dev-guided change, recorded.
 2. **Score on v2 dev** for every candidate, alone and inside the hybrid with `regex_v2`: per type strict F1, missed identifier characters, false redactions.
 3. **Speed and memory** with `scripts/benchmark_scale.py` (CPU and GPU, 3 rounds).
 4. **Pre-registration:** before eval-v2 is opened, this section gets the final candidate list, the commit of every checkpoint and the decision rule, in a commit of its own.
 5. **eval-v2, once:** all candidates together, one run, after `verify_manifest()` on `data/manifests/v2.json`. No change after that run.
-6. **Decision rule (proposed):** lowest missed identifier characters on eval-v2 over the types redacted by default; a candidate within 10% of the best that is at least 2x faster on CPU may be preferred; ties broken by false redactions. The owner decides.
+6. **Decision rule (as pre-registered):** lowest missed identifier characters on eval-v2 over the types redacted by default; a candidate within 10% of the best that is at least 2x faster on CPU may be preferred; ties broken by false redactions. The owner decides.
 
-## Results
-
-Dev only so far:
+## Dev results (before the eval-v2 run)
 
 - `regex_v2` (rules only): strict F1 0.893 (E-016).
 - RoBERTa recipe on v2, model alone: strict F1 0.931, 375 of 163,495 gold characters missed (0.23%); weak on GOV_ID, FINANCIAL, EMAIL and GROUP, where the rules are strong (E-017).
@@ -63,3 +61,5 @@ Dev only so far:
 | mmBERT hybrid | 261 | 0.934 | 0.673 | 67.7 |
 
 By the pre-registered rule OpenMed Small hybrid ranks first; DeBERTa-v3 hybrid is second and much better on GROUP. **Decision (owner, 2026-12-18): OpenMed PII Small hybrid.** CPU speed and ONNX export of the chosen model are the next steps.
+
+Speed in the tables is GPU (PyTorch) time per note from the evaluation runs; CPU speed: see `docs/SCALE_BENCHMARK.md` (model v2.0 section) once measured. The 2x-CPU clause of the decision rule did not apply: no system was within 10% of the first one's missed characters.
