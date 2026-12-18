@@ -166,6 +166,25 @@ def _containing_regex_span(model_span: Span, regex: Sequence[Span]) -> Span | No
     return min(containing, key=lambda r: (r.end - r.start, r.start), default=None)
 
 
+_GROUP_SEP = re.compile(r"[ \t]*/[ \t]*")
+
+
+def _split_group(text: str, span: Span) -> list[Span]:
+    """Rule H (v2): "Religion/Sect: Christian / Shia" holds two GROUP values; a model span
+    over both is split at the " / " (model v2.0, dev: 122 of 137 GROUP misses were such
+    merged pairs, E-021)."""
+    if span.label is not E.GROUP:
+        return [span]
+    parts, pos = [], span.start
+    for m in _GROUP_SEP.finditer(text, span.start, span.end):
+        if m.start() > pos:
+            parts.append(span.model_copy(update={"start": pos, "end": m.start()}))
+        pos = m.end()
+    if pos < span.end:
+        parts.append(span.model_copy(update={"start": pos, "end": span.end}))
+    return parts or [span]
+
+
 def _relabel(model_span: Span, regex: Sequence[Span]) -> Span:
     """Rule G: a differently labelled v2-structured regex span over a model span wins."""
     for r in regex:
@@ -202,6 +221,7 @@ def fuse(
         model = [snap_to_words(text, m) for m in model]
     if v2:
         model = [_relabel(m, regex) for m in model]
+        model = [part for m in model for part in _split_group(text, m)]
     out: list[Span] = []
     for m in model:
         if name_filter and _implausible_standalone_name(text, m, model):
