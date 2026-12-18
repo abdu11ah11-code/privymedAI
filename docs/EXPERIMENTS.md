@@ -721,3 +721,11 @@ Primary metric (pre-registered): gold characters left visible over the types red
 - **The v2 hybrid rules help every model:** missed characters fall by 2 to 5x and false positives by about 40%.
 - **mmBERT's dev lead on GROUP did not hold on eval-v2** (0.673 vs 0.910 on dev), and it has the most false positives.
 - **Limits:** one seed per model; synthetic data from the same author as templates and rules; held-out families and word lists, but the same generator; GPU latency is one run per system (CPU speed: NOT MEASURED); no real notes (task 3.8 / PKLI P4). The choice is the owner's.
+
+## E-021 — Model v2.0 candidate (OpenMed Small hybrid) with rule H, v2 / dev
+
+- **Date:** 2026-12-18, after the owner chose OpenMed PII Small hybrid as model v2.0. **Dev only:** eval-v2 is spent (E-020) and is not run again; the eval-v2 numbers in E-020 are for the system without rule H.
+- **Commit:** `9f6e5ce`. `privymed-eval --system hybrid --manifest data/manifests/v2.json --split dev --param checkpoint=models/openmed_small_v2_s42 --param v2=1` (`reports/eval/v2/hybrid_v2_dev_openmed_small_v2_s42_v21.json`, overwritten from E-019).
+- **Rule H** (`hybrid/fusion.py`, v2 mode): a GROUP span over "Christian / Shia" is split at the " / ". On dev, 122 of the 137 GROUP misses of the OpenMed hybrid were such merged pairs; 15 were ethnicities labelled LOCATION, HOSPITAL or EMPLOYER, or missed.
+- **Dev results:** GROUP F1 0.613 to **0.928** (precision 0.905, recall 0.953); strict micro F1 0.966 to **0.974**; gold characters missed unchanged at 481 (the rule only fixes boundaries, so nothing more is hidden or revealed).
+- **Limits:** designed and measured on the same dev set; no word list was added (the generator's word lists are split by family and split, so a list built from train would not cover dev or eval words, and a full list would leak the eval pools).
