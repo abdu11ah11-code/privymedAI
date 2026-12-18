@@ -694,3 +694,30 @@ Strict micro F1 **0.965** (precision 0.965, recall 0.965; 95% CI 0.961 to 0.969)
 - **No candidate wins everything on dev.** RoBERTa hybrid leaves the fewest characters visible; DeBERTa-v3 hybrid has the best strict F1; mmBERT is clearly best on GROUP (religion, caste, ethnicity: 0.910 vs 0.61 to 0.68) but leaves the most characters; OpenMed Small is best on OCCUPATION (0.908) but weak on EMPLOYER.
 - **mmBERT's GROUP lead** fits its multilingual pre-training (castes and sects are South Asian words), but its DEVICE_ID and VEHICLE are weak alone (0.083, 0.715); the rules repair them in the hybrid.
 - **Limits:** one seed each; dev picked the epoch; the GPU latency is one run per system and the DeBERTa hybrid figure (70.5 ms) is far above DeBERTa alone (29.2 ms), so it is probably disturbed by other load: NOT VERIFIED; synthetic data only.
+
+## E-020 — The single eval-v2 run of the bake-off (PKLI P3)
+
+- **Date:** 2026-12-18. `uv run --no-sync python scripts/eval_v2_final.py` at commit `cce7e41` (clean), pre-registration `configs/bakeoff_v2.yaml` (commit `bc1212c`, SHA-256 `4b3cdb0b99ee...`). Report: `reports/eval/v2/final/eval_v2_final.json`. **Run once; nothing was tuned after it.** Laptop GPU on mains power.
+- **Data:** eval-v2 (`data/manifests/v2.json`, `test_id`, 1,500 documents, 19,836 gold spans): held-out template families and word lists, never opened before this run.
+
+### Results (eval-v2)
+
+Primary metric (pre-registered): gold characters left visible over the types redacted by default (all but AGE, OCCUPATION, EMPLOYER; 260,883 gold characters).
+
+| System | Missed (default types) | Missed (all) | Strict F1 | False positives | GROUP F1 | ms/doc (GPU) |
+|---|---|---|---|---|---|---|
+| Rules only | 52,306 | 60,101 | 0.824 | 303 | 0.000 | 1.4 |
+| RoBERTa alone | 1,212 | 1,244 | 0.941 | 1,276 | 0.496 | 25.4 |
+| RoBERTa hybrid | 244 | 265 | 0.963 | 767 | 0.496 | 33.4 |
+| DeBERTa-v3 alone | 130 | 166 | 0.964 | 925 | 0.625 | 55.2 |
+| DeBERTa-v3 hybrid | 125 | 160 | 0.975 | 542 | **0.727** | 56.8 |
+| OpenMed Small alone | 226 | 361 | 0.955 | 1,139 | 0.379 | 27.8 |
+| **OpenMed Small hybrid** | **74** | 179 | **0.976** | 543 | 0.406 | 33.2 |
+| mmBERT alone | 343 | 438 | 0.914 | 2,831 | 0.425 | 70.6 |
+| mmBERT hybrid | 261 | 341 | 0.934 | 2,083 | 0.673 | 67.7 |
+
+- **By the pre-registered rule, OpenMed Small hybrid comes first** (74 characters missed), with the best strict F1 (0.976) and the speed of the current RoBERTa hybrid. No other system is within 10% of its missed count, so the speed clause does not apply.
+- **Its weak point is GROUP** (religion, sect, caste, ethnicity: F1 0.406), the owner's new hidden type; DeBERTa-v3 hybrid does best there (0.727) and is second overall (125 missed), at about 1.7x the GPU time. GROUP spans are short words, so they weigh little in a character count.
+- **The v2 hybrid rules help every model:** missed characters fall by 2 to 5x and false positives by about 40%.
+- **mmBERT's dev lead on GROUP did not hold on eval-v2** (0.673 vs 0.910 on dev), and it has the most false positives.
+- **Limits:** one seed per model; synthetic data from the same author as templates and rules; held-out families and word lists, but the same generator; GPU latency is one run per system (CPU speed: NOT MEASURED); no real notes (task 3.8 / PKLI P4). The choice is the owner's.
