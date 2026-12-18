@@ -40,3 +40,17 @@ def test_rule_h_splits_two_group_values() -> None:
     out = [s.key for s in fuse(text, model, [], v2=True)]
     assert out == [(15, 24, E.GROUP), (27, 31, E.GROUP)]
     assert [s.key for s in fuse(text, model, [])] == [(15, 31, E.GROUP)]  # v1 unchanged
+
+
+def test_rule_g_does_not_turn_an_address_into_an_age() -> None:
+    text = "Flat 4F, Gulberg III, Lahore"
+    model = [sp(0, 28, E.ADDRESS)]
+    regex = [sp(5, 7, E.AGE)]  # "4F" looks like an age glued to a sex letter
+    assert [s.key for s in fuse(text, model, regex, v2=True)] == [(0, 28, E.ADDRESS)]
+
+
+def test_rule_g_needs_the_regex_span_to_cover_the_model_span() -> None:
+    text = "Ref 61101-1234567-1 and more words"
+    model = [sp(0, 34, E.ID)]  # a long wrong model span
+    regex = [sp(4, 19, E.GOV_ID)]
+    assert [s.key for s in fuse(text, model, regex, v2=True)] == [(0, 34, E.ID)]

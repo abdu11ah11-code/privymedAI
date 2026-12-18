@@ -33,7 +33,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, MutableMapping
+from collections.abc import AsyncIterator, Awaitable, Callable, MutableMapping, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
@@ -51,7 +51,13 @@ from privymed.detectors.base import Detector
 from privymed.logging_utils import get_logger
 from privymed.redaction import Mode, Redactor
 from privymed.release import MODEL_VERSION, MODEL_VERSION_V1, RELEASE
-from privymed.schema import EntityType, Span, validate_spans_against_text
+from privymed.schema import (
+    OFF_BY_DEFAULT,
+    V1_TYPES,
+    EntityType,
+    Span,
+    validate_spans_against_text,
+)
 
 log = get_logger(__name__)
 
@@ -185,6 +191,24 @@ def available(name: str) -> bool:
     if name in _failed:
         return False
     return kind is None or (find_repo_root() / _onnx_dir(kind) / "model.fp32.onnx").is_file()
+
+
+def resolve_system(name: str) -> str:
+    """Review P3-5: where model v2.0 is not installed (the Docker image ships v1.2 only), the
+    default "hybrid" is served by "hybrid_v1" instead of failing; the result names it."""
+    if name == "hybrid" and not available("hybrid") and available("hybrid_v1"):
+        return "hybrid_v1"
+    return name
+
+
+def policy_labels(labels: Sequence[str], system: str) -> set[str]:
+    """Review P3-1: a policy saved before the v2 types existed holds only v1 types. Under model
+    v2.0 it would leave the new types visible (a NICOP number, now GOV_ID instead of CNIC; an
+    IBAN). Such a legacy policy also redacts the v2 types that are on by default."""
+    allowed = set(labels)
+    if SYSTEMS[system]["model_version"] == MODEL_VERSION and allowed <= {t.value for t in V1_TYPES}:
+        allowed |= {t.value for t in EntityType if t not in OFF_BY_DEFAULT}
+    return allowed
 
 
 def get_detector(name: str) -> Detector:
@@ -450,7 +474,9 @@ def redact(req: RedactRequest, request: Request) -> RedactResponse:
         req = req.model_copy(
             update={"system": policy.system, "mode": Mode(policy.mode), "indexed": policy.indexed}
         )
-        allowed = set(policy.labels)
+    req = req.model_copy(update={"system": resolve_system(req.system)})
+    if sess is not None:
+        allowed = policy_labels(policy.labels, req.system)
     reviewed = req.spans is not None
     given = _reviewed_spans(req.text, req.spans) if req.spans is not None else None
     if not reviewed:

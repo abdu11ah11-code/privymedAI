@@ -363,7 +363,7 @@ def main() -> None:
     import psutil
 
     from privymed.evaluation.runner import _git_state
-    from privymed.release import MODEL_VERSION, RELEASE
+    from privymed.release import RELEASE
 
     t = time.perf_counter()
     with CSV_PATH.open(encoding="utf-8", newline="") as fh:
@@ -397,7 +397,7 @@ def main() -> None:
     report = {
         "machine_label": LABEL,
         "release": RELEASE,
-        "model_version": MODEL_VERSION,
+        "model_version": "2.0" if V2 else "1.2",  # the hybrid measured (v2 mode or not)
         "system": f"hybrid{' v2' if V2 else ''} ({MODEL} ONNX fp32 + rules)",
         "data": "synthetic: v1 generator, dev template families, seed 2027; never the test sets",
         "git": _git_state(ROOT),

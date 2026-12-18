@@ -31,8 +31,8 @@ const SYSTEM_SHORT: Record<string, string> = { hybrid: "Hybrid v2.0", hybrid_v1:
 // Figures from docs/EXPERIMENTS.md: v2.0 from E-020 (held-out synthetic eval-v2, 19 types);
 // the others from the v1 dev split (E-007, E-009, E-001), the same ones the reports page shows.
 const SYSTEM_HELP: Record<string, string> = {
-  hybrid: "Recommended. 19 types. On a held-out synthetic set: strict F1 0.976, 74 of 260,883 identifier characters missed.",
-  hybrid_v1: "The previous model, 9 types: strict F1 0.994 and 8 characters missed on the v1 development set.",
+  hybrid: "Recommended. 19 types. On a held-out synthetic set, before its last rule: strict F1 0.976, 74 of 260,883 identifier characters missed.",
+  hybrid_v1: "The previous model, 9 types: strict F1 0.996 and 7 of 105,050 characters missed on the v1 development set.",
   onnx: "The fine-tuned model without the rule layer: strict F1 0.984, 13 characters missed.",
   regex: "Fast pattern rules only: strict F1 0.980, but 2,414 characters missed.",
 };

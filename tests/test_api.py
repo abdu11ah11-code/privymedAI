@@ -330,3 +330,20 @@ def test_worst_case_reviewed_body_fits_the_limit(client: TestClient) -> None:
     body = json.dumps(payload, ensure_ascii=False).encode()
     r = client.post("/api/redact", content=body, headers={"content-type": "application/json"})
     assert r.status_code == 200, r.status_code
+
+
+def test_legacy_policy_also_redacts_default_on_v2_types() -> None:
+    v1_only = ["PATIENT", "STAFF", "DATE", "PHONE", "EMAIL", "CNIC", "ID", "ADDRESS", "HOSPITAL"]
+    allowed = api.policy_labels(v1_only, "hybrid")
+    assert {"GOV_ID", "FINANCIAL", "GROUP", "LOCATION"} <= allowed
+    assert not {"AGE", "OCCUPATION", "EMPLOYER"} & allowed
+    assert api.policy_labels(v1_only, "hybrid_v1") == set(v1_only)  # model v1.2: unchanged
+    assert api.policy_labels([*v1_only, "AGE"], "hybrid") == {*v1_only, "AGE"}  # a v2 policy
+
+
+def test_default_hybrid_falls_back_to_v1_without_the_v2_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(api, "available", lambda name: name != "hybrid")
+    assert api.resolve_system("hybrid") == "hybrid_v1"
+    assert api.resolve_system("regex") == "regex"
