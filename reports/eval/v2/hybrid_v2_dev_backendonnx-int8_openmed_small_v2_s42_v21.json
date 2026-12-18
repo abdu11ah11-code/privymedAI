@@ -1,0 +1,807 @@
+{
+  "system": "hybrid",
+  "dataset_version": "v2",
+  "split": "dev",
+  "params": {
+    "checkpoint": "models/openmed_small_v2_s42",
+    "v2": 1.0,
+    "backend": "onnx-int8"
+  },
+  "detector_config": {
+    "rules": {
+      "name_filter": true,
+      "regex_snap": true,
+      "regex_add": true,
+      "word_snap": true,
+      "code_filter": true,
+      "punct_merge": true,
+      "v2": true
+    },
+    "backend": "onnx-int8",
+    "model": {
+      "model": "C:/PrivMed AI/.worktrees/p2/models/onnx/openmed_small_v2_s42/model.int8.onnx",
+      "variant": "int8",
+      "file_sha256": "f220cb2887a075d1bef25cacbaf812489762b71d94f6d456bb4b365c66c1670c",
+      "source_weights_sha256": "c7a174fe5787806368155358ff54c00648391d3e1c9f986924d6ee544b699ba3",
+      "onnxruntime": "1.32.0",
+      "provider": "CPUExecutionProvider",
+      "intra_op_threads": "onnxruntime default (physical cores)",
+      "batch_size": 1,
+      "batch_invariant": false,
+      "max_length": 512,
+      "stride": 64
+    },
+    "min_name_letters": 2
+  },
+  "git": {
+    "commit": "c0a20bb",
+    "dirty": false
+  },
+  "packages": {
+    "privymed": "1.2.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "presidio-analyzer": "2.2.362",
+    "spacy": "3.8.18",
+    "en-core-web-lg": "3.8.0",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.24.1",
+    "tokenizers": "0.23.3",
+    "safetensors": "0.8.0"
+  },
+  "environment": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD"
+  },
+  "latency_mode": "per_document_sample_100",
+  "latency_ms_per_doc": {
+    "mean": 56.499,
+    "p50": 37.947,
+    "p95": 125.752
+  },
+  "throughput_mode": "whole_split_batched",
+  "throughput": {
+    "docs_per_s": 19.9,
+    "chars_per_s": 9012
+  },
+  "first_call_ms": 1139.6,
+  "metrics": {
+    "n_docs": 900,
+    "leak_rate": 0.0108,
+    "leaked_chars": 1761,
+    "gold_chars": 163495,
+    "strict": {
+      "micro": {
+        "tp": 11054,
+        "fp": 447,
+        "fn": 350,
+        "precision": 0.9611,
+        "recall": 0.9693,
+        "f1": 0.9652
+      },
+      "macro_f1": 0.9366,
+      "per_label": {
+        "PATIENT": {
+          "tp": 1808,
+          "fp": 257,
+          "fn": 51,
+          "precision": 0.8755,
+          "recall": 0.9726,
+          "f1": 0.9215
+        },
+        "STAFF": {
+          "tp": 1269,
+          "fp": 11,
+          "fn": 26,
+          "precision": 0.9914,
+          "recall": 0.9799,
+          "f1": 0.9856
+        },
+        "DATE": {
+          "tp": 1761,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "PHONE": {
+          "tp": 821,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "EMAIL": {
+          "tp": 238,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "CNIC": {
+          "tp": 498,
+          "fp": 2,
+          "fn": 0,
+          "precision": 0.996,
+          "recall": 1.0,
+          "f1": 0.998
+        },
+        "ID": {
+          "tp": 419,
+          "fp": 4,
+          "fn": 0,
+          "precision": 0.9905,
+          "recall": 1.0,
+          "f1": 0.9952
+        },
+        "ADDRESS": {
+          "tp": 321,
+          "fp": 3,
+          "fn": 1,
+          "precision": 0.9907,
+          "recall": 0.9969,
+          "f1": 0.9938
+        },
+        "HOSPITAL": {
+          "tp": 1136,
+          "fp": 98,
+          "fn": 4,
+          "precision": 0.9206,
+          "recall": 0.9965,
+          "f1": 0.957
+        },
+        "AGE": {
+          "tp": 324,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.9878,
+          "recall": 0.9969,
+          "f1": 0.9923
+        },
+        "GOV_ID": {
+          "tp": 143,
+          "fp": 0,
+          "fn": 2,
+          "precision": 1.0,
+          "recall": 0.9862,
+          "f1": 0.9931
+        },
+        "FINANCIAL": {
+          "tp": 159,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "VEHICLE": {
+          "tp": 109,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "WEB": {
+          "tp": 469,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "DEVICE_ID": {
+          "tp": 151,
+          "fp": 2,
+          "fn": 4,
+          "precision": 0.9869,
+          "recall": 0.9742,
+          "f1": 0.9805
+        },
+        "LOCATION": {
+          "tp": 941,
+          "fp": 17,
+          "fn": 92,
+          "precision": 0.9823,
+          "recall": 0.9109,
+          "f1": 0.9453
+        },
+        "OCCUPATION": {
+          "tp": 176,
+          "fp": 25,
+          "fn": 65,
+          "precision": 0.8756,
+          "recall": 0.7303,
+          "f1": 0.7964
+        },
+        "EMPLOYER": {
+          "tp": 19,
+          "fp": 11,
+          "fn": 77,
+          "precision": 0.6333,
+          "recall": 0.1979,
+          "f1": 0.3016
+        },
+        "GROUP": {
+          "tp": 292,
+          "fp": 13,
+          "fn": 27,
+          "precision": 0.9574,
+          "recall": 0.9154,
+          "f1": 0.9359
+        }
+      },
+      "ci95": {
+        "precision": [
+          0.957,
+          0.9653
+        ],
+        "recall": [
+          0.9653,
+          0.9733
+        ],
+        "f1": [
+          0.9614,
+          0.969
+        ],
+        "leak_rate": [
+          0.0088,
+          0.0128
+        ]
+      }
+    },
+    "boundary": {
+      "micro": {
+        "tp": 11165,
+        "fp": 336,
+        "fn": 239,
+        "precision": 0.9708,
+        "recall": 0.979,
+        "f1": 0.9749
+      },
+      "macro_f1": 0.9596,
+      "per_label": {
+        "PATIENT": {
+          "tp": 1811,
+          "fp": 238,
+          "fn": 48,
+          "precision": 0.8838,
+          "recall": 0.9742,
+          "f1": 0.9268
+        },
+        "STAFF": {
+          "tp": 1290,
+          "fp": 10,
+          "fn": 5,
+          "precision": 0.9923,
+          "recall": 0.9961,
+          "f1": 0.9942
+        },
+        "DATE": {
+          "tp": 1761,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "PHONE": {
+          "tp": 821,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "EMAIL": {
+          "tp": 238,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "CNIC": {
+          "tp": 498,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "ID": {
+          "tp": 419,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.9976,
+          "recall": 1.0,
+          "f1": 0.9988
+        },
+        "ADDRESS": {
+          "tp": 321,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.9969,
+          "f1": 0.9984
+        },
+        "HOSPITAL": {
+          "tp": 1136,
+          "fp": 28,
+          "fn": 4,
+          "precision": 0.9759,
+          "recall": 0.9965,
+          "f1": 0.9861
+        },
+        "AGE": {
+          "tp": 324,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.9878,
+          "recall": 0.9969,
+          "f1": 0.9923
+        },
+        "GOV_ID": {
+          "tp": 145,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "FINANCIAL": {
+          "tp": 159,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "VEHICLE": {
+          "tp": 109,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "WEB": {
+          "tp": 469,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "DEVICE_ID": {
+          "tp": 154,
+          "fp": 2,
+          "fn": 1,
+          "precision": 0.9872,
+          "recall": 0.9935,
+          "f1": 0.9904
+        },
+        "LOCATION": {
+          "tp": 983,
+          "fp": 8,
+          "fn": 50,
+          "precision": 0.9919,
+          "recall": 0.9516,
+          "f1": 0.9713
+        },
+        "OCCUPATION": {
+          "tp": 177,
+          "fp": 25,
+          "fn": 64,
+          "precision": 0.8762,
+          "recall": 0.7344,
+          "f1": 0.7991
+        },
+        "EMPLOYER": {
+          "tp": 47,
+          "fp": 9,
+          "fn": 49,
+          "precision": 0.8393,
+          "recall": 0.4896,
+          "f1": 0.6184
+        },
+        "GROUP": {
+          "tp": 303,
+          "fp": 11,
+          "fn": 16,
+          "precision": 0.965,
+          "recall": 0.9498,
+          "f1": 0.9573
+        }
+      },
+      "ci95": {
+        "precision": [
+          0.9673,
+          0.9743
+        ],
+        "recall": [
+          0.9759,
+          0.9821
+        ],
+        "f1": [
+          0.972,
+          0.9778
+        ],
+        "leak_rate": [
+          0.0088,
+          0.0128
+        ]
+      }
+    },
+    "partial": {
+      "micro": {
+        "tp": 11133,
+        "fp": 368,
+        "fn": 271,
+        "precision": 0.968,
+        "recall": 0.9762,
+        "f1": 0.9721
+      },
+      "macro_f1": 0.949,
+      "per_label": {
+        "PATIENT": {
+          "tp": 1850,
+          "fp": 215,
+          "fn": 9,
+          "precision": 0.8959,
+          "recall": 0.9952,
+          "f1": 0.9429
+        },
+        "STAFF": {
+          "tp": 1273,
+          "fp": 7,
+          "fn": 22,
+          "precision": 0.9945,
+          "recall": 0.983,
+          "f1": 0.9887
+        },
+        "DATE": {
+          "tp": 1761,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "PHONE": {
+          "tp": 821,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "EMAIL": {
+          "tp": 238,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "CNIC": {
+          "tp": 498,
+          "fp": 2,
+          "fn": 0,
+          "precision": 0.996,
+          "recall": 1.0,
+          "f1": 0.998
+        },
+        "ID": {
+          "tp": 419,
+          "fp": 4,
+          "fn": 0,
+          "precision": 0.9905,
+          "recall": 1.0,
+          "f1": 0.9952
+        },
+        "ADDRESS": {
+          "tp": 321,
+          "fp": 3,
+          "fn": 1,
+          "precision": 0.9907,
+          "recall": 0.9969,
+          "f1": 0.9938
+        },
+        "HOSPITAL": {
+          "tp": 1136,
+          "fp": 98,
+          "fn": 4,
+          "precision": 0.9206,
+          "recall": 0.9965,
+          "f1": 0.957
+        },
+        "AGE": {
+          "tp": 324,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.9878,
+          "recall": 0.9969,
+          "f1": 0.9923
+        },
+        "GOV_ID": {
+          "tp": 143,
+          "fp": 0,
+          "fn": 2,
+          "precision": 1.0,
+          "recall": 0.9862,
+          "f1": 0.9931
+        },
+        "FINANCIAL": {
+          "tp": 159,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "VEHICLE": {
+          "tp": 109,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "WEB": {
+          "tp": 469,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "DEVICE_ID": {
+          "tp": 152,
+          "fp": 1,
+          "fn": 3,
+          "precision": 0.9935,
+          "recall": 0.9806,
+          "f1": 0.987
+        },
+        "LOCATION": {
+          "tp": 944,
+          "fp": 14,
+          "fn": 89,
+          "precision": 0.9854,
+          "recall": 0.9138,
+          "f1": 0.9483
+        },
+        "OCCUPATION": {
+          "tp": 191,
+          "fp": 10,
+          "fn": 50,
+          "precision": 0.9502,
+          "recall": 0.7925,
+          "f1": 0.8643
+        },
+        "EMPLOYER": {
+          "tp": 26,
+          "fp": 4,
+          "fn": 70,
+          "precision": 0.8667,
+          "recall": 0.2708,
+          "f1": 0.4127
+        },
+        "GROUP": {
+          "tp": 299,
+          "fp": 6,
+          "fn": 20,
+          "precision": 0.9803,
+          "recall": 0.9373,
+          "f1": 0.9583
+        }
+      },
+      "ci95": {
+        "precision": [
+          0.9648,
+          0.9712
+        ],
+        "recall": [
+          0.9728,
+          0.9797
+        ],
+        "f1": [
+          0.9692,
+          0.975
+        ],
+        "leak_rate": [
+          0.0088,
+          0.0128
+        ]
+      }
+    },
+    "overlap": {
+      "micro": {
+        "tp": 11263,
+        "fp": 238,
+        "fn": 141,
+        "precision": 0.9793,
+        "recall": 0.9876,
+        "f1": 0.9835
+      },
+      "macro_f1": 0.9759,
+      "per_label": {
+        "PATIENT": {
+          "tp": 1854,
+          "fp": 195,
+          "fn": 5,
+          "precision": 0.9048,
+          "recall": 0.9973,
+          "f1": 0.9488
+        },
+        "STAFF": {
+          "tp": 1295,
+          "fp": 7,
+          "fn": 0,
+          "precision": 0.9946,
+          "recall": 1.0,
+          "f1": 0.9973
+        },
+        "DATE": {
+          "tp": 1761,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "PHONE": {
+          "tp": 821,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "EMAIL": {
+          "tp": 238,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "CNIC": {
+          "tp": 498,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "ID": {
+          "tp": 419,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "ADDRESS": {
+          "tp": 322,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "HOSPITAL": {
+          "tp": 1136,
+          "fp": 14,
+          "fn": 4,
+          "precision": 0.9878,
+          "recall": 0.9965,
+          "f1": 0.9921
+        },
+        "AGE": {
+          "tp": 324,
+          "fp": 3,
+          "fn": 1,
+          "precision": 0.9908,
+          "recall": 0.9969,
+          "f1": 0.9939
+        },
+        "GOV_ID": {
+          "tp": 145,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "FINANCIAL": {
+          "tp": 159,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "VEHICLE": {
+          "tp": 109,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "WEB": {
+          "tp": 469,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "DEVICE_ID": {
+          "tp": 155,
+          "fp": 2,
+          "fn": 0,
+          "precision": 0.9873,
+          "recall": 1.0,
+          "f1": 0.9936
+        },
+        "LOCATION": {
+          "tp": 991,
+          "fp": 4,
+          "fn": 42,
+          "precision": 0.996,
+          "recall": 0.9593,
+          "f1": 0.9773
+        },
+        "OCCUPATION": {
+          "tp": 194,
+          "fp": 10,
+          "fn": 47,
+          "precision": 0.951,
+          "recall": 0.805,
+          "f1": 0.8719
+        },
+        "EMPLOYER": {
+          "tp": 63,
+          "fp": 2,
+          "fn": 33,
+          "precision": 0.9692,
+          "recall": 0.6562,
+          "f1": 0.7826
+        },
+        "GROUP": {
+          "tp": 310,
+          "fp": 1,
+          "fn": 9,
+          "precision": 0.9968,
+          "recall": 0.9718,
+          "f1": 0.9841
+        }
+      },
+      "ci95": {
+        "precision": [
+          0.977,
+          0.9816
+        ],
+        "recall": [
+          0.9851,
+          0.99
+        ],
+        "f1": [
+          0.9816,
+          0.9852
+        ],
+        "leak_rate": [
+          0.0088,
+          0.0128
+        ]
+      }
+    }
+  }
+}

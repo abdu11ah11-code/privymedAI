@@ -729,3 +729,10 @@ Primary metric (pre-registered): gold characters left visible over the types red
 - **Rule H** (`hybrid/fusion.py`, v2 mode): a GROUP span over "Christian / Shia" is split at the " / ". On dev, 122 of the 137 GROUP misses of the OpenMed hybrid were such merged pairs; 15 were ethnicities labelled LOCATION, HOSPITAL or EMPLOYER, or missed.
 - **Dev results:** GROUP F1 0.613 to **0.928** (precision 0.905, recall 0.953); strict micro F1 0.966 to **0.974**; gold characters missed unchanged at 481 (the rule only fixes boundaries, so nothing more is hidden or revealed).
 - **Limits:** designed and measured on the same dev set; no word list was added (the generator's word lists are split by family and split, so a list built from train would not cover dev or eval words, and a full list would leak the eval pools).
+
+## E-022 — ONNX export of model v2.0 (OpenMed Small), v2 / dev
+
+- **Date:** 2026-12-18, commit `c0a20bb`. `uv run --no-sync privymed-onnx-export --checkpoint models/openmed_small_v2_s42 --out models/onnx/openmed_small_v2_s42`: fp32 565.8 MB, int8 (dynamic) 160.5 MB; record with file and source-weight SHA-256 in `models/onnx/openmed_small_v2_s42/privymed_onnx_record.json` (not in git; fp32 SHA-256 `231bb1fc...462639`, source weights `c7a174fe...699ba3`). Logit parity on the exporter's fixed v1 dev sample: fp32 argmax agreement 1.0 (max logit difference 1.4e-5); int8 0.997 (28 token disagreements).
+- **Span parity on all 900 v2 dev notes** (hybrid v2, `scripts/compare_predictions.py`, `reports/eval/compare_hybrid_v2_dev_openmed_small_v2_s42_v21__*.json`):
+  - **ONNX fp32: 900 of 900 notes identical to PyTorch.** Strict F1 0.974, 481 characters missed (as E-021).
+  - **ONNX int8: 638 of 900 identical;** strict F1 0.965 and 1.08% of gold characters missed (1,761), against 0.29% for fp32. **int8 is not good enough to ship**; the in-browser demo, which needs int8, stays on model v1.2.
