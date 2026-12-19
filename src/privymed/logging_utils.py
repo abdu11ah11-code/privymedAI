@@ -14,8 +14,10 @@ _FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 
 
 def setup_logging(level: str = "INFO") -> None:
+    """Configure the root logger with the project format, replacing any earlier setup."""
     logging.basicConfig(level=level, format=_FORMAT, force=True)
 
 
 def get_logger(name: str) -> logging.Logger:
+    """Return the named logger; call with ``__name__`` from each module."""
     return logging.getLogger(name)
