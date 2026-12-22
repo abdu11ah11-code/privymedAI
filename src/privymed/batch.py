@@ -25,6 +25,11 @@ Usage::
 * **Modes:** label, mask, surrogate, and ``pseudonym``: keyed codes, the same value gets the
   same code across rows and files (``privymed.redaction.pseudonym``; key from
   ``PRIVYMED_PSEUDONYM_KEY`` or ``--key-file``, never written anywhere).
+* **One patient, one set of values:** ``--patient-field mrn`` names the column with the patient
+  number. In surrogate mode all of a patient's records then share the same invented values and
+  the same date shift, so intervals between visits stay true. ``--shift-dates`` does the same
+  for dates only, in label and pseudonym mode. Needs the key; the patient column itself always
+  becomes a keyed code. A record without a patient number shares nothing with other records.
 * **Systems:** ``hybrid`` (default) is model v2.0, 19 types, as on the server; ``hybrid_v1`` is
   model v1.2, 9 types; ``regex_v2`` and ``regex`` are the rules alone. A missing model stops
   the job: it never falls back to an older model without saying so.
@@ -40,26 +45,28 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import io
 import json
 import os
 import time
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from privymed.batch_columns import SAMPLE_ROWS, cell_span, decide
+from privymed.batch_columns import SAMPLE_ROWS, cell_span, decide, looks_like_dates
 from privymed.logging_utils import get_logger, setup_logging
-from privymed.redaction.pseudonym import KEY_ENV, load_key
+from privymed.redaction.patient import patient_number, patient_secret
+from privymed.redaction.pseudonym import KEY_ENV, code, load_key
 from privymed.release import MODEL_VERSION, MODEL_VERSION_V1
 from privymed.schema import OFF_BY_DEFAULT, EntityType
 
 log = get_logger(__name__)
 
-CHECKPOINT_VERSION = 3
+CHECKPOINT_VERSION = 4
 # System -> (entry in configs/selected_models.yaml or None, detection model version)
 SYSTEMS: dict[str, tuple[str | None, str]] = {
     "hybrid": ("hybrid_v2", MODEL_VERSION),
@@ -86,23 +93,43 @@ class WorkerConfig:
     key: bytes | None = field(default=None, repr=False)  # pseudonym mode; never logged
     max_batch_tokens: int | None = None
     visible: frozenset[EntityType] = OFF_BY_DEFAULT  # detected but not redacted
+    shift_dates: bool = False
+    day_first: bool | None = None
+
+
+@dataclass(frozen=True)
+class Redacted:
+    """One redacted text: counts only besides the text itself."""
+
+    text: str
+    counts: dict[str, int] = field(default_factory=dict)  # replacements per label
+    dates_shifted: int = 0
 
 
 def make_redact(cfg: WorkerConfig) -> Any:
-    """(text, spans) -> (redacted text, counts per label), for the job's mode."""
-    if cfg.mode == "pseudonym":
-        from privymed.redaction.pseudonym import pseudonymise
-
-        key = cfg.key
-        assert key is not None
-        return lambda text, spans: pseudonymise(text, spans, key)
+    """(text, spans, patient secret or None) -> ``Redacted``, for the job's mode."""
     from privymed.redaction.engine import Redactor
+    from privymed.redaction.pseudonym import apply_codes
 
-    redactor = Redactor(cfg.mode, indexed=cfg.indexed, seed=cfg.seed)
+    codes = cfg.mode == "pseudonym"
+    redactor = Redactor(
+        "label" if codes else cfg.mode,
+        indexed=cfg.indexed and not codes,
+        seed=cfg.seed,
+        shift_dates=cfg.shift_dates,
+        day_first=cfg.day_first,
+    )
 
-    def redact(text: str, spans: Any) -> tuple[str, dict[str, int]]:
-        result = redactor.redact(text, spans)
-        return result.text, dict(result.counts)
+    def redact(text: str, spans: Any, secret: bytes | None = None) -> Redacted:
+        result = redactor.redact(text, spans, secret)
+        shifted = sum(
+            r.label is EntityType.DATE and r.method == "surrogate" for r in result.replacements
+        )
+        new = result.text
+        if codes:
+            assert cfg.key is not None
+            new = apply_codes(text, result, cfg.key)
+        return Redacted(new, dict(result.counts), shifted)
 
     return redact
 
@@ -160,14 +187,15 @@ def init_worker(cfg: WorkerConfig) -> None:
     _worker["visible"] = cfg.visible
 
 
-def redact_texts(texts: list[str]) -> list[tuple[str, dict[str, int]]]:
-    """Detect and redact; empty texts pass through. Returns (redacted, counts) per text."""
+def redact_texts(items: list[tuple[str, bytes | None]]) -> list[Redacted]:
+    """Detect and redact (text, patient secret) pairs; empty texts pass through."""
+    texts = [t for t, _ in items]
     todo = [i for i, t in enumerate(texts) if t.strip()]
     spans = _worker["detector"].detect_batch([texts[i] for i in todo]) if todo else []
-    out: list[tuple[str, dict[str, int]]] = [(t, {}) for t in texts]
+    out = [Redacted(t) for t in texts]
     for i, doc_spans in zip(todo, spans, strict=True):
         hidden = [s for s in doc_spans if s.label not in _worker["visible"]]
-        out[i] = _worker["redact"](texts[i], hidden)
+        out[i] = _worker["redact"](texts[i], hidden, items[i][1])
     return out
 
 
@@ -182,11 +210,11 @@ class Runner:
         else:
             init_worker(cfg)
 
-    def __call__(self, texts: list[str]) -> list[tuple[str, dict[str, int]]]:
-        if self.pool is None or not texts:
-            return redact_texts(texts)
-        size = -(-len(texts) // self.workers)  # ceiling division
-        parts = [texts[i : i + size] for i in range(0, len(texts), size)]
+    def __call__(self, items: list[tuple[str, bytes | None]]) -> list[Redacted]:
+        if self.pool is None or not items:
+            return redact_texts(items)
+        size = -(-len(items) // self.workers)  # ceiling division
+        parts = [items[i : i + size] for i in range(0, len(items), size)]
         return [r for part in self.pool.map(redact_texts, parts) for r in part]
 
     def close(self) -> None:
@@ -195,9 +223,23 @@ class Runner:
 
 
 # ------------------------------------------------------------------ formats
+def refuse_copied_dates(copied: dict[str, list[str]]) -> None:
+    """A real date copied beside a shifted one gives away the patient's shift."""
+    dates = sorted(name for name, sample in copied.items() if looks_like_dates(sample))
+    if dates:
+        raise SystemExit(
+            f"fields {dates} look like dates and would be copied unchanged next to shifted "
+            "dates, which reveals the shift: redact them too (cell:DATE in --column-policy) or "
+            "remove them from the input"
+        )
+
+
 class JsonlFormat:
-    def __init__(self, text_fields: Sequence[str]) -> None:
+    def __init__(self, text_fields: Sequence[str], patient: str | None = None) -> None:
         self.fields = list(text_fields)
+        self.patient = patient
+        if patient in self.fields:
+            raise SystemExit("--patient-field cannot also be a text field")
 
     def records(self, path: Path) -> Iterator[Any]:
         with path.open("r", encoding="utf-8-sig", newline="") as fh:
@@ -209,7 +251,23 @@ class JsonlFormat:
                     yield record
 
     def header(self, path: Path) -> str:
+        if self.patient is not None:
+            copied: dict[str, list[str]] = {}
+            for _, record in zip(range(SAMPLE_ROWS), self.records(path), strict=False):
+                for name, value in record.items():
+                    if name not in self.fields and isinstance(value, str):
+                        copied.setdefault(name, []).append(value)
+            refuse_copied_dates(copied)
         return ""
+
+    def patient_value(self, record: Any) -> Any:
+        value = record.get(self.patient)
+        if isinstance(value, dict | list):
+            raise SystemExit("the patient field holds a list or an object, not a number or text")
+        return value
+
+    def set_patient(self, record: Any, new: str) -> Any:
+        return {**record, self.patient: new} if self.patient in record else record
 
     def texts(self, record: Any) -> list[str]:
         out = []
@@ -231,7 +289,14 @@ class JsonlFormat:
 class CsvFormat:
     """CSV with a per-column policy (``privymed.batch_columns``): text / cell:<LABEL> / keep."""
 
-    def __init__(self, columns: Sequence[str] | None, policy_file: str | None) -> None:
+    def __init__(
+        self,
+        columns: Sequence[str] | None,
+        policy_file: str | None,
+        patient: str | None = None,
+    ) -> None:
+        self.patient = patient
+        self.patient_idx = -1
         self.columns = list(columns) if columns else None
         self.policy_file = policy_file
         self.names: list[str] = []
@@ -259,7 +324,20 @@ class CsvFormat:
         if dupes:
             raise SystemExit(f"duplicate column names in the header: {dupes}")
         self.policy = decide(self.names, sample, self.columns, self.policy_file)
+        if self.patient is not None:
+            if self.patient not in self.names:
+                raise SystemExit(f"--patient-field {self.patient!r} is not in the header")
+            self.patient_idx = self.names.index(self.patient)
+            self.policy[self.patient] = "patient code"  # whatever the policy says: never copied
         actions = [self.policy[n] for n in self.names]
+        if self.patient is not None:
+            refuse_copied_dates(
+                {
+                    n: [row[i] for row in sample if i < len(row)]
+                    for i, n in enumerate(self.names)
+                    if actions[i] == "keep"
+                }
+            )
         self.text_idx = [i for i, a in enumerate(actions) if a == "text"]
         self.cell_idx = [
             (i, EntityType(a[5:])) for i, a in enumerate(actions) if a.startswith("cell:")
@@ -270,6 +348,15 @@ class CsvFormat:
             reader = csv.reader(fh)
             next(reader, None)
             yield from reader
+
+    def patient_value(self, record: Any) -> Any:
+        return record[self.patient_idx] if self.patient_idx < len(record) else None
+
+    def set_patient(self, record: Any, new: str) -> Any:
+        row = list(record)
+        if self.patient_idx < len(row):
+            row[self.patient_idx] = new
+        return row
 
     def _text_positions(self, record: Any) -> list[int]:
         """Text columns, plus any cells past the header (a ragged row): never copied unchecked."""
@@ -373,6 +460,8 @@ def _plain(value: Any) -> Any:
     """A cell value JSON can hold: dates and times become ISO text."""
     if value is None or isinstance(value, str | int | float | bool):
         return value
+    if isinstance(value, dt.datetime) and value.time() == dt.time():
+        value = value.date()  # Excel stores a plain date as midnight
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
@@ -392,6 +481,8 @@ def settings_fingerprint(args: argparse.Namespace, policy: Any, key: bytes | Non
         "text_field": args.text_field, "policy": policy,
         "model_version": SYSTEMS[args.system][1],
         "visible": sorted(t.value for t in visible_types(args.also_redact)),
+        "patient_field": args.patient_field, "shift_dates": args.shift_dates,
+        "date_order": args.date_order,
         "key": hmac.new(key, b"privymed-checkpoint", hashlib.sha256).hexdigest() if key else None,
     }  # fmt: skip
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
@@ -407,6 +498,23 @@ def visible_types(also_redact: str | None) -> frozenset[EntityType]:
             "(every other type is always redacted)"
         )
     return frozenset(t for t in OFF_BY_DEFAULT if t.value not in asked)
+
+
+def check_patient_options(args: argparse.Namespace) -> None:
+    """Refuse combinations that would not do what they seem to."""
+    if args.shift_dates and args.mode not in ("label", "pseudonym"):
+        raise SystemExit(
+            "--shift-dates is for label and pseudonym mode (surrogate mode shifts dates already; "
+            "a mask cannot)"
+        )
+    if args.shift_dates and not args.patient_field:
+        raise SystemExit("--shift-dates needs --patient-field: each patient has one shift")
+    if args.patient_field and args.mode != "surrogate" and not args.shift_dates:
+        raise SystemExit("--patient-field needs --mode surrogate or --shift-dates")
+    if args.patient_field and args.seed is not None:
+        raise SystemExit("--patient-field uses the key, not --seed")
+    if args.date_order != "auto" and args.mode != "surrogate" and not args.shift_dates:
+        raise SystemExit("--date-order only matters when dates are shifted")
 
 
 def fingerprint(path: Path) -> dict[str, int]:
@@ -432,6 +540,7 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
 
 
 def run_job(args: argparse.Namespace) -> dict[str, Any]:
+    check_patient_options(args)
     src, final = Path(args.input), Path(args.output)
     ckpt_path = final.with_name(final.name + ".checkpoint.json")
     columns = None if args.columns in (None, "auto") else args.columns.split(",")
@@ -439,18 +548,19 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
     if src.suffix.lower() == ".xlsx":
         if final.suffix.lower() != ".xlsx":
             raise SystemExit("Excel input needs an .xlsx output")
-        fmt = XlsxFormat(columns, args.column_policy)
+        fmt = XlsxFormat(columns, args.column_policy, args.patient_field)
     elif src.suffix.lower() == ".csv":
-        fmt = CsvFormat(columns, args.column_policy)
+        fmt = CsvFormat(columns, args.column_policy, args.patient_field)
     else:
-        fmt = JsonlFormat(args.text_field.split(","))
+        fmt = JsonlFormat(args.text_field.split(","), args.patient_field)
     # Excel output is written at the end from a part file; other formats are appended to.
     dst = final.with_name(final.name + ".part.jsonl") if isinstance(fmt, XlsxFormat) else final
 
     check_model(args.system)
     visible = visible_types(args.also_redact)
-    key = load_key(args.key_file) if args.mode == "pseudonym" else None
-    done, labels, cells = 0, Counter[str](), 0
+    needs_key = args.mode == "pseudonym" or args.patient_field
+    key = load_key(args.key_file) if needs_key else None
+    done, labels, cells, shifted, no_patient = 0, Counter[str](), 0, 0, 0
     if args.resume and ckpt_path.is_file():
         ckpt = json.loads(ckpt_path.read_text(encoding="utf-8"))
         if ckpt["input"] != fingerprint(src) or ckpt["version"] != CHECKPOINT_VERSION:
@@ -465,6 +575,7 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
         if not dst.exists():
             raise SystemExit(f"{dst} is missing: start again without --resume")
         done, cells, labels = ckpt["records_done"], ckpt["cells"], Counter(ckpt["labels"])
+        shifted, no_patient = ckpt["dates_shifted"], ckpt["records_without_patient"]
         with dst.open("r+b") as fh:  # drop a chunk that was half written when the job stopped
             fh.truncate(ckpt["output_bytes"])
     elif (final.exists() or dst.exists()) and not args.overwrite:
@@ -486,13 +597,35 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
         key,
         args.max_batch_tokens,
         visible,
+        args.shift_dates,
+        {"auto": None, "dmy": True, "mdy": False}[args.date_order],
     )
     redact_local = make_redact(cfg)
 
-    def cell(value: str, label: EntityType) -> str:
-        new, counts = redact_local(value, cell_span(value, label))
-        labels.update(counts)
-        return str(new)
+    def cell_writer(secret: bytes | None) -> Callable[[str, EntityType], str]:
+        def cell(value: str, label: EntityType) -> str:
+            nonlocal shifted
+            new: Redacted = redact_local(value, cell_span(value, label), secret)
+            labels.update(new.counts)
+            shifted += new.dates_shifted
+            return new.text
+
+        return cell
+
+    def open_patient(record: Any) -> tuple[Any, bytes | None]:
+        """The record with its patient number replaced by a code, and the patient's secret."""
+        nonlocal no_patient
+        if not args.patient_field:
+            return record, None
+        assert key is not None
+        number = patient_number(fmt.patient_value(record))
+        if not number:
+            no_patient += 1
+            return record, None
+        labels[EntityType.ID.value] += 1
+        return fmt.set_patient(record, code(key, EntityType.ID, number)), patient_secret(
+            key, number
+        )
 
     runner = Runner(cfg, args.workers)
     t0, start_done, n_chunks = time.perf_counter(), done, 0
@@ -501,17 +634,23 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
         for _ in range(done):
             next(records)
         for chunk in chunks(records, args.chunk):
-            per_record = [fmt.texts(r) for r in chunk]
-            flat = [t for texts in per_record for t in texts]
+            opened = [open_patient(r) for r in chunk]
+            per_record = [fmt.texts(r) for r, _ in opened]
+            flat = [
+                (t, secret)
+                for texts, (_, secret) in zip(per_record, opened, strict=True)
+                for t in texts
+            ]
             results = iter(runner(flat))
             lines = []
-            for record, texts in zip(chunk, per_record, strict=True):
+            for (record, secret), texts in zip(opened, per_record, strict=True):
                 redacted = []
                 for _text in texts:
-                    new, counts = next(results)
-                    redacted.append(new)
-                    labels.update(counts)
-                lines.append(fmt.write(record, redacted, cell))
+                    new = next(results)
+                    redacted.append(new.text)
+                    labels.update(new.counts)
+                    shifted += new.dates_shifted
+                lines.append(fmt.write(record, redacted, cell_writer(secret)))
             with dst.open("ab") as out_fh:
                 out_fh.write("".join(lines).encode("utf-8"))
                 out_fh.flush()
@@ -521,6 +660,7 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
                 "version": CHECKPOINT_VERSION, "input": fingerprint(src), "settings": settings,
                 "records_done": done, "cells": cells, "labels": dict(labels),
                 "output_bytes": dst.stat().st_size,
+                "dates_shifted": shifted, "records_without_patient": no_patient,
             })  # fmt: skip
             log.info("batch job: %d records done", done)
             if args.max_chunks and n_chunks >= args.max_chunks:
@@ -544,6 +684,13 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
         "workers": args.workers,
         "device": args.device,
     }
+    if args.patient_field:
+        report["patient_field"] = args.patient_field
+        report["records_without_patient"] = no_patient
+        report["date_order"] = args.date_order
+    if args.patient_field or args.mode == "surrogate":
+        dates = labels[EntityType.DATE.value]
+        report["dates"] = {"shifted": shifted, "not_shifted_labelled": dates - shifted}
     if isinstance(fmt, CsvFormat):  # column names and actions only, never cell values
         report["column_policy"] = fmt.policy
         report["column_actions"] = dict(Counter(a.split(":")[0] for a in fmt.policy.values()))
@@ -574,6 +721,21 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", default="label", choices=["label", "mask", "surrogate", "pseudonym"])
     p.add_argument("--key-file", help=f"pseudonym mode: key file (default: ${KEY_ENV})")
     p.add_argument("--indexed", action="store_true")
+    p.add_argument(
+        "--patient-field",
+        help="column or JSONL field with the patient number: one patient, one set of values",
+    )
+    p.add_argument(
+        "--shift-dates",
+        action="store_true",
+        help="label and pseudonym mode: move each patient's dates by one secret number of days",
+    )
+    p.add_argument(
+        "--date-order",
+        default="auto",
+        choices=["auto", "dmy", "mdy"],
+        help="numeric dates: day first or month first (auto: decided per text)",
+    )
     p.add_argument("--seed", type=int, help="surrogate mode: fixed seed")
     p.add_argument("--device", default="cpu", choices=["cpu", "cuda"], help="hybrid model device")
     p.add_argument("--workers", type=int, default=1)

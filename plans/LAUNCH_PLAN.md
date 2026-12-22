@@ -56,10 +56,12 @@ Source: "PrivyMed upgrade plan for PKLI", 2026-12-16 (https://claude.ai/artifact
 
 ## Phase 3: Paid pilot (target Mar to Jun 2027)
 
+**Opened early by the owner on 2026-12-22**, before Gate 2, for three features only: 3.3 sign-off, 3.4 and the Word and PDF part of 3.5, on synthetic data, on a separate branch reviewed before `main`. Gate 2 stays open.
+
 - [ ] 3.1 On-premises package: one-command install (Docker), offline operation, update package, admin guide. Measure speed and memory on the pilot server with `scripts/benchmark_cpu.py` (replaces the laptop number from 2.3)
 - [ ] 3.2 Batch processing: many documents per job, progress, retry, per-job report (counts only). Covered by PKLI P1 (`privymed-batch`); open here: running it on the pilot server
 - [ ] 3.3 Review workflow for batches: in-session review and correction already exists (plan 004); add a review queue, reviewer sign-off and a release certificate (model version, policy, reviewer, counts, date)
-- [ ] 3.4 Consistent surrogates per patient across a job, and date shifting that keeps intervals. Consistent keyed codes covered by PKLI P1 (`--mode pseudonym`); open: consistent realistic surrogates and date shifting
+- [ ] 3.4 Consistent surrogates per patient across a job, and date shifting that keeps intervals. Consistent keyed codes covered by PKLI P1 (`--mode pseudonym`); built 2026-12-22 on the Phase 3 branch: `--patient-field`, `--shift-dates` (`docs/BATCH.md` 4a); open: owner review, use on pilot data
 - [ ] 3.5 Input formats needed by the pilot hospital (decide with the owner: PDF, DOCX, CSV, HL7/FHIR, OCR). CSV and JSONL covered by PKLI P1; open: the others
 - [ ] 3.6 Encryption at rest for stored files, backups with a tested restore, malware scanning for uploads
 - [ ] 3.7 OWNER: external penetration test; agent fixes its findings
