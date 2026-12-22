@@ -8,7 +8,8 @@ Hospitals and research offices need clinical notes for research, audit, teaching
 
 ## What PrivyMed does
 
-- **Finds nine kinds of identifier:** patient and staff names, dates, phone numbers, CNICs, email addresses, record numbers, hospitals and addresses.
+- **Finds 19 kinds of identifier:** patient and staff names, dates, phone numbers, CNICs, email addresses, record numbers, hospitals, addresses, other places, passports and other government numbers, bank details, vehicle numbers, web addresses, device serials, and religion, sect or caste. Ages, occupations and employers are found too, and stay visible unless the institute hides them.
+- **Handles single notes and large files:** CSV, Excel and JSONL in bulk, on the same server.
 - **Replaces them in one of three ways:** a numbered label (`[PATIENT_1]`), a mask (`█████`), or a realistic invented value.
 - **Puts a reviewer in charge.** Original and redacted text are shown side by side. The reviewer adds or removes highlights before anything is released.
 - **Enforces the institute's policy** for which identifier types are redacted and how. Names can never be switched off.
@@ -18,7 +19,7 @@ Hospitals and research offices need clinical notes for research, audit, teaching
 
 - **Built for Pakistani clinical text.** It recognises CNICs, Pakistani phone formats, local names, hospitals and addresses, alongside international formats.
 - **Combines a fine-tuned model with checked rules**, chosen by comparing six approaches on the same benchmark, from rules alone to a local language model.
-- **Honest numbers.** Every published result comes from a script in the public repository. In the one final test, on synthetic notes written in unseen styles, the hybrid system (detection model v1.0) left 1.2% of identifier characters visible. That is why a reviewer stays in the loop. The current model, v1.2, was measured on development data only and has no test-set numbers.
+- **Honest numbers.** Every published result comes from a script in the public repository. In the one final test, on synthetic notes written in unseen styles, the hybrid system (detection model v1.0) left 1.2% of identifier characters visible. That is why a reviewer stays in the loop. The current model, v2.0, was measured once on a separate held-out synthetic set in familiar formats: 74 of 260,883 identifier characters stayed visible. It has not been measured on unseen styles.
 - **Runs inside your network.** It is one container on your server. Redaction stores no document text. The model can be served from an internal mirror (NOT IMPLEMENTED yet: a fully offline installer).
 
 ## What it is not
@@ -29,7 +30,7 @@ Hospitals and research offices need clinical notes for research, audit, teaching
 
 ## Status
 
-- Release 1.2.4, detection model v1.2. A research prototype with a public demo on synthetic text: **https://huggingface.co/spaces/faceabdu11aahh/privymed**.
-- Not yet available: single sign-on, multi-factor authentication, batch processing of many files, PDF/DOCX input. These are planned for the pilot and launch phases.
+- Release 1.3.0, detection model v2.0. A research prototype. The public demo on synthetic text runs the older, smaller model v1.2 with nine types: **https://huggingface.co/spaces/faceabdu11aahh/privymed**.
+- Not yet available: single sign-on, multi-factor authentication, PDF/DOCX input. These are planned for the pilot and launch phases.
 
 **Contact:** PrivyMed (company registration pending). Muhammad Abdullah, muhammadabduah26@gmail.com, +92 318 6134396

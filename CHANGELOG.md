@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed (2026-12-22)
+- **`privymed-batch` ran the old model.** After release 1.3.0 the web app used model v2.0 (19 types), but the bulk tool still built the v1.2 hybrid (9 types), so passport numbers, IBANs, places, castes and religions had no detector in bulk jobs. `--system hybrid` is now model v2.0; `hybrid_v1` is the old one. A missing model stops the job. The report names the model version and the types left visible. **Files redacted in bulk before this fix should be redacted again.**
+- Identifier columns for the v2 types (passport, NICOP, IBAN, account, vehicle, religion, sect, caste and others) are redacted whole. Place columns are labelled LOCATION (were ADDRESS), passport and NICOP columns GOV_ID (were ID and CNIC), so their pseudonym codes change. `patient_phone` is a phone column, not a name column.
+- `scripts/demo_preflight.py` checked the SHA-256 of the v1.2 model although the server loads v2.0.
+
+### Added (2026-12-22)
+- `privymed-batch --also-redact AGE,OCCUPATION,EMPLOYER` hides the types left visible by default.
+- **`privymed-pilot`** (PKLI P4, launch plan 3.8): marking page for hospital annotators, agreement between two annotators, settling their differences, a random development and held-out split, one guarded held-out measurement, and a counts-only validation report against the pilot proposal's targets. `docs/pilot/VALIDATION_KIT.md`.
+
+### Changed (2026-12-22)
+- Security summary, product sheet and demo script describe release 1.3.0 and model v2.0.
+
 ### Added (branch `pkli-p2-categories`, PKLI P2, in progress)
 - **Entity categories v2 (draft)**, `docs/CATEGORIES_V2.md`: the 9 v1 types unchanged plus AGE, GOV_ID, FINANCIAL, VEHICLE, WEB, DEVICE_ID, LOCATION, OCCUPATION, EMPLOYER and GROUP (religion, sect, caste or biradari, ethnicity). Owner decisions 2026-12-17: ages, occupation and employer stay visible (off by default in a new policy); GROUP is hidden.
 - The schema, evaluator, validation report, institute policy and web type lists know the new types. New types are appended after the v1 types, so the v1 label ids and the shipped model v1.2 are unchanged; v1 reports keep their exact shape (new types appear only when present). The LLM system keeps the v1 schema. No model detects the new types yet.
