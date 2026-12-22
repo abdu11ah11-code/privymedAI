@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added (branch `claude/phase3-pilot-features`, launch plan Phase 3)
+- **Consistent invented values and date shifting per patient** (3.4): `privymed-batch --patient-field` and `--shift-dates`. One patient's records share the same invented values and one secret date shift, so intervals stay true. Computed from the job key; nothing is stored. A job that would copy real dates next to shifted ones stops.
+
+### Changed (same branch)
+- In tables, an unnamed column of full dates ("visit", "seen_on") was copied unchanged by the automatic policy. It is now redacted as `cell:DATE`.
+
 ### Fixed (2026-12-22)
 - **`privymed-batch` ran the old model.** After release 1.3.0 the web app used model v2.0 (19 types), but the bulk tool still built the v1.2 hybrid (9 types), so passport numbers, IBANs, places, castes and religions had no detector in bulk jobs. `--system hybrid` is now model v2.0; `hybrid_v1` is the old one. A missing model stops the job. The report names the model version and the types left visible. **Files redacted in bulk before this fix should be redacted again.**
 - Identifier columns for the v2 types (passport, NICOP, IBAN, account, vehicle, religion, sect, caste and others) are redacted whole. Place columns are labelled LOCATION (were ADDRESS), passport and NICOP columns GOV_ID (were ID and CNIC), so their pseudonym codes change. `patient_phone` is a phone column, not a name column.

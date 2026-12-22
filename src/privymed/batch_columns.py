@@ -11,7 +11,8 @@ Each column gets one action:
 least ``TEXT_MIN_WORDS`` words is ``text``; otherwise a header word from ``HEADER_LABELS`` (or
 any header word containing "name") means ``cell``; otherwise a column with any word in its
 sampled cells is ``text`` (fail safe: checked by the detector, not copied); only columns of
-numbers, dates, one-letter flags and short codes are ``keep``. Auto-detection is a
+numbers, one-letter flags and short codes are ``keep``. A column whose sampled cells are mostly
+full dates is ``cell:DATE`` whatever its header says. Auto-detection is a
 heuristic and can be wrong: check the policy written to the job report, and override it
 with a YAML file::
 
@@ -38,6 +39,10 @@ TEXT_MIN_WORDS = 5
 SAMPLE_ROWS = 200
 PEOPLE = (EntityType.PATIENT, EntityType.STAFF)
 ID_WORDS = {"id", "no", "num", "number"}
+_DATE_CELL = re.compile(  # a whole cell that is one full date, with or without a time
+    r"(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/. ]\d{1,2}[-/. ]\d{4}|\d{1,2}[-/]\d{1,2}[-/]\d{2}"
+    r"|\d{1,2}[ -][A-Za-z]{3,9}[ -,]{1,2}\d{2,4})(?:[T ]\d{1,2}:\d{2}.*)?"
+)
 _WORD = re.compile(r"[^\W\d_]{2}")  # two letters in a row, any script
 # Header words (lower case, split on non-letters) that mark an identifier column.
 HEADER_LABELS: dict[str, EntityType] = {
@@ -97,6 +102,12 @@ def header_label(name: str) -> EntityType | None:
     return None
 
 
+def looks_like_dates(sample: Sequence[str]) -> bool:
+    """At least half of the sampled non-empty cells are one full date."""
+    filled = [v.strip() for v in sample if v.strip()]
+    return bool(filled) and 2 * sum(bool(_DATE_CELL.fullmatch(v)) for v in filled) >= len(filled)
+
+
 def auto_action(name: str, sample: Sequence[str]) -> str:
     # Long cells are free text whatever the header says ("nurse_comment" is not a name).
     filled = [v for v in sample if v.strip()]
@@ -105,9 +116,11 @@ def auto_action(name: str, sample: Sequence[str]) -> str:
     label = header_label(name)
     if label is not None:
         return f"cell:{label.value}"
+    if looks_like_dates(filled):  # "visit", "seen_on": the detector is not needed
+        return f"cell:{EntityType.DATE.value}"
     # Fail safe: any sampled cell with a word (two letters in a row) goes to the detector, so
     # an unknown column of names or remarks is checked, not copied. Only columns of numbers,
-    # dates, one-letter flags and short codes ("C12.3") are kept.
+    # one-letter flags and short codes ("C12.3") are kept.
     if any(_WORD.search(v) for v in filled):
         return "text"
     return "keep"
