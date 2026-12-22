@@ -34,6 +34,11 @@ Detection finds spans; redaction turns them into safe text. Code: `src/privymed/
 - **v2 types.** GOV_ID, FINANCIAL, VEHICLE and DEVICE_ID keep their layout with new
   characters; LOCATION becomes another city; AGE, WEB, OCCUPATION, EMPLOYER and GROUP become a
   label.
+- **Or consistent per patient.** With a patient secret (HMAC of the job key and the patient
+  number, `redaction/patient.py`) every draw is seeded by the value it replaces, so all of a
+  patient's documents share one date shift and one fake value per real value, in any order and
+  on any worker, with no stored table. Used by `privymed-batch --patient-field`
+  ([BATCH.md](BATCH.md), section 4a). City names may then repeat a real city of the note.
 - **Unpredictable seed.** Without a seed, the generator takes 256 bits from `secrets` and the
   date shift comes from the OS generator. A small seed could be enumerated from one
   published surrogate, recovering the date shift. A text-derived seed would let anyone

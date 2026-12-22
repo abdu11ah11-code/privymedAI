@@ -67,6 +67,8 @@ Useful options:
 | `--max-batch-tokens N` | also cap the padded tokens per call, so long notes go in smaller batches (on the laptop GPU, 1024 was the best of the settings tried, section 7) |
 | `--system hybrid_v1` | the older model v1.2, 9 types |
 | `--system regex_v2` | the 19-type rules only, no model (fast, weaker on names). `regex` is the 9-type version |
+| `--patient-field mrn` | one patient, one set of invented values and one date shift (section 4a) |
+| `--shift-dates` | label and pseudonym mode: shift dates instead of hiding them (section 4a) |
 | `--also-redact AGE,OCCUPATION,EMPLOYER` | hide these types too. They are detected but left visible by default (owner decision 2026-12-17). No other type can be switched off |
 
 ## 3. Tables: what happens to each column
@@ -82,7 +84,8 @@ By default the actions are **guessed** from the first 200 rows and the header:
 1. a column whose cells average at least 5 words is **text**;
 2. otherwise a header word such as name (also inside a word: `PatientName`, `fullname`), patient, father, mother, donor, doctor, CNIC, phone, mobile, email, MRN, passport, NICOP, IBAN, account, vehicle, address, village, district, city, religion, caste, date, DOB or hospital makes it **cell:** with the matching label (`patient_id` and `doctor_no` become `cell:ID`, `patient_phone` becomes `cell:PHONE`);
 3. otherwise, if any sampled cell holds a word (two letters in a row, any script), the column is **text**, so the detector checks it: an unknown column is checked, not copied;
-4. only columns of numbers, dates, one-letter flags and short codes ("C12.3") are **keep**.
+4. a column whose sampled cells are mostly full dates is **cell:DATE** even if its header does not say so ("visit", "seen_on");
+5. only columns of numbers, one-letter flags and short codes ("C12.3") are **keep**.
 
 The guess can still be wrong, in both directions: a header word can send a column to whole-cell redaction it did not need, and a column whose first 200 rows are numbers but later rows hold names is kept. **Check `column_policy` in the job report**, and set the policy yourself for real work:
 
@@ -117,9 +120,33 @@ The code is the first 64 bits of HMAC-SHA256 of the label and value under the ke
 
 Pseudonymised data is still personal data in most laws.
 
+## 4a. One patient, one set of values, and date shifting
+
+Name the column that holds the patient number and PrivyMed keeps each patient's records consistent:
+
+```powershell
+uv run --no-sync privymed-batch --input t.csv --output o.csv --mode surrogate --patient-field mrn
+uv run --no-sync privymed-batch --input t.csv --output o.csv --mode pseudonym --patient-field mrn --shift-dates
+```
+
+- **`--mode surrogate`**: "Ayesha Khan" becomes the same invented name in every record of that patient, and another invented name for another patient.
+- **Dates**: all dates of one patient, in notes and in date columns, move by the same secret number of days (30 to 365, either way). The days between two visits stay true; the real dates are gone. `--shift-dates` does this alone in label and pseudonym mode.
+- **The patient column** always becomes a keyed code such as `[ID_7f3a9c1e04b2d861]`, whatever the column policy says, so records can still be grouped by patient.
+- It needs the key of section 4. The same key and patient number give the same values in later files. Nothing is stored: values are computed from the key.
+
+What to know before using it:
+
+- Records with an empty patient number share nothing with other records, and in label and pseudonym mode their dates become `[DATE]`. The report counts them (`records_without_patient`).
+- Patient numbers are compared without case and extra spaces only. `MRN-0042` and `MRN 42` count as two patients.
+- **One real date gives away one patient's shift.** The job stops if it would copy a column that looks like dates next to shifted dates (it checks the first 200 records). A date the detector misses in a note has the same effect, so review a sample.
+- `05/03/2024` can be 5 March or 3 May. By default this is decided per text, day first when unclear. If the whole file uses one order, say so with `--date-order dmy` or `mdy`; a date that does not fit is then hidden, not guessed.
+- "March 2024" shifts to the nearest month, so intervals from such dates are approximate. Dates that cannot be read are hidden; the report counts them (`dates`).
+- Weekdays and seasons change. Do not use shifted data for questions about them.
+- An invented value is drawn again when it would repeat a real word of that note, so in a rare note a name can differ from the patient's other notes. Link records by the patient code, not by the invented name.
+
 ## 5. Stopping and resuming
 
-After each chunk the job writes `<output>.checkpoint.json` (rows done, output size). If the job stops (power cut, Ctrl+C), run **the same command** with `--resume`. It checks that the input file has not changed (size and modification time) and that the settings are the same (system, model version, types left visible, mode, seed, text fields, column policy and pseudonym key; the key is checked through a keyed hash, never stored), removes any half-written chunk and continues. Without `--resume` an existing output is not overwritten unless you pass `--overwrite`.
+After each chunk the job writes `<output>.checkpoint.json` (rows done, output size). If the job stops (power cut, Ctrl+C), run **the same command** with `--resume`. It checks that the input file has not changed (size and modification time) and that the settings are the same (system, model version, types left visible, mode, seed, text fields, column policy, patient field, date options and key; the key is checked through a keyed hash, never stored), removes any half-written chunk and continues. Without `--resume` an existing output is not overwritten unless you pass `--overwrite`.
 
 Excel output is written only when the job finishes; until then the redacted rows are in `<output>.part.jsonl`.
 
@@ -143,6 +170,6 @@ Measured on the owner's laptop, not a server, **with the older model v1.2** (`do
 - Only the first sheet of an Excel file is read; empty rows are dropped; formulas are read as their last saved value (a formula never calculated reads as empty); dates and times become ISO text; text that starts with "=" stays text; characters Excel cannot store (control characters) are removed.
 - CSV rows with more cells than the header: the extra cells are sent to the detector. JSONL fields that hold something other than text (a number, a list, an object) stop the job with an error instead of being copied unchecked. Duplicate column names stop the job.
 - The column guess is a heuristic (section 3).
-- Surrogate mode (`--mode surrogate`) gives the same output again only with the same `--seed` (tested across workers and resume); without a seed it is random. Surrogates are chosen per text, so the same name can get different surrogates in different rows: use pseudonym mode for codes that match across rows and files.
+- Surrogate mode (`--mode surrogate`) gives the same output again only with the same `--seed` (tested across workers and resume); without a seed it is random. Without `--patient-field`, surrogates are chosen per text, so the same name can get different surrogates in different rows.
 - Urdu-script and Roman-Urdu names are a known gap of the model (launch plan 4.5).
 - GPU memory use: NOT MEASURED. Parquet, databases, PDF and DOCX: NOT IMPLEMENTED.

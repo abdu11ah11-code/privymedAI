@@ -12,6 +12,8 @@ Three modes:
                so a reader can still tell people apart. Matching is on the exact
                (case- and whitespace-normalised) value: "Ayesha Khan" and "Khan" get
                different numbers.
+               With ``shift_dates`` and a patient secret, dates move by the patient's shift
+               instead of becoming a label.
 ``surrogate``  a realistic fake value of the same type (``surrogates.SurrogateGenerator``).
                If no safe surrogate exists (an unparseable date, a span that mixes types)
                the span falls back to its label — never to the original text.
@@ -124,6 +126,8 @@ class Redactor:
         mask_char: str = MASK_CHAR,
         indexed: bool = False,
         seed: int | None = None,
+        shift_dates: bool = False,
+        day_first: bool | None = None,
     ) -> None:
         self.mode = Mode(mode)
         if len(mask_char) != 1 or mask_char.isspace():
@@ -131,8 +135,17 @@ class Redactor:
         self.mask_char = mask_char
         self.indexed = indexed
         self.seed = seed
+        if shift_dates and self.mode is Mode.MASK:
+            raise ValueError("mask mode cannot shift dates: a mask keeps the text's length")
+        self.shift_dates = shift_dates
+        self.day_first = day_first
 
-    def redact(self, text: str, spans: Sequence[Span]) -> RedactionResult:
+    def redact(
+        self, text: str, spans: Sequence[Span], secret: bytes | None = None
+    ) -> RedactionResult:
+        """``secret``: the patient's secret (``redaction.patient``): surrogates and the date
+        shift then match across all of the patient's documents. ``shift_dates`` in label mode
+        needs it; without one, dates become labels."""
         validate_spans_against_text(text, spans)
         groups = _merge_groups(spans)
         merged = [g[0] for g in groups]
@@ -140,7 +153,12 @@ class Redactor:
         surrogates = None
         if self.mode is Mode.SURROGATE:
             real = [(s.label, text[s.start : s.end]) for s in spans]
-            surrogates = SurrogateGenerator(self.seed, avoid=real)
+            surrogates = SurrogateGenerator(
+                self.seed, avoid=real, secret=secret, day_first=self.day_first
+            )
+        elif self.shift_dates and secret is not None:
+            dates = [(s.label, text[s.start : s.end]) for s in spans if s.label is EntityType.DATE]
+            surrogates = SurrogateGenerator(avoid=dates, secret=secret, day_first=self.day_first)
         index: dict[EntityType, dict[str, int]] = {}
         pieces: list[str] = []
         records: list[Replacement] = []
@@ -177,7 +195,7 @@ class Redactor:
         if self.mode is Mode.MASK:
             masked = "".join(c if c in _KEEP_IN_MASK else self.mask_char for c in original)
             return masked, "mask"
-        if surrogates is not None:
+        if surrogates is not None and (self.mode is Mode.SURROGATE or label is EntityType.DATE):
             fake = None if mixed else surrogates.surrogate(label, original)
             if fake is not None and fake.casefold() != original.casefold():
                 return fake, "surrogate"
