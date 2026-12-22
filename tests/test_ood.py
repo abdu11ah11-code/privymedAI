@@ -457,7 +457,10 @@ def test_review_ui_core_logic_under_node() -> None:
     from privymed.config import find_repo_root
 
     res = subprocess.run(
-        ["node", "--test", "tests/js"], cwd=find_repo_root(), capture_output=True, text=True
+        ["node", "--test", "tests/js/review_core.test.mjs"],  # Node 22 refuses a directory
+        cwd=find_repo_root(),
+        capture_output=True,
+        text=True,
     )
     assert res.returncode == 0, res.stdout + res.stderr
 
