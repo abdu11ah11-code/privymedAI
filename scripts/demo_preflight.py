@@ -69,10 +69,12 @@ def port_free(host: str, port: int) -> bool:
 
 
 def hybrid_model_dir(root: Path = ROOT) -> Path:
+    """The model behind the server's default "hybrid" (v2.0). Without it the server would
+    quietly serve the older 9-type model instead."""
     import yaml
 
     data = yaml.safe_load((root / "configs/selected_models.yaml").read_text(encoding="utf-8"))
-    return root / "models/onnx" / Path(data["hybrid"]["checkpoint"]).name
+    return root / "models/onnx" / Path(data["hybrid_v2"]["checkpoint"]).name
 
 
 def sha256_file(path: Path) -> str:
