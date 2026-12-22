@@ -31,6 +31,6 @@ Hospitals and research offices need clinical notes for research, audit, teaching
 ## Status
 
 - Release 1.3.0, detection model v2.0. A research prototype. The public demo on synthetic text runs the older, smaller model v1.2 with nine types: **https://huggingface.co/spaces/faceabdu11aahh/privymed**.
-- Not yet available: single sign-on, multi-factor authentication, PDF/DOCX input. These are planned for the pilot and launch phases.
+- Not yet available: single sign-on, multi-factor authentication, reading scanned documents (OCR). These are planned for the pilot and launch phases.
 
 **Contact:** PrivyMed (company registration pending). Muhammad Abdullah, muhammadabduah26@gmail.com, +92 318 6134396

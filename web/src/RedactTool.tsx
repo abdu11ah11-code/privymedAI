@@ -4,7 +4,7 @@ import { Download, FileUp, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { MODE_HELP, PolicyBar } from "./Account";
-import { ApiError, type Example, type Mode, type RedactResponse, type SystemsResponse } from "./api";
+import { ApiError, extractFile, type Example, type Mode, type RedactResponse, type SystemsResponse } from "./api";
 import { useAuth } from "./auth";
 import { IS_STATIC, getExamples, getSystems, redact, subscribeStatus } from "./backend";
 import { copyText } from "./clipboard";
@@ -14,6 +14,7 @@ import { EntityChips, ENTITY_ORDER } from "./ui";
 
 export const LABELS = ENTITY_ORDER;
 const MAX_UPLOAD_BYTES = 200_000;
+const MAX_DOCUMENT_BYTES = 2_000_000; // the server's upload limit
 
 interface RunKey {
   text: string;
@@ -53,6 +54,7 @@ export default function RedactTool() {
   const [addLabel, setAddLabel] = useState("PATIENT");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fileNote, setFileNote] = useState<string | null>(null); // what an uploaded file held that was not read
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
   const [manualCopy, setManualCopy] = useState(false); // both copy methods blocked: show the text
   const manualRef = useRef<HTMLTextAreaElement>(null);
@@ -202,7 +204,33 @@ export default function RedactTool() {
   const upload = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
-    if (!/\.txt$/i.test(file.name) && file.type !== "text/plain") return setError("Only plain-text (.txt) files are supported.");
+    setFileNote(null);
+    const kind = /\.(docx|pdf)$/i.exec(file.name)?.[1].toLowerCase() as "docx" | "pdf" | undefined;
+    if (kind && me) {
+      if (file.size > MAX_DOCUMENT_BYTES) return setError("File too large (limit 2 MB).");
+      setBusy(true);
+      try {
+        const doc = await extractFile(file, kind);
+        setText(doc.text);
+        const left = [
+          doc.pages_without_text ? `${doc.pages_without_text} of ${doc.pages} pages have no text (scans?)` : "",
+          doc.images ? `${doc.images} image${doc.images === 1 ? "" : "s"}` : "",
+        ].filter(Boolean);
+        setFileNote(left.length ? `Not read from this file: ${left.join(", ")}. Check that nothing you need is missing.` : "Text taken from the file. Layout is not kept.");
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          expire("Your session expired. Sign in again.");
+          navigate("/signin");
+          return;
+        }
+        setError((e as Error).message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (!/\.txt$/i.test(file.name) && file.type !== "text/plain")
+      return setError(me ? "Only .txt, .docx and .pdf files are supported." : "Only plain-text (.txt) files are supported.");
     if (file.size > MAX_UPLOAD_BYTES) return setError("File too large (limit 200 KB of text).");
     const content = await file.text();
     const limit = meta?.max_chars ?? 10000;
@@ -276,14 +304,16 @@ export default function RedactTool() {
           aria-label="Input text"
         />
         <div className="row" style={{ justifyContent: "space-between", marginTop: 4 }}>
-          <button className="btn btn-quiet btn-sm" type="button" onClick={() => fileRef.current?.click()}>
-            <FileUp size={15} aria-hidden /> Upload .txt
+          <button className="btn btn-quiet btn-sm" type="button" disabled={busy} onClick={() => fileRef.current?.click()}>
+            <FileUp size={15} aria-hidden /> {me ? "Upload .txt, .docx or .pdf" : "Upload .txt"}
           </button>
-          <input ref={fileRef} type="file" accept=".txt,text/plain" hidden onChange={(e) => void upload(e.target.files?.[0])} />
+          <input ref={fileRef} type="file" accept={me ? ".txt,.docx,.pdf" : ".txt,text/plain"} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void upload(f); }} />
           <span className="counter">
             {codePoints.toLocaleString()} / {maxChars.toLocaleString()} characters
           </span>
         </div>
+
+        {fileNote && <p className="hint" role="status">{fileNote}</p>}
 
         {!me && (
           <div className="controls">
@@ -323,7 +353,7 @@ export default function RedactTool() {
           <button className="btn btn-primary" onClick={() => void run()} disabled={busy || !text.trim()} type="button">
             {busy ? "Redacting…" : "Redact"}
           </button>
-          <button className="btn btn-secondary" onClick={() => { setText(""); setResult(null); setRan(null); setError(null); setItems([]); setPick(null); }} type="button">
+          <button className="btn btn-secondary" onClick={() => { setText(""); setFileNote(null); setResult(null); setRan(null); setError(null); setItems([]); setPick(null); }} type="button">
             Clear
           </button>
           <span className="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
@@ -339,7 +369,7 @@ export default function RedactTool() {
         {!result && !loadStatus && (
           <div className="result-empty">
             <ol>
-              <li>Paste a synthetic note, load an example or upload a .txt file.</li>
+              <li>Paste a synthetic note, load an example or upload a {me ? ".txt, .docx or .pdf" : ".txt"} file.</li>
               <li>Press <strong>Redact</strong>. {IS_STATIC ? "The first run downloads the model (~125 MB, once); text never leaves your browser." : "Nothing is sent until you do."}</li>
               <li>Review what was detected, then copy or download the redacted text.</li>
             </ol>
