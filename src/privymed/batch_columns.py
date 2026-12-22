@@ -65,6 +65,7 @@ HEADER_LABELS: dict[str, EntityType] = {
 
 
 def parse_action(action: str) -> str:
+    """Validate a column action from the command line: text, keep or cell:<LABEL>."""
     if action in ("text", "keep"):
         return action
     if action.startswith("cell:") and action[5:] in EntityType.__members__:
@@ -73,6 +74,7 @@ def parse_action(action: str) -> str:
 
 
 def header_label(name: str) -> EntityType | None:
+    """Entity type a column header names ("Patient Name" -> PATIENT), or None."""
     spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", name)  # "PatientName" -> "Patient Name"
     words = [w for w in re.split(r"[^a-z]+", spaced.lower()) if w]
     for w in words:
@@ -88,6 +90,7 @@ def header_label(name: str) -> EntityType | None:
 
 
 def auto_action(name: str, sample: Sequence[str]) -> str:
+    """Choose an action for a column from its header and sampled cells; unsure means text."""
     # Long cells are free text whatever the header says ("nurse_comment" is not a name).
     filled = [v for v in sample if v.strip()]
     if filled and sum(len(v.split()) for v in filled) / len(filled) >= TEXT_MIN_WORDS:
