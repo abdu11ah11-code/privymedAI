@@ -31,6 +31,9 @@ Detection finds spans; redaction turns them into safe text. Code: `src/privymed/
   ("Ayesha Khan" … "Khan, Ayesha" → "Kimberly Hill" … "Hill, Kimberly"). Numbers are mapped
   by digit string. Email local parts reuse name surrogates, and domains of one organisation
   share one fake domain.
+- **v2 types.** GOV_ID, FINANCIAL, VEHICLE and DEVICE_ID keep their layout with new
+  characters; LOCATION becomes another city; AGE, WEB, OCCUPATION, EMPLOYER and GROUP become a
+  label.
 - **Unpredictable seed.** Without a seed, the generator takes 256 bits from `secrets` and the
   date shift comes from the OS generator. A small seed could be enumerated from one
   published surrogate, recovering the date shift. A text-derived seed would let anyone
