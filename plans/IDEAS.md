@@ -41,6 +41,7 @@ Add new ideas at the top of "Owner's ideas". Status: NEW · PLANNED · IN PROGRE
 
 | # | Idea | Status | Where it came from |
 |---|---|---|---|
+| R18 | GROUP rule cues match only capitalised labels ("Religion: Shia" is caught, "religion: Shia" is not) in `regex_v2`; the model may still catch it. A rule change is a new model version, measured on dev | NEW | Batch v2.0 tests, 2026-12-22 |
 | R1 | Regex name patterns that handle non-ASCII names (Zoë Núñez, Urdu script) | NEW | M7 CLI test, `docs/REDACTION.md` limitations |
 | R2 | Pakistani / international origin kept in surrogate names | NEW | M7, `docs/REDACTION.md` |
 | R3 | Better name linking in surrogates (a lone "Ayesha" linked to "Ayesha Khan"; emails linked when they appear before the name) | NEW | M7 review |

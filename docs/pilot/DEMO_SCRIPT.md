@@ -4,8 +4,8 @@ About 15 minutes. **Use synthetic notes only.** Never paste a real note into a d
 
 ## Before the meeting
 
-- Start the server app on your laptop 30 minutes early with `uv run --no-sync python scripts/demo_preflight.py` and wait for `READY` (see `docs/pilot/DEMO_DAY_CHECKLIST.md`; a plain `uv run` needs internet), signed in as an institute owner with the hybrid, numbered labels and all 9 types.
-- Or open the public demo: **https://huggingface.co/spaces/faceabdu11aahh/privymed**. It runs in the browser and needs no sign-in.
+- Start the server app on your laptop 30 minutes early with `uv run --no-sync python scripts/demo_preflight.py` and wait for `READY` (see `docs/pilot/DEMO_DAY_CHECKLIST.md`; a plain `uv run` needs internet), signed in as an institute owner with the hybrid (model v2.0), numbered labels and the default types.
+- Or open the public demo: **https://huggingface.co/spaces/faceabdu11aahh/privymed**. It runs in the browser and needs no sign-in, but it is the older model v1.2 with 9 types, not the 19-type model the hospital gets. Say so if you use it.
 - Have open:
   - `tests/fixtures/owner_test_note_2026-12-06.txt`: a synthetic discharge summary with Pakistani names, CNIC, phone numbers, Roman Urdu and an Urdu line;
   - `docs/SECURITY_SUMMARY.md`, to hand to IT.
@@ -40,15 +40,15 @@ Then select "Bilal" and add it as a PATIENT in the review screen to show the cor
 ## 5. Where it runs (2 minutes)
 
 - It runs on one server inside your network. Redaction stores no document text, and there is no telemetry.
+- Large files (CSV, Excel, JSONL) are redacted in bulk on the same server with `privymed-batch`, and a stopped job can continue.
 - Be clear about what is not built yet:
   - single sign-on and multi-factor authentication;
-  - batch processing;
   - PDF and Word input;
   - a fully offline installer.
 
 ## 6. The ask (2 minutes)
 
-"We would like to run a six-week pilot on your premises. Your annotators mark a sample of real notes, we measure PrivyMed against them, and you get a validation report." Hand over the pilot proposal.
+"We would like to run a six-week pilot on your premises. Your annotators mark a sample of real notes, we measure PrivyMed against them, and you get a validation report." If they want to see how, show the marking page on synthetic notes (`docs/pilot/VALIDATION_KIT.md`, Rehearse). Hand over the pilot proposal.
 
 ## Do not say
 
