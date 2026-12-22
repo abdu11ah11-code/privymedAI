@@ -25,6 +25,11 @@ Usage::
 * **Modes:** label, mask, surrogate, and ``pseudonym``: keyed codes, the same value gets the
   same code across rows and files (``privymed.redaction.pseudonym``; key from
   ``PRIVYMED_PSEUDONYM_KEY`` or ``--key-file``, never written anywhere).
+* **Systems:** ``hybrid`` (default) is model v2.0, 19 types, as on the server; ``hybrid_v1`` is
+  model v1.2, 9 types; ``regex_v2`` and ``regex`` are the rules alone. A missing model stops
+  the job: it never falls back to an older model without saying so.
+* **Types left visible:** AGE, OCCUPATION and EMPLOYER, as in a new institute policy (owner
+  decision 2026-12-17); ``--also-redact AGE,...`` hides them too. No type can be switched off.
 * **Report:** ``<output>.report.json``: counts, label totals and timings only.
 
 Only counts are logged; no record text or detected value is ever logged or reported.
@@ -49,11 +54,19 @@ from typing import Any
 from privymed.batch_columns import SAMPLE_ROWS, cell_span, decide
 from privymed.logging_utils import get_logger, setup_logging
 from privymed.redaction.pseudonym import KEY_ENV, load_key
-from privymed.schema import EntityType
+from privymed.release import MODEL_VERSION, MODEL_VERSION_V1
+from privymed.schema import OFF_BY_DEFAULT, EntityType
 
 log = get_logger(__name__)
 
-CHECKPOINT_VERSION = 2
+CHECKPOINT_VERSION = 3
+# System -> (entry in configs/selected_models.yaml or None, detection model version)
+SYSTEMS: dict[str, tuple[str | None, str]] = {
+    "hybrid": ("hybrid_v2", MODEL_VERSION),
+    "hybrid_v1": ("hybrid", MODEL_VERSION_V1),
+    "regex_v2": (None, MODEL_VERSION),
+    "regex": (None, MODEL_VERSION_V1),
+}
 csv.field_size_limit(2**31 - 1)  # long notes in one cell (the default limit is 131,072)
 BOM = "﻿"
 
@@ -70,8 +83,9 @@ class WorkerConfig:
     threads: int | None
     batch: int
     device: str = "cpu"
-    key: bytes | None = field(default=None, repr=False)
-    max_batch_tokens: int | None = None  # pseudonym mode; never logged
+    key: bytes | None = field(default=None, repr=False)  # pseudonym mode; never logged
+    max_batch_tokens: int | None = None
+    visible: frozenset[EntityType] = OFF_BY_DEFAULT  # detected but not redacted
 
 
 def make_redact(cfg: WorkerConfig) -> Any:
@@ -93,29 +107,57 @@ def make_redact(cfg: WorkerConfig) -> Any:
     return redact
 
 
+def model_dir(system: str) -> Path | None:
+    """The ONNX export a system needs (None for the rules-only systems)."""
+    from privymed.detectors.transformer import selected_checkpoint
+
+    kind = SYSTEMS[system][0]
+    return None if kind is None else Path("models/onnx") / selected_checkpoint(kind).name
+
+
+def check_model(system: str) -> None:
+    """Fail before any output is written, instead of redacting with an older model."""
+    from privymed.config import find_repo_root
+
+    path = model_dir(system)
+    if path is not None and not (find_repo_root() / path / "model.fp32.onnx").is_file():
+        raise SystemExit(
+            f"no model for --system {system}: {path / 'model.fp32.onnx'} is missing. Fetch it "
+            "with scripts/fetch_model.py (docs/DEPLOY.md)"
+        )
+
+
 def build_detector(cfg: WorkerConfig) -> Any:
     if cfg.system == "regex":
         from privymed.detectors.regex import RegexDetector
 
         return RegexDetector()
-    from privymed.detectors.transformer import selected_checkpoint
+    if cfg.system == "regex_v2":
+        from privymed.detectors.regex_v2 import RegexV2Detector
+
+        return RegexV2Detector()
     from privymed.hybrid.fusion import HybridDetector
     from privymed.onnx.runtime import OnnxDetector
 
+    path = model_dir(cfg.system)
+    assert path is not None
     model = OnnxDetector(
-        Path("models/onnx") / selected_checkpoint("hybrid").name,
+        path,
         "fp32",
         threads=cfg.threads,
         batch_size=cfg.batch,
         device=cfg.device,
         max_batch_tokens=cfg.max_batch_tokens,
     )
-    return HybridDetector(backend="onnx", model=model, batch_size=cfg.batch)
+    return HybridDetector(
+        backend="onnx", model=model, batch_size=cfg.batch, v2=cfg.system == "hybrid"
+    )
 
 
 def init_worker(cfg: WorkerConfig) -> None:
     _worker["detector"] = build_detector(cfg)
     _worker["redact"] = make_redact(cfg)
+    _worker["visible"] = cfg.visible
 
 
 def redact_texts(texts: list[str]) -> list[tuple[str, dict[str, int]]]:
@@ -124,7 +166,8 @@ def redact_texts(texts: list[str]) -> list[tuple[str, dict[str, int]]]:
     spans = _worker["detector"].detect_batch([texts[i] for i in todo]) if todo else []
     out: list[tuple[str, dict[str, int]]] = [(t, {}) for t in texts]
     for i, doc_spans in zip(todo, spans, strict=True):
-        out[i] = _worker["redact"](texts[i], doc_spans)
+        hidden = [s for s in doc_spans if s.label not in _worker["visible"]]
+        out[i] = _worker["redact"](texts[i], hidden)
     return out
 
 
@@ -347,9 +390,23 @@ def settings_fingerprint(args: argparse.Namespace, policy: Any, key: bytes | Non
     parts = {
         "system": args.system, "mode": args.mode, "indexed": args.indexed, "seed": args.seed,
         "text_field": args.text_field, "policy": policy,
+        "model_version": SYSTEMS[args.system][1],
+        "visible": sorted(t.value for t in visible_types(args.also_redact)),
         "key": hmac.new(key, b"privymed-checkpoint", hashlib.sha256).hexdigest() if key else None,
     }  # fmt: skip
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def visible_types(also_redact: str | None) -> frozenset[EntityType]:
+    """The types left visible: the off-by-default ones, minus ``--also-redact``."""
+    asked = {t.strip().upper() for t in (also_redact or "").split(",") if t.strip()}
+    unknown = asked - {t.value for t in OFF_BY_DEFAULT}
+    if unknown:
+        raise SystemExit(
+            f"--also-redact: {sorted(unknown)} not in {sorted(OFF_BY_DEFAULT)} "
+            "(every other type is always redacted)"
+        )
+    return frozenset(t for t in OFF_BY_DEFAULT if t.value not in asked)
 
 
 def fingerprint(path: Path) -> dict[str, int]:
@@ -390,6 +447,8 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
     # Excel output is written at the end from a part file; other formats are appended to.
     dst = final.with_name(final.name + ".part.jsonl") if isinstance(fmt, XlsxFormat) else final
 
+    check_model(args.system)
+    visible = visible_types(args.also_redact)
     key = load_key(args.key_file) if args.mode == "pseudonym" else None
     done, labels, cells = 0, Counter[str](), 0
     if args.resume and ckpt_path.is_file():
@@ -426,6 +485,7 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
         args.device,
         key,
         args.max_batch_tokens,
+        visible,
     )
     redact_local = make_redact(cfg)
 
@@ -478,6 +538,8 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
         if seconds
         else None,
         "system": args.system,
+        "model_version": SYSTEMS[args.system][1],
+        "types_left_visible": sorted(t.value for t in visible),
         "mode": args.mode,
         "workers": args.workers,
         "device": args.device,
@@ -504,7 +566,11 @@ def parser() -> argparse.ArgumentParser:
         "--columns", help="CSV: comma-separated free-text columns (others kept), or auto"
     )
     p.add_argument("--column-policy", help="CSV: YAML file of column actions (see batch_columns)")
-    p.add_argument("--system", default="hybrid", choices=["hybrid", "regex"])
+    p.add_argument("--system", default="hybrid", choices=sorted(SYSTEMS))
+    p.add_argument(
+        "--also-redact",
+        help="comma-separated types that are left visible by default: AGE, OCCUPATION, EMPLOYER",
+    )
     p.add_argument("--mode", default="label", choices=["label", "mask", "surrogate", "pseudonym"])
     p.add_argument("--key-file", help=f"pseudonym mode: key file (default: ${KEY_ENV})")
     p.add_argument("--indexed", action="store_true")
