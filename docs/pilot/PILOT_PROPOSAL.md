@@ -23,7 +23,7 @@ To find out, on the hospital's own notes and premises, whether PrivyMed removes 
 |---|---|
 | 1 | Agreements signed (pilot agreement, data processing terms, ethics approval as required). Server prepared by hospital IT. |
 | 2 | PrivyMed installed and checked on synthetic notes. Hospital accounts, roles and redaction policy set. |
-| 3–4 | Hospital annotators mark identifiers by hand on a sample of real notes, following PrivyMed's annotation guide adapted with the hospital. The annotated notes are then split at random into a **development part** (about 100 notes) and a **held-out part** (about 100 notes). The hospital locks the held-out part away: PrivyMed staff do not see its notes or its results until the final measurement. |
+| 3–4 | Hospital annotators mark identifiers by hand on a sample of real notes, following PrivyMed's annotation guide adapted with the hospital. The annotated notes are then split at random into a **development part** (about 100 notes) and a **held-out part** (about 100 notes). The hospital locks the held-out part away: PrivyMed staff do not see its notes or its results until the final measurement. The marking page, the split and the measurement are the `privymed-pilot` tool ([VALIDATION_KIT.md](VALIDATION_KIT.md)). |
 | 5 | PrivyMed runs on the development part. Errors are studied, and any fixes are made and checked **on the development part only**. |
 | 6 | The final version, fixed in advance, runs **once** on the held-out part, using PrivyMed's evaluator. That single result is the pilot's result. Then the validation report and review meeting: what was missed, what must change, go / no-go for wider use. |
 

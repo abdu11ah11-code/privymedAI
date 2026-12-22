@@ -26,6 +26,8 @@ powershell -ExecutionPolicy Bypass -File scripts\setup_gpu_env.ps1     # once, w
 
 The GPU build of ONNX Runtime cannot live in the same environment as the CPU build, so the script makes a separate `.venv-gpu` (onnxruntime-gpu 1.32.0 with the CUDA 13 and cuDNN 9 wheels, a large download). The web app never uses the GPU. If `--device cuda` cannot use CUDA, the job prints a warning and runs on the CPU.
 
+**Model.** The default (`--system hybrid`) is detection model v2.0, the same 19-type model the web app uses. It needs `models/onnx/openmed_small_v2_s42`. If it is missing, the job stops before writing anything; fetch it with `scripts/fetch_model.py` ([DEPLOY.md](DEPLOY.md)). Until 2026-12-22 this tool still ran model v1.2 (9 types), so **files made with an earlier copy should be redacted again**: passport numbers, IBANs, places outside an address, castes and religions had no rule there.
+
 ## 2. Examples
 
 JSONL, one object per line; the `text` field is redacted, every other field is copied:
@@ -63,7 +65,9 @@ Useful options:
 | `--chunk N` | rows per step; a checkpoint is saved after each step (default 512) |
 | `--batch N` | model windows per call (default 8) |
 | `--max-batch-tokens N` | also cap the padded tokens per call, so long notes go in smaller batches (on the laptop GPU, 1024 was the best of the settings tried, section 7) |
-| `--system regex` | rules only, no model (fast, weaker on names) |
+| `--system hybrid_v1` | the older model v1.2, 9 types |
+| `--system regex_v2` | the 19-type rules only, no model (fast, weaker on names). `regex` is the 9-type version |
+| `--also-redact AGE,OCCUPATION,EMPLOYER` | hide these types too. They are detected but left visible by default (owner decision 2026-12-17). No other type can be switched off |
 
 ## 3. Tables: what happens to each column
 
@@ -76,7 +80,7 @@ For CSV and Excel each column gets one action:
 By default the actions are **guessed** from the first 200 rows and the header:
 
 1. a column whose cells average at least 5 words is **text**;
-2. otherwise a header word such as name (also inside a word: `PatientName`, `fullname`), patient, father, mother, donor, doctor, CNIC, phone, mobile, email, MRN, address, village, district, city, date, DOB or hospital makes it **cell:** with the matching label (`patient_id` and `doctor_no` become `cell:ID`);
+2. otherwise a header word such as name (also inside a word: `PatientName`, `fullname`), patient, father, mother, donor, doctor, CNIC, phone, mobile, email, MRN, passport, NICOP, IBAN, account, vehicle, address, village, district, city, religion, caste, date, DOB or hospital makes it **cell:** with the matching label (`patient_id` and `doctor_no` become `cell:ID`, `patient_phone` becomes `cell:PHONE`);
 3. otherwise, if any sampled cell holds a word (two letters in a row, any script), the column is **text**, so the detector checks it: an unknown column is checked, not copied;
 4. only columns of numbers, dates, one-letter flags and short codes ("C12.3") are **keep**.
 
@@ -115,7 +119,7 @@ Pseudonymised data is still personal data in most laws.
 
 ## 5. Stopping and resuming
 
-After each chunk the job writes `<output>.checkpoint.json` (rows done, output size). If the job stops (power cut, Ctrl+C), run **the same command** with `--resume`. It checks that the input file has not changed (size and modification time) and that the settings are the same (system, mode, seed, text fields, column policy and pseudonym key; the key is checked through a keyed hash, never stored), removes any half-written chunk and continues. Without `--resume` an existing output is not overwritten unless you pass `--overwrite`.
+After each chunk the job writes `<output>.checkpoint.json` (rows done, output size). If the job stops (power cut, Ctrl+C), run **the same command** with `--resume`. It checks that the input file has not changed (size and modification time) and that the settings are the same (system, model version, types left visible, mode, seed, text fields, column policy and pseudonym key; the key is checked through a keyed hash, never stored), removes any half-written chunk and continues. Without `--resume` an existing output is not overwritten unless you pass `--overwrite`.
 
 Excel output is written only when the job finishes; until then the redacted rows are in `<output>.part.jsonl`.
 
@@ -123,15 +127,16 @@ Excel output is written only when the job finishes; until then the redacted rows
 
 When the job finishes it writes `<output>.report.json` and deletes the checkpoint. The report holds only counts and settings, never cell text:
 
+- `system`, `model_version` and `types_left_visible`;
 - `records`, `text_cells_checked` (cells sent to the detector), `replacements_by_label` (how many of each label were replaced, whole-cell columns included);
 - `records_per_hour_this_run`, `seconds_this_run`, `workers`, `device`, `mode`;
 - for tables, `column_policy` (column names and actions) and `column_actions` (how many of each).
 
-The counts are not an accuracy measure. Accuracy comes from comparing with human annotation (launch plan task 3.8).
+The counts are not an accuracy measure. Accuracy comes from comparing with human annotation: `privymed-pilot`, [pilot/VALIDATION_KIT.md](pilot/VALIDATION_KIT.md).
 
 ## 7. Speed
 
-Measured on the owner's laptop, not a server (`docs/SCALE_BENCHMARK.md`): one million synthetic CSV rows with three free-text columns took 3 h 03 min on the laptop GPU (RTX 4050, 6 GB). On the CPU (8 cores) the rate was about 20,000 such rows per hour, and more worker processes did not raise it: the model already uses every core. Server speed: NOT MEASURED (launch plan 3.1).
+Measured on the owner's laptop, not a server, **with the older model v1.2** (`docs/SCALE_BENCHMARK.md`; the same page compares v2.0 on smaller samples, where it was about 2x faster on the CPU and 1.0 to 1.3x on the GPU). One million v2.0 rows: NOT MEASURED. With v1.2, one million synthetic CSV rows with three free-text columns took 3 h 03 min on the laptop GPU (RTX 4050, 6 GB). On the CPU (8 cores) the rate was about 20,000 such rows per hour, and more worker processes did not raise it: the model already uses every core. Server speed: NOT MEASURED (launch plan 3.1).
 
 ## 8. Limits
 
