@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:," />
+<title>PrivyMed: check and sign</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#5a6573; --border:#d5dae1; --accent:#2653bd;
+    --mark:#ffe9a8; --flag:#c03535; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#11151b; --card:#1a2029; --text:#e6eaf0; --muted:#a3adbb;
+    --border:#333d4b; --accent:#8fabff; --mark:#574a17; --flag:#ff8a8a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,"Segoe UI",sans-serif; }
+  header { position:sticky; top:0; z-index:2; background:var(--card); border-bottom:1px solid var(--border);
+    padding:10px 18px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  h1 { font-size:16px; margin:0; } h2 { font-size:14px; margin:14px 0 4px; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:16px; padding:16px 18px; max-width:1400px; margin:0 auto; }
+  @media (max-width:900px) { main { grid-template-columns:minmax(0,1fr); } }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:14px; }
+  button { font:inherit; border:1px solid var(--border); background:transparent; color:var(--text); border-radius:6px; padding:5px 11px; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  #fields dt { color:var(--muted); font-size:13px; margin-top:12px; } #fields dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:16px; line-height:1.8; }
+  mark { background:var(--mark); color:inherit; border-radius:3px; padding:0 2px; }
+  #types { display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; font-size:14px; } #types label { display:flex; gap:7px; align-items:center; min-height:28px; }
+  [hidden] { display:none !important; } .result { font-size:20px; font-weight:600; }
+  #save, #sign { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  kbd { border:1px solid var(--border); border-radius:4px; padding:0 5px; font-size:12px; }
+  .muted { color:var(--muted); font-size:13px; } .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  #message { min-height:22px; color:var(--flag); font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Check the redacted records</h1><span id="progress" class="muted" role="status"></span><span style="flex:1"></span>
+  <button id="prev">Previous</button><button id="next">Next</button>
+</header>
+<main>
+  <section class="card" id="left"><dl id="fields" dir="auto" aria-label="Redacted record" style="margin:0"></dl></section>
+  <aside class="card">
+    <div id="check">
+      <h2 style="margin-top:0">Can you still see anything that could identify a person?</h2>
+      <p class="muted">Highlighted parts were already replaced. Look for names, numbers, dates and places that were not.
+        <span id="allowed"></span></p>
+      <p>Tick what is still visible, or leave all empty if nothing is.</p>
+      <div id="types"></div>
+      <div class="row"><button id="save"></button></div>
+    </div>
+    <div id="finish" hidden>
+      <h2 style="margin-top:0">All sampled records are checked</h2>
+      <p id="summary"></p>
+      <p><label><input type="checkbox" id="agree" /> <span id="statement"></span></label></p>
+      <p class="muted">Signing as <strong id="who"></strong>. Answers cannot be changed after signing.</p>
+      <div class="row"><button id="sign">Sign</button><button id="back">Look at the records again</button></div>
+    </div>
+    <div id="done" hidden>
+      <p class="result" id="decision"></p>
+      <p id="where"></p>
+    </div>
+    <div id="message" role="alert"></div>
+  </aside>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+let state, idx = 0, busy = false;
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await res.json();
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : res.statusText);
+  return data;
+}
+const say = (m) => { $("message").textContent = m; };
+const LABELLED = () => new RegExp(`\\[(?:${state.labels.join("|")})(?:_[0-9a-f]+)?\\]|\u2588+`, "g");
+const ticked = () => [...$("types").querySelectorAll("input:checked")].map((b) => b.value);
+const todo = () => state.sample.findIndex((n) => !(n in state.answers));
+
+function marked(text) {
+  const out = document.createDocumentFragment(); let at = 0;
+  for (const m of text.matchAll(LABELLED())) {
+    out.append(text.slice(at, m.index));
+    const el = document.createElement("mark"); el.textContent = m[0]; out.append(el);
+    at = m.index + m[0].length;
+  }
+  out.append(text.slice(at));
+  return out;
+}
+function saveLabel() { $("save").textContent = ticked().length ? "Save this finding" : "Nothing visible, next"; }
+function progress() {
+  const n = Object.keys(state.answers).length, found = Object.values(state.answers).filter((a) => a.length).length;
+  $("progress").textContent = `Record ${idx + 1} of ${state.sample.length} (random sample of ${state.records.toLocaleString()}), ${n} checked, ${found} with a finding`;
+}
+function show(name) { for (const id of ["check", "finish", "done"]) $(id).hidden = id !== name; }
+async function open(i) {
+  idx = Math.max(0, Math.min(state.sample.length - 1, i));
+  const n = state.sample[idx], fields = await api(`/api/record/${n}`);
+  $("fields").replaceChildren(...fields.flatMap(([name, value]) => {
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = name; dd.dir = "auto"; dd.append(marked(value)); return [dt, dd];
+  }));
+  for (const b of $("types").querySelectorAll("input")) b.checked = (state.answers[n] ?? []).includes(b.value);
+  $("prev").disabled = idx === 0; $("next").disabled = idx === state.sample.length - 1;
+  say(""); saveLabel(); progress(); show("check"); scrollTo(0, 0);
+}
+function finish() {
+  const found = Object.values(state.answers).filter((a) => a.length).length;
+  $("summary").textContent = `${state.sample.length} checked, ${found} with something still visible. The limit set before the review was ${state.accept}, so the certificate will say ${found <= state.accept ? "APPROVED" : "NOT APPROVED"}.`;
+  show("finish");
+}
+async function save() {
+  if (busy || $("check").hidden) return;
+  busy = true;
+  try {
+    state.answers = (await api(`/api/record/${state.sample[idx]}`, { found: ticked() })).answers;
+    progress();
+    if (todo() < 0) finish();
+    else await open(idx + 1 < state.sample.length && !(state.sample[idx + 1] in state.answers) ? idx + 1 : todo());
+  } catch (e) { say(`Not saved: ${e.message}`); }
+  busy = false;
+}
+async function sign() {
+  if (!$("agree").checked) { say("Tick the statement first."); return; }
+  try {
+    const cert = await api("/api/sign", { agree: true });
+    say(""); show("done"); $("prev").disabled = $("next").disabled = true;
+    $("decision").textContent = cert.decision;
+    $("where").textContent = `Certificate ${cert.certificate} is saved next to the output, as .certificate.json and .certificate.md. You can close this page.`;
+  } catch (e) { say(e.message); }
+}
+$("prev").onclick = () => open(idx - 1); $("next").onclick = () => open(idx + 1);
+$("save").onclick = save; $("sign").onclick = sign; $("back").onclick = () => open(0);
+addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !["BUTTON"].includes(e.target.tagName)) { e.preventDefault(); save(); }
+});
+state = await api("/api/state");
+$("who").textContent = state.reviewer; $("statement").textContent = state.statement;
+$("allowed").textContent = (state.left_visible.length ? `Left visible on purpose, so do not count them: ${state.left_visible.join(", ")}. ` : "");
+$("types").append(...state.labels.filter((l) => !state.left_visible.includes(l)).map((l) => {
+  const label = document.createElement("label"), b = document.createElement("input");
+  b.type = "checkbox"; b.value = l; b.onchange = saveLabel; label.append(b, l); return label;
+}));
+await open(Math.max(0, todo())); if (todo() < 0) finish();
+</script>
+</body>
+</html>
