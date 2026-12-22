@@ -20,7 +20,7 @@ import os
 from collections.abc import Sequence
 from pathlib import Path
 
-from privymed.redaction.engine import Mode, Redactor
+from privymed.redaction.engine import Mode, RedactionResult, Redactor
 from privymed.schema import EntityType, Span
 
 KEY_ENV = "PRIVYMED_PSEUDONYM_KEY"
@@ -50,10 +50,19 @@ def code(key: bytes, label: EntityType, value: str) -> str:
 def pseudonymise(text: str, spans: Sequence[Span], key: bytes) -> tuple[str, dict[str, int]]:
     """Replace each (merged) span with its keyed code; returns (text, counts per label)."""
     result = Redactor(Mode.LABEL).redact(text, spans)  # merges overlaps like every mode
+    return apply_codes(text, result, key), dict(result.counts)
+
+
+def apply_codes(text: str, result: RedactionResult, key: bytes) -> str:
+    """Codes in place of the labels of a label-mode result; shifted dates stay."""
     pieces, pos = [], 0
     for r in result.replacements:
         pieces.append(text[pos : r.start])
-        pieces.append(code(key, r.label, text[r.start : r.end]))
+        pieces.append(
+            result.text[r.new_start : r.new_end]
+            if r.method == "surrogate"
+            else code(key, r.label, text[r.start : r.end])
+        )
         pos = r.end
     pieces.append(text[pos:])
-    return "".join(pieces), dict(result.counts)
+    return "".join(pieces)

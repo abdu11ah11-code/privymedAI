@@ -7,6 +7,14 @@ the redacted note still reads naturally. Design choices:
   document ("Ayesha Khan" ... "Khan" -> "Sana Malik" ... "Malik"): names are mapped token by
   token, numbers digit-string by digit-string. Across calls the mapping is fresh, so two
   redacted documents cannot be linked through their surrogates.
+* **Optionally consistent per patient** (``secret``, launch plan 3.4). Every draw is then
+  seeded with HMAC-SHA256(secret, kind + value), so all notes of one patient share one date
+  shift and one fake value per real value, in any order and on any worker, without keeping a
+  table of real values. The secret is derived from the job key and the patient number
+  (``redaction.patient``), so it differs between patients and cannot be recomputed without the
+  key. Two safety rules still win over consistency in a rare note: a fake value that would
+  repeat a real word of that note (city names excepted), or another fake name in it, is drawn
+  again.
 * **Unpredictable by default.** Without an explicit seed, the generator is seeded with 256
   bits from ``secrets`` and the date shift is drawn from the OS generator separately, so
   neither can be recovered by enumerating seeds (review M7-I1: a 32-bit Mersenne Twister
@@ -36,6 +44,8 @@ from __future__ import annotations
 
 import calendar
 import datetime as dt
+import hashlib
+import hmac
 import re
 import secrets
 import string
@@ -81,7 +91,7 @@ _MONTH_INDEX = {m.lower(): i + 1 for i, m in enumerate(MONTHS)} | {
 }
 _MONTH_INDEX["sept"] = 9
 _NUMERIC_DATE = re.compile(r"(\d{1,2})([/.\-])(\d{1,2})\2(\d{4}|\d{2})")
-_ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+_ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})([T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?")
 _DATE_PART = re.compile(
     r"(?<!\d)(?:(?P<year>\d{4})|(?P<day>\d{1,2})(?P<suf>(?i:st|nd|rd|th))?)(?!\d)"
     r"|(?P<month>[A-Za-z]+)"
@@ -90,6 +100,18 @@ _DATE_PART = re.compile(
 _NAME_TOKEN = re.compile(r"[^\W\d_](?:[^\W\d_]|[̀-ͯ])*")
 _WORD = re.compile(r"[^\W\d_]{3,}")
 _REF_LEAP_YEAR = 2000  # used when a date has no year, so 29 February stays valid
+_FIRST_NAMES = frozenset(
+    n.casefold()
+    for names in (
+        pools.PK_MALE_FIRST,
+        pools.PK_FEMALE_FIRST,
+        pools.AMBIG_FIRST_F,
+        pools.AMBIG_FIRST_M,
+    )
+    for n in names
+)
+_CITIES = frozenset(city.casefold() for city, *_ in pools.PK_CITIES)
+_CITY_WORDS = frozenset(w for city in _CITIES for w in _WORD.findall(city))
 _local = threading.local()
 
 
@@ -111,11 +133,23 @@ class SurrogateGenerator:
         seed: int | None = None,
         max_shift_days: int = 365,
         avoid: Iterable[tuple[EntityType, str]] = (),
+        *,
+        secret: bytes | None = None,
+        day_first: bool | None = None,
     ) -> None:
-        """``avoid``: the document's real (label, value) pairs (see module docstring)."""
+        """``avoid``: the document's real (label, value) pairs (see module docstring).
+
+        ``secret``: per-patient secret for values that stay the same across documents.
+        ``day_first``: the order of every numeric date; a date that does not fit it is refused.
+        ``None`` decides per document."""
         if max_shift_days < 30:
             raise ValueError("max_shift_days must be >= 30")
-        if seed is None:
+        self._secret = secret
+        self._attempt = 0
+        if secret is not None:
+            self.rng = self._keyed("shift", "")
+            shift = self.rng.randint(30, max_shift_days) * self.rng.choice((-1, 1))
+        elif seed is None:
             self.rng = Random(secrets.randbits(256))
             sysrand = secrets.SystemRandom()
             shift = sysrand.randint(30, max_shift_days) * sysrand.choice((-1, 1))
@@ -130,8 +164,16 @@ class SurrogateGenerator:
             for lab, v in avoid
             for w in _WORD.findall(v)
             if (lab in (E.PATIENT, E.STAFF) and w.casefold() not in TITLES)
-            or (lab in (E.HOSPITAL, E.ADDRESS, E.LOCATION) and w.casefold() not in GENERIC_PLACE_WORDS)
+            or (
+                lab in (E.HOSPITAL, E.ADDRESS, E.LOCATION)
+                and w.casefold() not in GENERIC_PLACE_WORDS
+            )
         }
+        if secret is not None:
+            # City names identify nobody, and notes name many: avoiding them would make a fake
+            # address depend on which cities the note happens to mention.
+            self._avoid_words -= _CITY_WORDS
+            self._avoid_values -= _CITIES
         self._real_initials = {
             m.group().casefold()
             for lab, v in avoid
@@ -139,13 +181,30 @@ class SurrogateGenerator:
             for m in _NAME_TOKEN.finditer(v)
             if len(m.group()) == 1
         }
-        self._day_first = _document_day_first(v for lab, v in avoid if lab is E.DATE)
+        self._strict_order = day_first is not None
+        self._day_first = (
+            day_first
+            if day_first is not None
+            else _document_day_first(v for lab, v in avoid if lab is E.DATE)
+        )
         self._values: dict[tuple[EntityType, str], str] = {}
         self._name_tokens: dict[str, str] = {}
         self._initials: dict[str, str] = {}
         self._digit_runs: dict[str, str] = {}
         self._domain_parts: dict[str, str] = {}
         self.fallbacks: Counter[str] = Counter()
+
+    # ------------------------------------------------------------------ keyed draws
+    def _keyed(self, kind: str, value: str) -> Random:
+        assert self._secret is not None
+        message = f"{kind}\x1f{self._attempt}\x1f{value}".encode("utf-8", "surrogatepass")
+        return Random(int.from_bytes(hmac.new(self._secret, message, hashlib.sha256).digest()))
+
+    def _start(self, kind: str, value: str) -> None:
+        """Called before the draws for one value. With a secret they depend only on the
+        value, never on what else the document holds."""
+        if self._secret is not None:
+            self.rng = self._keyed(kind, value)
 
     # ------------------------------------------------------------------ public
     def surrogate(self, label: EntityType, original: str) -> str | None:
@@ -184,6 +243,7 @@ class SurrogateGenerator:
                 E.HOSPITAL: self._factory_hospital,
                 E.LOCATION: self._city,
             }.get(label, self._factory_address)
+            self._start(label.value, key[1])
             value = self._redraw(original, make, self._allowed)
             if value is None:
                 return None
@@ -192,12 +252,15 @@ class SurrogateGenerator:
 
     def _checked(self, make: Callable[[], str | None], original: str) -> str | None:
         """Retry a cached, format-preserving surrogate until it passes ``_allowed``."""
-        for _ in range(20):
-            out = make()
-            if out is None or self._allowed(out):
-                return out
-            self._forget(original)
-        return None
+        try:
+            for self._attempt in range(20):
+                out = make()
+                if out is None or self._allowed(out):
+                    return out
+                self._forget(original)
+            return None
+        finally:
+            self._attempt = 0
 
     def _forget(self, original: str) -> None:
         digits = "".join(c for c in original if c.isdigit())
@@ -256,10 +319,14 @@ class SurrogateGenerator:
                 letters = [c for c in string.ascii_uppercase if c not in taken]
                 if not letters:
                     return None
+                self._start("initial", key)
                 self._initials[key] = self.rng.choice(letters)
             return self._initials[key]
         if key not in self._name_tokens:
             used = {v.casefold() for v in self._name_tokens.values()}
+            if self._secret is not None:  # position in this note must not change the draw
+                is_given = key in _FIRST_NAMES
+                self._start("name", key)
             for _ in range(100):
                 person = self._factory().person()
                 cand = (person.first if is_given else person.last).split()[0]
@@ -275,6 +342,7 @@ class SurrogateGenerator:
     def _digits_for(self, digits: str) -> str | None:
         """Consistent random digit string of the same length (never the same digits)."""
         if digits not in self._digit_runs:
+            self._start("digits", digits)
             new = self._redraw(
                 digits, lambda: "".join(self.rng.choice(string.digits) for _ in digits)
             )
@@ -302,6 +370,7 @@ class SurrogateGenerator:
             numeric = self._numeric(original)
             if numeric is None:
                 return None
+            self._start("letters", original)
             out = []
             for run in re.finditer(r"[^\W\d_]+|[\W\d_]+", numeric):  # any script's letters
                 text = run.group()
@@ -347,7 +416,11 @@ class SurrogateGenerator:
         for m in re.finditer(r"[A-Za-z]+", local):
             out.append(local[pos : m.start()])
             word = m.group()
-            known = self._name_tokens.get(word.casefold())
+            known = (
+                self._name_token(word, False)
+                if self._secret is not None
+                else self._name_tokens.get(word.casefold())
+            )
             new = _match_case(word, _ascii(known).lower()) if known else self._scramble(word)
             if new is None:
                 return None
@@ -368,6 +441,7 @@ class SurrogateGenerator:
         """Random letters/digits in place of each letter/digit; punctuation kept."""
         if not any(c.isalnum() for c in text):
             return text
+        self._start("scramble", text.casefold())
         return self._redraw(
             text,
             lambda: "".join(
@@ -395,7 +469,7 @@ class SurrogateGenerator:
         if m := _ISO_DATE.fullmatch(original):
             d = _safe_date(int(m[1]), int(m[2]), int(m[3]))
             s = None if d is None else self._shift(d)
-            return None if s is None else f"{s.year:04d}-{s.month:02d}-{s.day:02d}"
+            return None if s is None else f"{s.year:04d}-{s.month:02d}-{s.day:02d}{m[4] or ''}"
         if m := _NUMERIC_DATE.fullmatch(original):
             return self._numeric_date(m)
         return self._textual_date(original)
@@ -403,7 +477,9 @@ class SurrogateGenerator:
     def _numeric_date(self, m: re.Match[str]) -> str | None:
         a, sep, b, y = m[1], m[2], m[3], m[4]
         year = int(y) + (2000 if int(y) < 50 else 1900) if len(y) == 2 else int(y)
-        orders = (True, False) if self._day_first is not False else (False, True)
+        orders = [True, False] if self._day_first is not False else [False, True]
+        if self._strict_order:
+            orders.pop()
         for day_first in orders:
             day, month = (a, b) if day_first else (b, a)
             d = _safe_date(year, int(month), int(day))
