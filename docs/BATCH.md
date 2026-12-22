@@ -161,6 +161,8 @@ When the job finishes it writes `<output>.report.json` and deletes the checkpoin
 
 The counts are not an accuracy measure. Accuracy comes from comparing with human annotation: `privymed-pilot`, [pilot/VALIDATION_KIT.md](pilot/VALIDATION_KIT.md).
 
+A person can check a random sample of the output and sign for it: [SIGNOFF.md](SIGNOFF.md).
+
 ## 7. Speed
 
 Measured on the owner's laptop, not a server, **with the older model v1.2** (`docs/SCALE_BENCHMARK.md`; the same page compares v2.0 on smaller samples, where it was about 2x faster on the CPU and 1.0 to 1.3x on the GPU). One million v2.0 rows: NOT MEASURED. With v1.2, one million synthetic CSV rows with three free-text columns took 3 h 03 min on the laptop GPU (RTX 4050, 6 GB). On the CPU (8 cores) the rate was about 20,000 such rows per hour, and more worker processes did not raise it: the model already uses every core. Server speed: NOT MEASURED (launch plan 3.1).
@@ -172,4 +174,4 @@ Measured on the owner's laptop, not a server, **with the older model v1.2** (`do
 - The column guess is a heuristic (section 3).
 - Surrogate mode (`--mode surrogate`) gives the same output again only with the same `--seed` (tested across workers and resume); without a seed it is random. Without `--patient-field`, surrogates are chosen per text, so the same name can get different surrogates in different rows.
 - Urdu-script and Roman-Urdu names are a known gap of the model (launch plan 4.5).
-- GPU memory use: NOT MEASURED. Parquet, databases, PDF and DOCX: NOT IMPLEMENTED.
+- GPU memory use: NOT MEASURED. Parquet and databases: NOT IMPLEMENTED. Word and PDF files: [DOCUMENTS.md](DOCUMENTS.md).

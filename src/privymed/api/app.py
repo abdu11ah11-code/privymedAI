@@ -9,6 +9,7 @@ Endpoints:
   GET  /api/systems   detection systems and redaction modes the UI can offer
   GET  /api/examples  hand-written synthetic example notes
   POST /api/redact    detect + redact one text
+  POST /api/extract   text of one Word or PDF file (signed-in users; nothing is stored)
 
 Privacy design (CLAUDE.md rule 4; Milestone 10 gate "no input logging"):
 * ``PrivacyGuard`` is the outermost layer inside Starlette's error middleware. It catches
@@ -38,16 +39,19 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
+from privymed.api.accounts import User
 from privymed.api.examples import EXAMPLES
 from privymed.api.library import MAX_FILE_BYTES
 from privymed.config import find_repo_root
 from privymed.detectors.base import Detector
+from privymed.documents import DocumentError, extract
 from privymed.logging_utils import get_logger
 from privymed.redaction import Mode, Redactor
 from privymed.release import MODEL_VERSION, MODEL_VERSION_V1, RELEASE
@@ -227,7 +231,7 @@ class BodyTooLarge(HTTPException):
         super().__init__(413, "request body too large")
 
 
-_UPLOAD_PATH = re.compile(r"^/api/library/datasets/\d+/files$")
+_UPLOAD_PATH = re.compile(r"^/api/(?:library/datasets/\d+/files|extract)$")
 
 
 class PrivacyGuard:
@@ -258,7 +262,7 @@ class PrivacyGuard:
             await send(message)
 
         received = 0
-        # Plan 005: only the dataset file upload may send a body larger than a redaction.
+        # Only file uploads (plan 005, /api/extract) may send a body larger than a redaction.
         upload = scope.get("method") == "POST" and _UPLOAD_PATH.match(path) is not None
         limit = UPLOAD_BODY_BYTES if upload else MAX_BODY_BYTES
 
@@ -526,6 +530,56 @@ def redact(req: RedactRequest, request: Request) -> RedactResponse:
         policy_applied=sess is not None,
         reviewed=reviewed,
         model_version=SYSTEMS[req.system]["model_version"],
+    )
+
+
+class ExtractResponse(BaseModel):
+    text: str
+    pages: int
+    pages_without_text: int
+    images: int
+
+
+@app.post("/api/extract")
+async def extract_file(
+    request: Request,
+    user: User = Depends(auth_routes.requires("process")),  # noqa: B008
+) -> ExtractResponse:
+    """Text of one Word or PDF file, for the user to check and then redact.
+
+    Signed-in users only: reading an office file is more attack surface than reading text.
+    The file is read in memory and never stored; its name is not sent."""
+    kind = request.headers.get("x-file-kind", "")
+    if kind not in ("docx", "pdf"):
+        raise HTTPException(422, "only .docx and .pdf files are read here")
+    data = await request.body()  # bounded by PrivacyGuard (UPLOAD_BODY_BYTES)
+
+    def work() -> Any:
+        if not _slots.acquire(timeout=QUEUE_TIMEOUT_S):
+            raise HTTPException(503, "server busy, please retry")
+        try:
+            return extract(data, kind)
+        finally:
+            _slots.release()
+
+    try:
+        doc = await run_in_threadpool(work)
+    except DocumentError as exc:  # fixed reasons, never file content
+        raise HTTPException(422, str(exc)) from None
+    if not doc.text.strip():
+        raise HTTPException(422, "no text found: a scanned document cannot be read")
+    if len(doc.text) > MAX_CHARS:
+        raise HTTPException(
+            413, f"the document has more than {MAX_CHARS} characters: use privymed-docs"
+        )
+    log.info(
+        "extract kind=%s chars=%d pages=%d user_id=%d", kind, len(doc.text), doc.pages, user.id
+    )
+    return ExtractResponse(
+        text=doc.text,
+        pages=doc.pages,
+        pages_without_text=doc.pages_without_text,
+        images=doc.images,
     )
 
 

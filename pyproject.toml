@@ -27,6 +27,8 @@ privymed-onnx-export = "privymed.onnx.export:main"
 privymed-serve = "privymed.api.app:main"
 privymed-batch = "privymed.batch:main"
 privymed-pilot = "privymed.pilot:main"
+privymed-docs = "privymed.docs_cli:main"
+privymed-signoff = "privymed.signoff:main"
 privymed-admin = "privymed.api.admin_cli:main"
 privymed-ood = "privymed.data_generation.ood:main"
 privymed-review = "privymed.data_generation.ood_review:main"
@@ -70,6 +72,10 @@ onnx = [
 excel = [
     "openpyxl>=3.1",
 ]
+# PDF text (BSD/Apache). Word files need nothing extra.
+documents = [
+    "pypdfium2>=5.16",
+]
 train = [
     "protobuf>=7.36.2",
     "sentencepiece>=0.2.3",
@@ -79,7 +85,7 @@ train = [
 
 [tool.uv]
 # Plain `uv sync` installs everything needed to run the baselines and their tests.
-default-groups = ["dev", "baselines", "train", "onnx", "api", "excel"]
+default-groups = ["dev", "baselines", "train", "onnx", "api", "excel", "documents"]
 
 # PyTorch CUDA 12.8 wheels (driver 591.62 supports CUDA <= 13.1). Explicit index: only torch uses it.
 [[tool.uv.index]]
@@ -121,7 +127,7 @@ files = ["src", "tests", "scripts"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["datasketch", "datasketch.*", "seqeval", "seqeval.*", "scipy", "scipy.*", "onnxruntime", "onnxruntime.*", "psutil", "psutil.*", "openpyxl", "openpyxl.*"]
+module = ["datasketch", "datasketch.*", "seqeval", "seqeval.*", "scipy", "scipy.*", "onnxruntime", "onnxruntime.*", "psutil", "psutil.*", "openpyxl", "openpyxl.*", "pypdfium2", "pypdfium2.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
