@@ -118,6 +118,20 @@ export const redact = (body: RedactBody) =>
     body: JSON.stringify(body),
   });
 
+export interface ExtractResponse {
+  text: string;
+  pages: number;
+  pages_without_text: number;
+  images: number;
+}
+// Word and PDF files: the server returns their text and stores nothing. The file name stays here.
+export const extractFile = (file: File, kind: "docx" | "pdf") =>
+  request<ExtractResponse>("/api/extract", {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream", "X-File-Kind": kind },
+    body: file,
+  });
+
 // ------------------------------------------------------------------ accounts (plan 001)
 export interface Policy {
   labels: string[];

@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ### Added (branch `claude/phase3-pilot-features`, launch plan Phase 3)
 - **Consistent invented values and date shifting per patient** (3.4): `privymed-batch --patient-field` and `--shift-dates`. One patient's records share the same invented values and one secret date shift, so intervals stay true. Computed from the job key; nothing is stored. A job that would copy real dates next to shifted ones stops.
+- **Word and PDF input** (3.5): `privymed-docs` redacts a folder of `.docx`, `.pdf` and `.txt` files into new files without names, properties or images; signed-in users can upload Word and PDF files in the web app (`/api/extract`, nothing stored). OCR: NOT IMPLEMENTED. `docs/DOCUMENTS.md`. New optional dependency `pypdfium2` (group `documents`).
+- **Reviewer sign-off** (3.3): `privymed-signoff` shows a random sample of a finished job, records what is still visible and writes a release certificate tied to the output's SHA-256; `verify` checks a file against it. `docs/SIGNOFF.md`.
 
 ### Changed (same branch)
 - In tables, an unnamed column of full dates ("visit", "seen_on") was copied unchanged by the automatic policy. It is now redacted as `cell:DATE`.

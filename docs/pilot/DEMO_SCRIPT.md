@@ -43,7 +43,7 @@ Then select "Bilal" and add it as a PATIENT in the review screen to show the cor
 - Large files (CSV, Excel, JSONL) are redacted in bulk on the same server with `privymed-batch`, and a stopped job can continue.
 - Be clear about what is not built yet:
   - single sign-on and multi-factor authentication;
-  - PDF and Word input;
+  - reading scanned documents (OCR);
   - a fully offline installer.
 
 ## 6. The ask (2 minutes)

@@ -60,9 +60,9 @@ Source: "PrivyMed upgrade plan for PKLI", 2026-12-16 (https://claude.ai/artifact
 
 - [ ] 3.1 On-premises package: one-command install (Docker), offline operation, update package, admin guide. Measure speed and memory on the pilot server with `scripts/benchmark_cpu.py` (replaces the laptop number from 2.3)
 - [ ] 3.2 Batch processing: many documents per job, progress, retry, per-job report (counts only). Covered by PKLI P1 (`privymed-batch`); open here: running it on the pilot server
-- [ ] 3.3 Review workflow for batches: in-session review and correction already exists (plan 004); add a review queue, reviewer sign-off and a release certificate (model version, policy, reviewer, counts, date)
+- [ ] 3.3 Review workflow for batches: in-session review and correction already exists (plan 004); add a review queue, reviewer sign-off and a release certificate (model version, policy, reviewer, counts, date). Built 2026-12-22 on the Phase 3 branch for bulk jobs: `privymed-signoff` (`docs/SIGNOFF.md`); open: owner review, sign-off inside the web app (idea R19)
 - [ ] 3.4 Consistent surrogates per patient across a job, and date shifting that keeps intervals. Consistent keyed codes covered by PKLI P1 (`--mode pseudonym`); built 2026-12-22 on the Phase 3 branch: `--patient-field`, `--shift-dates` (`docs/BATCH.md` 4a); open: owner review, use on pilot data
-- [ ] 3.5 Input formats needed by the pilot hospital (decide with the owner: PDF, DOCX, CSV, HL7/FHIR, OCR). CSV and JSONL covered by PKLI P1; open: the others
+- [ ] 3.5 Input formats needed by the pilot hospital (decide with the owner: PDF, DOCX, CSV, HL7/FHIR, OCR). CSV and JSONL covered by PKLI P1; Word and PDF text built 2026-12-22 on the Phase 3 branch: `privymed-docs` (`docs/DOCUMENTS.md`); open: owner review, HL7/FHIR, OCR
 - [ ] 3.6 Encryption at rest for stored files, backups with a tested restore, malware scanning for uploads
 - [ ] 3.7 OWNER: external penetration test; agent fixes its findings
 - [ ] 3.8 Validation on the hospital's real notes, on their premises, under the agreement, with human annotators; validation report. This is the new evaluation set for any accuracy claim after v1.0. Re-compare the RoBERTa and DeBERTa hybrids on the held-out notes (decision 2.5)

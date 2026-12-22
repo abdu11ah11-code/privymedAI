@@ -508,9 +508,9 @@ def check_patient_options(args: argparse.Namespace) -> None:
             "a mask cannot)"
         )
     if args.shift_dates and not args.patient_field:
-        raise SystemExit("--shift-dates needs --patient-field: each patient has one shift")
+        raise SystemExit("--shift-dates needs the patient of each record (one shift each)")
     if args.patient_field and args.mode != "surrogate" and not args.shift_dates:
-        raise SystemExit("--patient-field needs --mode surrogate or --shift-dates")
+        raise SystemExit("naming the patient needs --mode surrogate or --shift-dates")
     if args.patient_field and args.seed is not None:
         raise SystemExit("--patient-field uses the key, not --seed")
     if args.date_order != "auto" and args.mode != "surrogate" and not args.shift_dates:
