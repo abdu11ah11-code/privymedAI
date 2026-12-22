@@ -44,7 +44,7 @@ def test_auto_policy_uses_header_then_sampled_length() -> None:
 def test_auto_policy_fails_safe_on_unknown_columns() -> None:
     assert header_label("PatientName") is EntityType.PATIENT  # camelCase
     assert header_label("fullname") is EntityType.PATIENT  # "name" inside a word
-    assert header_label("Village") is EntityType.ADDRESS
+    assert header_label("Village") is EntityType.LOCATION
     names = ["remarks", "codes", "flags", "amount"]
     rows = [["called Mr Ahmed", "C12.3", "Y", "1,200"], ["ok", "E11.9", "", "15.5"]] * 3
     # short words in an unknown column go to the detector instead of being copied

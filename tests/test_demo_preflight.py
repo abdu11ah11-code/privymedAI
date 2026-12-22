@@ -74,3 +74,9 @@ def test_server_env_blocks_network_but_not_localhost(pf: ModuleType) -> None:
 
 def test_hybrid_model_dir_follows_the_registry(pf: ModuleType) -> None:
     assert pf.hybrid_model_dir().parent == find_repo_root() / "models" / "onnx"
+
+
+def test_preflight_checks_the_model_the_server_loads(pf: ModuleType) -> None:
+    from privymed.api.app import DEFAULT_SYSTEM, SYSTEMS, _onnx_dir
+
+    assert pf.hybrid_model_dir().name == _onnx_dir(SYSTEMS[DEFAULT_SYSTEM]["model"]).name
