@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 ### Fixed (2026-12-22)
 - **`privymed-batch` ran the old model.** After release 1.3.0 the web app used model v2.0 (19 types), but the bulk tool still built the v1.2 hybrid (9 types), so passport numbers, IBANs, places, castes and religions had no detector in bulk jobs. `--system hybrid` is now model v2.0; `hybrid_v1` is the old one. A missing model stops the job. The report names the model version and the types left visible. **Files redacted in bulk before this fix should be redacted again.**
 - Identifier columns for the v2 types (passport, NICOP, IBAN, account, vehicle, religion, sect, caste and others) are redacted whole. Place columns are labelled LOCATION (were ADDRESS), passport and NICOP columns GOV_ID (were ID and CNIC), so their pseudonym codes change. `patient_phone` is a phone column, not a name column.
+- **Surrogate mode gave v2 types a street address**: a passport number, an IBAN, an age or a religion was replaced by an invented address. No original value leaked, but the text was wrong. Number types now keep their layout, a place becomes another city, and AGE, WEB, OCCUPATION, EMPLOYER and GROUP become a label.
 - `scripts/demo_preflight.py` checked the SHA-256 of the v1.2 model although the server loads v2.0.
 
 ### Added (2026-12-22)

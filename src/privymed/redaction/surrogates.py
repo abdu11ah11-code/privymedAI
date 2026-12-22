@@ -13,8 +13,10 @@ the redacted note still reads naturally. Design choices:
   seed could be brute-forced from one published phone surrogate, revealing the shift). A
   seed derived from the text would be worse still: anyone who can guess the original could
   confirm the guess by re-running the redaction. Explicit seeds are for tests and demos.
-* **Format-preserving for structured types.** PHONE / CNIC / ID / EMAIL keep their layout
-  (separators, length, letter case); only identifying characters change.
+* **Format-preserving for structured types.** PHONE / CNIC / ID / EMAIL and the v2 number
+  types (GOV_ID, FINANCIAL, VEHICLE, DEVICE_ID) keep their layout (separators, length, letter
+  case); only identifying characters change. LOCATION becomes another city; the other v2 types
+  (AGE, WEB, OCCUPATION, EMPLOYER, GROUP) become a label.
 * **Date shifting.** All dates in a call move by the same random offset (30-365 days either
   way), so intervals and ages stay correct. Numeric day/month order is decided once per
   document when the document's dates allow it.
@@ -67,6 +69,10 @@ GENERIC_PLACE_WORDS = frozenset(
        "town", "phase", "colony", "sector", "suite", "apt", "apartment", "unit", "floor",
        "city", "pakistan", "the", "and", "near"}
 )  # fmt: skip
+# Numbers with letters: surrogates keep the layout, like a record number (v2 types).
+CODE_LABELS = frozenset({E.ID, E.GOV_ID, E.FINANCIAL, E.VEHICLE, E.DEVICE_ID})
+# v2 types with no realistic surrogate that is also safe: they become a label.
+LABEL_ONLY = frozenset({E.AGE, E.WEB, E.OCCUPATION, E.EMPLOYER, E.GROUP})
 PHONE_LETTERS = frozenset({"ext", "x"})  # letters allowed inside a PHONE span
 
 MONTHS = tuple(calendar.month_name)[1:]
@@ -124,7 +130,7 @@ class SurrogateGenerator:
             for lab, v in avoid
             for w in _WORD.findall(v)
             if (lab in (E.PATIENT, E.STAFF) and w.casefold() not in TITLES)
-            or (lab in (E.HOSPITAL, E.ADDRESS) and w.casefold() not in GENERIC_PLACE_WORDS)
+            or (lab in (E.HOSPITAL, E.ADDRESS, E.LOCATION) and w.casefold() not in GENERIC_PLACE_WORDS)
         }
         self._real_initials = {
             m.group().casefold()
@@ -164,7 +170,9 @@ class SurrogateGenerator:
                 return None
             keep = _phone_prefix_len(original) if label is E.PHONE else 0
             return self._checked(lambda: self._numeric(original, keep), original)
-        if label is E.ID:
+        if label in LABEL_ONLY:
+            return None
+        if label in CODE_LABELS:
             return self._checked(lambda: self._record_id(original), original)
         if label is E.EMAIL:
             if original.count("@") != 1:
@@ -172,7 +180,10 @@ class SurrogateGenerator:
             return self._checked(lambda: self._email(original), original)
         key = (label, _norm(original))
         if key not in self._values:
-            make = self._factory_hospital if label is E.HOSPITAL else self._factory_address
+            make = {
+                E.HOSPITAL: self._factory_hospital,
+                E.LOCATION: self._city,
+            }.get(label, self._factory_address)
             value = self._redraw(original, make, self._allowed)
             if value is None:
                 return None
@@ -207,6 +218,9 @@ class SurrogateGenerator:
 
     def _factory_address(self) -> str:
         return self._factory().address().text
+
+    def _city(self) -> str:
+        return self.rng.choice(pools.PK_CITIES)[0]
 
     # ------------------------------------------------------------------ names
     def _name(self, original: str) -> str | None:
