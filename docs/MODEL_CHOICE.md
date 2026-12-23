@@ -7,7 +7,7 @@
 - **Why:** fewest identifier characters left visible on eval-v2 over the default-redacted types (74 of 260,883; DeBERTa-v3 hybrid 125; RoBERTa hybrid 244), the best strict F1 (0.976), at the GPU speed of the current RoBERTa hybrid.
 - **Known weakness:** GROUP (religion, sect, caste, ethnicity), F1 0.406 on eval-v2, against 0.727 for DeBERTa-v3. Follow-up: rules for GROUP from train/dev, measured on dev only (eval-v2 is spent).
 - **Licence:** Apache-2.0 (model card of `OpenMed/OpenMed-PII-SuperClinical-Small-44M-v1`; base model microsoft/deberta-v3-small, MIT). Attribution in `NOTICE`.
-- **Model v1.2 (RoBERTa, 9 types) stays available**; the public static demo stays on v1.2 unless an in-browser version of v2.0 works.
+- **Model v1.2 (RoBERTa, 9 types) stays available**; the public static demo stayed on v1.2 until 2026-12-23, when an in-browser version of v2.0 worked (E-024).
 
 ## Earlier decision (task 2.5)
 

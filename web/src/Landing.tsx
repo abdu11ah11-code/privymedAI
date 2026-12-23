@@ -183,7 +183,7 @@ export function Home() {
             <p className="lp-body">
               Strict F1 (exact boundaries and type) from one final run on two frozen synthetic test sets: 1,000 notes in familiar
               formats, and 201 notes written in styles no system had seen. These are results of detection model v1.0. The app now runs v2.0, a different model with 19 types chosen on
-              a new held-out synthetic set, on the server, and v1.2 in this in-browser demo; neither has results on the test sets above.
+              a new held-out synthetic set; it has no results on the test sets above.
             </p>
           </div>
           <div className="lp-tech" role="table" aria-label="Detection systems and final test scores">

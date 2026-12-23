@@ -1,17 +1,17 @@
-// In-browser detection pipeline (Milestone 11): JavaScript port of the Python path
+// In-browser detection pipeline: JavaScript port of the Python path
 //   WindowTokenizer -> ONNX model -> softmax -> window merge -> labels_to_spans
-//   (+ trim_boundaries) -> hybrid rule A (standalone single-letter names).
-// Regex rules B and C are not ported (they need the whole regex detector); the browser
-// system is therefore "RoBERTa int8 + rule A", evaluated on dev in Python as
-// hybrid(backend=onnx-int8, regex_snap=0, regex_add=0) and compared with this port by
-// scripts/browser_parity.py.
+//   (+ trim_boundaries) -> hybrid.fusion.fuse(v2=True) with the regex_v2 rules.
+// The browser system is model v2.0 with all its rules; only the stored weights differ from
+// the server (model.web.onnx, see privymed.onnx.web). Compared with Python on every dev note
+// by scripts/browser_parity.py.
 //
-// The model runs one window per call (int8 dynamic quantisation is batch-dependent).
 // Internally offsets are UTF-16; `detect` returns Python code-point offsets, the API's
 // convention, so the UI code is shared with the server version.
 
 import type * as Ort from "onnxruntime-web";
-import { RobertaTokenizer, type TokenizerJson } from "./tokenizer.ts";
+import { trimBoundaries } from "./boundaries.ts";
+import { regexDetect, type RuleSpan } from "./rules.ts";
+import { DebertaTokenizer, type TokenizerJson } from "./tokenizer.ts";
 
 export interface DetectedSpan {
   start: number; // code points
@@ -23,29 +23,7 @@ export interface DetectedSpan {
 const NAMES = new Set(["PATIENT", "STAFF"]);
 const MIN_NAME_LETTERS = 2;
 const NEIGHBOUR_GAP = 2;
-const EDGE_PUNCT = ".,;:=";
 const isLetter = (c: string | undefined) => c !== undefined && /\p{L}/u.test(c);
-const isSpace = (c: string) => /\s/u.test(c);
-const count = (s: string, ch: string) => s.split(ch).length - 1;
-
-/** detectors.base.trim_boundaries: whitespace and . , ; : = at the edges; unbalanced parens. */
-export function trimBoundaries(text: string, start: number, end: number): [number, number] {
-  let changed = true;
-  while (changed && end > start) {
-    changed = false;
-    const span = text.slice(start, end);
-    const last = span[span.length - 1];
-    const first = span[0];
-    if (isSpace(last) || EDGE_PUNCT.includes(last) || (last === ")" && count(span, "(") < count(span, ")"))) {
-      end--;
-      changed = true;
-    } else if (isSpace(first) || EDGE_PUNCT.includes(first) || (first === "(" && count(span, ")") < count(span, "("))) {
-      start++;
-      changed = true;
-    }
-  }
-  return [start, end];
-}
 
 interface TokenPrediction {
   start: number;
@@ -164,6 +142,51 @@ export function punctMerge<T extends { start: number; end: number; label: string
   return out;
 }
 
+// Types whose rules win over the model's edges (rule B) or label (rule G), and are added when
+// the model found nothing there (rule C): hybrid.fusion.STRUCTURED_V2.
+const STRUCTURED = new Set(["EMAIL", "PHONE", "CNIC", "ID", "DATE", "GOV_ID", "FINANCIAL", "VEHICLE", "WEB", "DEVICE_ID", "AGE"]);
+const OFF_BY_DEFAULT = new Set(["AGE", "OCCUPATION", "EMPLOYER"]);
+const RELABEL_COVER = 0.8;
+
+type Scored = { start: number; end: number; label: string; score: number };
+
+/** Rule G (port of hybrid.fusion._relabel). */
+function relabel(m: Scored, regex: RuleSpan[]): Scored {
+  for (const r of regex) {
+    if (!STRUCTURED.has(r.label) || r.label === m.label) continue;
+    if (Math.min(r.end, m.end) - Math.max(r.start, m.start) < RELABEL_COVER * (m.end - m.start)) continue;
+    if (OFF_BY_DEFAULT.has(r.label) && !OFF_BY_DEFAULT.has(m.label)) continue;
+    return { ...r, score: m.score };
+  }
+  return m;
+}
+
+/** Rule H (port of hybrid.fusion._split_group): "Christian / Shia" is two GROUP values. */
+function splitGroup(text: string, m: Scored): Scored[] {
+  if (m.label !== "GROUP") return [m];
+  const parts: Scored[] = [];
+  let pos = m.start;
+  for (const sep of text.slice(m.start, m.end).matchAll(/[ \t]*\/[ \t]*/g)) {
+    const at = m.start + sep.index;
+    if (at > pos) parts.push({ ...m, start: pos, end: at });
+    pos = at + sep[0].length;
+  }
+  if (pos < m.end) parts.push({ ...m, start: pos });
+  return parts.length ? parts : [m];
+}
+
+/** Port of hybrid.fusion.fuse(v2=True): rules D, G, H, A, B, C, overlaps, F, E in that order. */
+export function fuse(text: string, model: Scored[], regex: RuleSpan[]): Scored[] {
+  const spans = model.map((m) => relabel(snapToWords(text, m), regex)).flatMap((m) => splitGroup(text, m));
+  const out = nameFilter(text, spans).map((m) => {
+    if (!STRUCTURED.has(m.label)) return m;
+    const around = regex.filter((r) => r.label === m.label && r.start <= m.start && r.end >= m.end);
+    return around.length ? { ...around[0], score: m.score } : m; // rule spans never overlap: at most one
+  });
+  const added = regex.filter((r) => STRUCTURED.has(r.label) && !out.some((o) => r.start < o.end && o.start < r.end));
+  return codeFilter(text, punctMerge(text, resolveOverlaps([...out, ...added.map((r) => ({ ...r, score: 1 }))])));
+}
+
 export interface ModelFiles {
   model: ArrayBuffer | Uint8Array;
   tokenizer: TokenizerJson;
@@ -171,7 +194,7 @@ export interface ModelFiles {
 }
 
 export class BrowserDetector {
-  private readonly tokenizer: RobertaTokenizer;
+  private readonly tokenizer: DebertaTokenizer;
   private readonly id2label: string[];
   private readonly ort: typeof Ort;
   private readonly session: Ort.InferenceSession;
@@ -180,7 +203,7 @@ export class BrowserDetector {
   private constructor(ort: typeof Ort, session: Ort.InferenceSession, files: ModelFiles) {
     this.ort = ort;
     this.session = session;
-    this.tokenizer = new RobertaTokenizer(files.tokenizer);
+    this.tokenizer = new DebertaTokenizer(files.tokenizer);
     const n = Object.keys(files.config.id2label).length;
     this.id2label = Array.from({ length: n }, (_, i) => files.config.id2label[String(i)]);
   }
@@ -222,9 +245,7 @@ export class BrowserDetector {
       }
       perWindow.push(preds);
     }
-    // Rule D, rule A, overlap resolution, rule F (v1.2), rule E (same order as hybrid.fusion.fuse).
-    const decoded = labelsToSpans(text, mergeWindows(perWindow), this.id2label).map((s) => snapToWords(text, s));
-    const spans = codeFilter(text, punctMerge(text, resolveOverlaps(nameFilter(text, decoded))));
+    const spans = fuse(text, labelsToSpans(text, mergeWindows(perWindow), this.id2label), regexDetect(text));
     const toCp = (u: number) => [...text.slice(0, u)].length;
     return spans.map((s) => ({ start: toCp(s.start), end: toCp(s.end), label: s.label, score: s.score }));
   }

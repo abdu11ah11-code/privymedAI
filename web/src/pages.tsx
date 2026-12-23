@@ -116,7 +116,7 @@ export function Docs() {
               </tbody>
             </table>
           </div>
-          <p className="muted">The server's default model (v2.0) detects all nineteen types. Model v1.2, still selectable on the server and used by the in-browser demo, detects the first nine.</p>
+          <p className="muted">The current model (v2.0), on the server and in the in-browser demo, detects all nineteen types; the demo has no policy, so it redacts all of them. Model v1.2, still selectable on the server, detects the first nine.</p>
         </section>
         <section className="stack" style={{ gap: 8 }}>
           <h2>3. Redaction modes</h2>
@@ -128,7 +128,7 @@ export function Docs() {
         </section>
         <section className="stack" style={{ gap: 8 }}>
           <h2>5. Frequently asked questions</h2>
-          <p><strong>Does redaction make data anonymous?</strong> No. It removes the nine identifier types; other details (a rare diagnosis, an age, a small town) can still identify a person.</p>
+          <p><strong>Does redaction make data anonymous?</strong> No. It removes the identifier types listed above; other details (a rare diagnosis, an unusual event) can still identify a person.</p>
           <p><strong>Is my text stored?</strong> No. It is processed in memory and discarded; the demo runs entirely in your browser.</p>
           <p><strong>How accurate is it?</strong> See the <Link to="/?s=technology">evaluation</Link> — measured on synthetic data only.</p>
         </section>

@@ -370,7 +370,7 @@ export default function RedactTool() {
           <div className="result-empty">
             <ol>
               <li>Paste a synthetic note, load an example or upload a {me ? ".txt, .docx or .pdf" : ".txt"} file.</li>
-              <li>Press <strong>Redact</strong>. {IS_STATIC ? "The first run downloads the model (~125 MB, once); text never leaves your browser." : "Nothing is sent until you do."}</li>
+              <li>Press <strong>Redact</strong>. {IS_STATIC ? "The first run downloads the model (~144 MB, once); text never leaves your browser." : "Nothing is sent until you do."}</li>
               <li>Review what was detected, then copy or download the redacted text.</li>
             </ol>
           </div>

@@ -2,10 +2,10 @@
 // expected.json: [{text, windows: [{ids, offsets}]}] from Python (code-point offsets).
 // Prints counts only. Used by scripts/browser_parity.py.
 import { readFileSync } from "node:fs";
-import { RobertaTokenizer, type TokenizerJson } from "../src/infer/tokenizer.ts";
+import { DebertaTokenizer, type TokenizerJson } from "../src/infer/tokenizer.ts";
 
 const [tokPath, expPath] = process.argv.slice(2);
-const tok = new RobertaTokenizer(JSON.parse(readFileSync(tokPath, "utf8")) as TokenizerJson);
+const tok = new DebertaTokenizer(JSON.parse(readFileSync(tokPath, "utf8")) as TokenizerJson);
 const docs = JSON.parse(readFileSync(expPath, "utf8")) as Array<{
   text: string;
   windows: Array<{ ids: number[]; offsets: Array<[number, number]> }>;

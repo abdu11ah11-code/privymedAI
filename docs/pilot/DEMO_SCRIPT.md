@@ -5,7 +5,7 @@ About 15 minutes. **Use synthetic notes only.** Never paste a real note into a d
 ## Before the meeting
 
 - Start the server app on your laptop 30 minutes early with `uv run --no-sync python scripts/demo_preflight.py` and wait for `READY` (see `docs/pilot/DEMO_DAY_CHECKLIST.md`; a plain `uv run` needs internet), signed in as an institute owner with the hybrid (model v2.0), numbered labels and the default types.
-- Or open the public demo: **https://huggingface.co/spaces/faceabdu11aahh/privymed**. It runs in the browser and needs no sign-in, but it is the older model v1.2 with 9 types, not the 19-type model the hospital gets. Say so if you use it.
+- Or open the public demo: **https://huggingface.co/spaces/faceabdu11aahh/privymed**. It runs in the browser and needs no sign-in. It uses the same model v2.0 and rules as the hospital version (19 types), with compressed weights; it has no accounts, policies or fake-value mode.
 - Have open:
   - `tests/fixtures/owner_test_note_2026-12-06.txt`: a synthetic discharge summary with Pakistani names, CNIC, phone numbers, Roman Urdu and an Urdu line;
   - `docs/SECURITY_SUMMARY.md`, to hand to IT.

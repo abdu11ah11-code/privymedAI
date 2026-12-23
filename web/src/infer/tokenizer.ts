@@ -1,141 +1,166 @@
-// RoBERTa byte-level BPE tokenizer with character offsets (Milestone 11, in-browser demo).
+// DeBERTa-v3 tokenizer with character offsets, for model v2.0 in the browser.
 //
 // Reproduces what the Python side uses (`tokenizers` with the checkpoint's tokenizer.json:
-// ByteLevel pre-tokenizer without prefix space, BPE, RobertaProcessing with trim_offsets)
-// and the windowing of `WindowTokenizer` (max_length 512 incl. <s> </s>, stride 64).
-// Parity with Python is checked on every dev document by scripts/browser_parity.py.
+// whitespace clean-up, NFC, Metaspace, Unigram) and the windowing of `WindowTokenizer`
+// (max_length 512 incl. [CLS] [SEP], stride 64). Parity with Python is checked on every dev
+// note by scripts/browser_parity.py.
 //
-// Offsets here are UTF-16 code-unit indices into the JavaScript string.
+// Offsets here are UTF-16 code-unit indices into the JavaScript string, without the
+// whitespace around a token (training.alignment.clean_offsets).
 
 export interface TokenizerJson {
-  model: { vocab: Record<string, number>; merges: Array<[string, string] | string> };
-  added_tokens: Array<{ id: number; content: string }>;
+  model: { type: string; unk_id: number; vocab: Array<[string, number]> };
+  added_tokens: Array<{ id: number; content: string; normalized: boolean }>;
 }
 
 export interface Window {
   ids: number[];
-  offsets: Array<[number, number]>; // [0, 0] for <s> and </s>
+  offsets: Array<[number, number]>; // [0, 0] for [CLS], [SEP] and whitespace-only tokens
 }
 
-// GPT-2 / RoBERTa pre-tokenisation pattern (identical to `tokenizers` ByteLevel use_regex).
-const PRETOKENIZE = /'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+const SPACE = "\u2581"; // "▁", how SentencePiece writes a space
+const UNK_PENALTY = 10; // `tokenizers` Unigram: an unknown character costs min_score - 10
 
-function bytesToUnicode(): string[] {
-  const bs: number[] = [];
-  for (let b = 33; b <= 126; b++) bs.push(b);
-  for (let b = 161; b <= 172; b++) bs.push(b);
-  for (let b = 174; b <= 255; b++) bs.push(b);
-  const cs = [...bs];
-  let n = 0;
-  for (let b = 0; b < 256; b++) {
-    if (!bs.includes(b)) {
-      bs.push(b);
-      cs.push(256 + n);
-      n++;
-    }
-  }
-  const table: string[] = new Array(256);
-  bs.forEach((b, i) => (table[b] = String.fromCodePoint(cs[i])));
-  return table;
-}
+/** One piece of a word: vocabulary id and its UTF-16 range inside the word. */
+type Piece = [id: number, start: number, end: number];
 
-export class RobertaTokenizer {
-  private readonly vocab: Map<string, number>;
-  private readonly ranks: Map<string, number>;
-  private readonly byteChar = bytesToUnicode();
-  private readonly cache = new Map<string, string[]>();
-  private readonly encoder = new TextEncoder();
-  readonly bos: number;
-  readonly eos: number;
+export class DebertaTokenizer {
+  private readonly vocab = new Map<string, { id: number; score: number }>();
+  private readonly maxLength: number;
+  private readonly unkId: number;
+  private readonly unkScore: number;
+  private readonly added: Map<string, number>;
+  private readonly addedRe: RegExp; // looked for in the text as written
+  private readonly normalizedRe: RegExp; // looked for after normalisation
+  private readonly cache = new Map<string, Piece[]>();
+  private readonly cls: number;
+  private readonly sep: number;
 
   constructor(json: TokenizerJson) {
-    this.vocab = new Map(Object.entries(json.model.vocab));
-    this.ranks = new Map();
-    json.model.merges.forEach((m, i) => {
-      const [a, b] = typeof m === "string" ? m.split(" ") : m;
-      this.ranks.set(`${a} ${b}`, i);
+    if (json.model.type !== "Unigram") throw new Error(`unsupported tokenizer: ${json.model.type}`);
+    let maxLength = 0;
+    let minScore = Infinity;
+    json.model.vocab.forEach(([token, score], id) => {
+      this.vocab.set(token, { id, score });
+      maxLength = Math.max(maxLength, token.length);
+      minScore = Math.min(minScore, score);
     });
-    const special = new Map(json.added_tokens.map((t) => [t.content, t.id]));
-    this.bos = special.get("<s>") ?? 0;
-    this.eos = special.get("</s>") ?? 2;
+    this.maxLength = maxLength;
+    this.unkId = json.model.unk_id;
+    this.unkScore = minScore - UNK_PENALTY;
+    this.added = new Map(json.added_tokens.map((t) => [t.content, t.id]));
+    const anyOf = (normalized: boolean) =>
+      new RegExp(json.added_tokens.filter((t) => t.normalized === normalized).map((t) => t.content.replace(/[[\]]/g, "\\$&")).join("|") || "(?!)", "g");
+    this.addedRe = anyOf(false);
+    this.normalizedRe = anyOf(true);
+    this.cls = this.added.get("[CLS]")!;
+    this.sep = this.added.get("[SEP]")!;
   }
 
-  private bpe(word: string): string[] {
+  /** Best segmentation of one word (Viterbi); neighbouring unknown characters become one token. */
+  private segment(word: string): Piece[] {
     const cached = this.cache.get(word);
     if (cached) return cached;
-    let parts = [...word];
-    while (parts.length > 1) {
-      let best = -1;
-      let bestRank = Infinity;
-      for (let i = 0; i < parts.length - 1; i++) {
-        const r = this.ranks.get(`${parts[i]} ${parts[i + 1]}`);
-        if (r !== undefined && r < bestRank) {
-          bestRank = r;
-          best = i;
-        }
+    const best: Array<{ score: number; from: number; id: number } | undefined> = new Array(word.length + 1);
+    best[0] = { score: 0, from: 0, id: -1 };
+    for (let at = 0; at < word.length; ) {
+      const char = word.codePointAt(at)! > 0xffff ? 2 : 1;
+      const here = best[at]!.score;
+      const offer = (end: number, id: number, score: number) => {
+        const current = best[end];
+        if (!current || score > current.score) best[end] = { score, from: at, id };
+      };
+      let single = false;
+      for (let end = at + char; end <= Math.min(word.length, at + this.maxLength); end++) {
+        const entry = this.vocab.get(word.slice(at, end));
+        if (!entry) continue;
+        offer(end, entry.id, here + entry.score);
+        if (end === at + char) single = true;
       }
-      if (best < 0) break;
-      const a = parts[best];
-      const b = parts[best + 1];
-      const merged: string[] = [];
-      for (let i = 0; i < parts.length; i++) {
-        if (i < parts.length - 1 && parts[i] === a && parts[i + 1] === b) {
-          merged.push(a + b);
-          i++;
-        } else merged.push(parts[i]);
-      }
-      parts = merged;
+      if (!single) offer(at + char, this.unkId, here + this.unkScore);
+      at += char;
     }
-    this.cache.set(word, parts);
-    return parts;
+    const pieces: Piece[] = [];
+    for (let end = word.length; end > 0; ) {
+      const { from, id } = best[end]!;
+      if (id === this.unkId && pieces[0]?.[0] === this.unkId) pieces[0][1] = from;
+      else pieces.unshift([id, from, end]);
+      end = from;
+    }
+    this.cache.set(word, pieces);
+    return pieces;
   }
 
-  /** Content tokens (no <s> </s>) with UTF-16 offsets, leading/trailing whitespace trimmed. */
+  /** Content tokens (no [CLS] [SEP]). */
   encode(text: string): { ids: number[]; offsets: Array<[number, number]> } {
     const ids: number[] = [];
     const offsets: Array<[number, number]> = [];
-    for (const m of text.matchAll(PRETOKENIZE)) {
-      const piece = m[0];
-      const base = m.index ?? 0;
-      // byte index -> UTF-16 start of the character that byte belongs to
-      const byteStart: number[] = [];
-      const bytes: number[] = [];
-      let unit = 0;
-      for (const ch of piece) {
-        const enc = this.encoder.encode(ch);
-        for (const b of enc) {
-          bytes.push(b);
-          byteStart.push(unit);
-        }
-        unit += ch.length;
-      }
-      const charEndOfByte = (bi: number): number => {
-        // UTF-16 end of the character containing byte bi
-        const s = byteStart[bi];
-        let e = s + 1;
-        while (e < piece.length && (piece.charCodeAt(e) & 0xfc00) === 0xdc00) e++;
-        return e;
-      };
-      const mapped = bytes.map((b) => this.byteChar[b]).join("");
-      let bi = 0;
-      for (const tok of this.bpe(mapped)) {
-        const n = [...tok].length; // one mapped char per byte
-        const id = this.vocab.get(tok);
-        if (id === undefined) throw new Error("token not in vocabulary");
-        let s = base + byteStart[bi];
-        let e = base + charEndOfByte(bi + n - 1);
-        // trim_offsets: whitespace at either edge is not part of the token's span
-        while (s < e && /\s/u.test(text[s])) s++;
-        while (e > s && /\s/u.test(text[e - 1])) e--;
-        ids.push(id);
-        offsets.push(e > s ? [s, e] : [e, e]);
-        bi += n;
-      }
+    const push = (id: number, start: number, end: number) => {
+      while (start < end && /\s/u.test(text[start])) start++;
+      while (end > start && /\s/u.test(text[end - 1])) end--;
+      ids.push(id);
+      offsets.push(end > start ? [start, end] : [0, 0]);
+    };
+    let pos = 0;
+    for (const m of text.matchAll(this.addedRe)) {
+      this.encodePart(text, pos, m.index, push);
+      push(this.added.get(m[0])!, m.index, m.index + m[0].length);
+      pos = m.index + m[0].length;
     }
+    this.encodePart(text, pos, text.length, push);
     return { ids, offsets };
   }
 
-  /** Windows of at most maxLength tokens incl. <s> </s>, overlapping by `stride` tokens. */
+  private encodePart(text: string, from: number, to: number, push: (id: number, start: number, end: number) => void) {
+    // Normalise, keeping for every output unit the range of the original it stands for.
+    let out = "";
+    const starts: number[] = [];
+    const ends: number[] = [];
+    const add = (s: string, start: number, end: number) => {
+      for (let i = 0; i < s.length; i++) {
+        starts.push(start);
+        ends.push(end);
+      }
+      out += s;
+    };
+    const part = text.slice(from, to);
+    for (const m of part.matchAll(/(\p{White_Space}{2,}|[\n\r\t])|\P{M}\p{M}*|\p{M}+/gu)) {
+      const start = from + m.index;
+      if (m[1] !== undefined) add(" ", start, start + m[0].length);
+      else {
+        const nfc = m[0].normalize("NFC");
+        if (nfc === m[0]) {
+          let at = start;
+          for (const ch of m[0]) {
+            add(ch, at, at + ch.length);
+            at += ch.length;
+          }
+        } else add(nfc, start, start + (m[0].codePointAt(0)! > 0xffff ? 2 : 1)); // a composed letter maps to its base letter, as in Python
+      }
+    }
+    out = out.replace(/\p{White_Space}+$/u, "").replaceAll(" ", SPACE);
+    let pos = 0;
+    const words = (end: number) => {
+      const piece = out.slice(pos, end);
+      if (!piece) return;
+      const shift = piece.startsWith(SPACE) ? 0 : 1; // Metaspace puts a space before the first word
+      for (const w of ((shift ? SPACE : "") + piece).matchAll(/\u2581[^\u2581]*/gu)) {
+        for (const [id, a, b] of this.segment(w[0])) {
+          const last = pos + w.index + b - shift - 1;
+          if (last < pos) push(id, 0, 0);
+          else push(id, starts[Math.max(pos, pos + w.index + a - shift)], ends[last]);
+        }
+      }
+    };
+    for (const m of out.matchAll(this.normalizedRe)) {
+      words(m.index);
+      pos = m.index + m[0].length;
+      push(this.added.get(m[0])!, starts[m.index], ends[pos - 1]);
+    }
+    words(out.length);
+  }
+
+  /** Windows of at most maxLength tokens incl. [CLS] [SEP], overlapping by `stride` tokens. */
   windows(text: string, maxLength = 512, stride = 64): Window[] {
     const { ids, offsets } = this.encode(text);
     const size = maxLength - 2;
@@ -145,7 +170,7 @@ export class RobertaTokenizer {
     while (true) {
       const end = Math.min(start + size, ids.length);
       out.push({
-        ids: [this.bos, ...ids.slice(start, end), this.eos],
+        ids: [this.cls, ...ids.slice(start, end), this.sep],
         offsets: [[0, 0], ...offsets.slice(start, end), [0, 0]],
       });
       if (end >= ids.length) break;
