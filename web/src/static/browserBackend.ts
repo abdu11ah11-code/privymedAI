@@ -1,6 +1,6 @@
 // Static (in-browser) backend for the Hugging Face static Space (Milestone 11).
 // Implements the same functions as ../api.ts, but everything runs in the visitor's browser:
-// the model (int8 ONNX, ~125 MB) is downloaded once from the public model repo and kept in
+// the model (v2.0 with int8 stored weights, ~144 MB) is downloaded once from the public model repo and kept in
 // the browser's Cache Storage; text never leaves the device.
 
 import type { Example, RedactBody, RedactResponse, SystemsResponse } from "../api";
@@ -11,9 +11,10 @@ import examplesJson from "./examples.json";
 
 const MODEL_BASE =
   import.meta.env.VITE_MODEL_BASE ??
-  "https://huggingface.co/faceabdu11aahh/privymed-roberta-onnx/resolve/main";
-const MODEL_FILE = "model.int8.onnx";
-const CACHE = "privymed-model-v1";
+  "https://huggingface.co/faceabdu11aahh/privymed-openmed-v2-onnx/resolve/main";
+const MODEL_FILE = "model.web.onnx";
+const CACHE = "privymed-model-v2.0";
+const OLD_CACHES = ["privymed-model-v1"]; // model v1.2, ~125 MB
 const MAX_CHARS = 10_000;
 
 export const DISCLAIMER =
@@ -68,6 +69,7 @@ function loadDetector(): Promise<BrowserDetector> {
     const dec = new TextDecoder();
     const tokenizer = JSON.parse(dec.decode(await fetchCached("tokenizer.json")));
     const config = JSON.parse(dec.decode(await fetchCached("config.json")));
+    if ("caches" in globalThis) await Promise.all(OLD_CACHES.map((name) => caches.delete(name)));
     const model = await fetchCached(MODEL_FILE, (d, t) =>
       status(t ? `Downloading model ${Math.round((100 * d) / t)}% (${(t / 1e6).toFixed(0)} MB, once)` : `Downloading model ${(d / 1e6).toFixed(0)} MB…`),
     );
@@ -92,11 +94,11 @@ export async function getSystems(): Promise<SystemsResponse> {
     systems: [
       {
         name: "browser",
-        label: "RoBERTa int8 + name filter (in your browser)",
+        label: "Hybrid v2.0 (OpenMed PII + rules, 19 types, in your browser)",
         description:
-          "Runs entirely in this browser tab: nothing is sent anywhere. Model v1.1, dev result " +
-          "(E-013): strict F1 0.993; 18 of 105,050 gold PII characters missed. No test-set " +
-          "result for this variant. The full server system is slightly better.",
+          "Runs entirely in this browser tab: nothing is sent anywhere. Model v2.0 with compressed " +
+          "weights, synthetic development notes only (E-024): strict F1 0.974; 468 of 163,495 " +
+          "identifier characters missed, against 439 for the server version.",
         available: true,
       },
     ],

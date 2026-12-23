@@ -19,7 +19,7 @@ A fine-tuned version of [OpenMed-PII-SuperClinical-Small-44M-v1](https://hugging
 **Types:** PATIENT, STAFF, DATE, PHONE, EMAIL, CNIC, ID, ADDRESS, HOSPITAL, AGE, GOV_ID, FINANCIAL, VEHICLE, WEB, DEVICE_ID, LOCATION, OCCUPATION, EMPLOYER, GROUP (definitions: `docs/CATEGORIES_V2.md` in the code repository).
 
 - **Code, data generator, experiments:** https://github.com/abdu11ah11-code/privymedAI (`docs/EXPERIMENTS.md`, E-016 to E-023; `docs/MODEL_BAKEOFF.md`)
-- **Files:** `model.fp32.onnx`; `tokenizer.json`, `tokenizer_config.json`; `config.json` (label map); `privymed_train_record.json` (training configuration and dataset hashes); `privymed_onnx_record.json` (SHA-256 of every file, logit parity with PyTorch); `NOTICE`; `LICENSE` (Apache-2.0).
+- **Files:** `model.fp32.onnx`; `model.web.onnx` (144 MB, for the [in-browser demo](https://huggingface.co/spaces/faceabdu11aahh/privymed): the same model with int8 stored weights and fp32 arithmetic) and `privymed_web_record.json` (its SHA-256); `tokenizer.json`, `tokenizer_config.json`; `config.json` (label map); `privymed_train_record.json` (training configuration and dataset hashes); `privymed_onnx_record.json` (SHA-256 of every file, logit parity with PyTorch); `NOTICE`; `LICENSE` (Apache-2.0).
 - **No training data is included.**
 
 ## Intended use
@@ -38,6 +38,7 @@ A research artefact and the detection model of the PrivyMed research prototype, 
 - Weakest type: GROUP (religion, sect, caste, ethnicity), F1 0.406 on eval-v2 with the v2 rules; 0.928 on dev after rule H (dev only).
 - **Not tested on real clinical notes.** Urdu-script and Roman-Urdu names are a known gap.
 - ONNX fp32 matches PyTorch span for span on all 900 dev notes (E-022, E-023). A dynamic int8 version was not good enough (1.08% of characters missed on dev) and is not published.
+- `model.web.onnx` with the same rules, in the browser: strict F1 0.974 and 468 of 163,495 characters missed on the same dev notes (0.29%, against 0.27% for fp32; E-024).
 
 ## Licence and attribution
 

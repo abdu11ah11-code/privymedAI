@@ -41,7 +41,7 @@ def test_public_text_names_the_current_model() -> None:
     landing = " ".join((ROOT / "web/src/Landing.tsx").read_text(encoding="utf-8").split())
     assert f"The app now runs v{MODEL_VERSION}," in landing
     space = (ROOT / "deploy/space/README.md").read_text(encoding="utf-8")
-    assert f"(detection model v{MODEL_VERSION_V1})" in space  # the in-browser demo stays on v1.2
+    assert f"(detection model v{MODEL_VERSION})" in space
 
 
 @pytest.fixture(scope="module")

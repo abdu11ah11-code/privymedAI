@@ -742,3 +742,18 @@ Primary metric (pre-registered): gold characters left visible over the types red
 - **Date:** 2026-12-18, commit `864c712` (rule G changed at `1b7a641`: the regex span must cover 80% of the model span and must not turn a redacted type into an off-by-default one). **Dev only;** eval-v2 is spent and was not run again.
 - **Commands:** `privymed-eval --system hybrid --manifest data/manifests/v2.json --split dev --param checkpoint=models/openmed_small_v2_s42 --param v2=1 --param backend=torch|onnx` (`reports/eval/v2/hybrid_v2_dev_backend{torch,onnx}_openmed_small_v2_s42_v21.json`).
 - **Results:** strict F1 0.974 (precision 0.966, recall 0.983), GROUP F1 0.928, as in E-021; **gold characters missed 481 to 439** (0.29% to 0.27%): the stricter rule G no longer replaces long model spans with short regex spans. PyTorch and ONNX fp32: 900 of 900 dev notes identical (`reports/eval/compare_hybrid_v2_dev_backendtorch_*__*backendonnx*.json`).
+
+## E-024 — Model v2.0 in the browser, v2 / dev
+
+- **Date:** 2026-12-23. **Question:** can the public demo run v2.0? Dynamic int8 was not good enough (E-022: 1.08% of characters missed).
+- **Method:** `privymed.onnx.web` stores the word-embedding table (one scale per row) and the MatMul weights (one scale per output column) as int8 and keeps all arithmetic in fp32. 566 MB becomes 143.9 MB, and predictions do not depend on the batch. The browser also gets the v2 rules (generated from `regex_v2.py` by `scripts/export_browser_rules.py`), rules B, C, G and H, and a DeBERTa tokenizer.
+- **Command:** `uv run python scripts/browser_parity.py` (`reports/eval/v2/browser_parity_dev_web.json`; onnxruntime-web, WebAssembly, under Node). **Dev only;** eval-v2 is spent and was not run.
+
+| 900 v2 dev notes | Strict F1 | Characters missed (of 163,495) |
+|---|---:|---:|
+| Server hybrid, fp32 | 0.974 | 439 (0.27%) |
+| **Browser** | **0.974** | **468 (0.29%)** |
+| Dynamic int8 (E-022) | 0.965 | 1,761 (1.08%) |
+
+- **Parity:** tokens and offsets identical on 900 notes plus 7 edge cases; spans identical to Python with the same model file on 900 of 900 notes. 878 of 900 notes are identical to the server's fp32 hybrid.
+- **Limits:** synthetic notes used during development, so optimistic; no held-out number for this variant.

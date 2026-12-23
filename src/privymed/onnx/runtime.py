@@ -31,9 +31,9 @@ from privymed.training.inference import WindowedTokenClassifier
 
 log = get_logger(__name__)
 
-VARIANTS = ("fp32", "int8")
+VARIANTS = ("fp32", "int8", "web")  # web: privymed.onnx.web, the in-browser demo
 DEVICES = ("cpu", "cuda")
-BATCH_INVARIANT = {"fp32": True, "int8": False}
+BATCH_INVARIANT = {"fp32": True, "int8": False, "web": True}
 
 
 def default_model_dir() -> Path:
@@ -242,10 +242,13 @@ class OnnxDetector(Detector):
         import onnxruntime as ort
 
         record = self._json("privymed_onnx_record.json")
+        files = (self._json("privymed_web_record.json") if self.variant == "web" else record).get(
+            "files", {}
+        )
         return {
             "model": self.model_path.as_posix(),
             "variant": self.variant,
-            "file_sha256": record.get("files", {}).get(self.model_path.name, {}).get("sha256"),
+            "file_sha256": files.get(self.model_path.name, {}).get("sha256"),
             "source_weights_sha256": record.get("source_weights_sha256"),
             "onnxruntime": ort.__version__,
             "provider": "CPUExecutionProvider" if self.device == "cpu" else "CUDA (requested)",

@@ -26,7 +26,7 @@ Synthetic notes only. Use this with `docs/pilot/DEMO_SCRIPT.md`.
 
 ## Fallback (decide 15 minutes before, not during the demo)
 
-1. **Public static Space**: https://huggingface.co/spaces/faceabdu11aahh/privymed. It runs in the visitor's browser and downloads the int8 model (~125 MB) on first use, so open it once on the venue Wi-Fi beforehand. It has no accounts, policy or audit screens. If it shows as sleeping or building, it can take minutes to wake (NOT MEASURED): wake it before you leave.
+1. **Public static Space**: https://huggingface.co/spaces/faceabdu11aahh/privymed. It runs in the visitor's browser and downloads the model (~144 MB) on first use, so open it once on the venue Wi-Fi beforehand. It has no accounts, policy or audit screens. If it shows as sleeping or building, it can take minutes to wake (NOT MEASURED): wake it before you leave.
 2. **Recorded video** of the full demo on the laptop (OWNER: record it once and keep it offline on the laptop).
 
 ## After

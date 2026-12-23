@@ -10,13 +10,21 @@
 
 Hugging Face requires a paid plan for Docker Spaces (it returned 402 when we tried). The public demo is therefore a free **static** Space:
 
-- the visitor's browser downloads the int8 model once and runs it with ONNX Runtime Web;
+- the visitor's browser downloads the model (`model.web.onnx`, 144 MB) once and runs it with ONNX Runtime Web;
 - **text never leaves the device**;
 - the static build has no accounts.
 
-The browser system (model v1.2) is RoBERTa int8 plus rules A, D, E and F: dev strict F1 0.9938 and 13 leaked characters, compared with 0.9961 and 7 for the full server hybrid (E-015).
+The browser system is model v2.0 with all its rules (E-024): strict F1 0.974 and 468 of 163,495 characters missed on v2 dev, against 439 for the server hybrid. Up to 2026-12-23 the demo ran model v1.2 (E-015).
 
 ## Updating the public demo
+
+If the model changed, build the browser copy and upload it to the model repository **before** the Space:
+
+```powershell
+uv run python -m privymed.onnx.web            # model.web.onnx + privymed_web_record.json
+uv run python scripts/export_browser_rules.py # if a rule changed
+uv run python scripts/browser_parity.py       # browser against Python on v2 dev
+```
 
 ```powershell
 cd web; npm ci; npm run build:static; cd ..

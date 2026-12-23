@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed (2026-12-23)
+- **The public in-browser demo runs model v2.0 (19 types)** instead of v1.2 (9 types), with the server's rules. New: `privymed.onnx.web` (a 144 MB copy of the model), `scripts/export_browser_rules.py`, hybrid backend `onnx-web`. On v2 dev it misses 0.29% of identifier characters, the server 0.27% (E-024). `scripts/browser_parity.py` now checks v2.0.
+
 ### Added (branch `claude/phase3-pilot-features`, launch plan Phase 3)
 - **Consistent invented values and date shifting per patient** (3.4): `privymed-batch --patient-field` and `--shift-dates`. One patient's records share the same invented values and one secret date shift, so intervals stay true. Computed from the job key; nothing is stored. A job that would copy real dates next to shifted ones stops.
 - **Word and PDF input** (3.5): `privymed-docs` redacts a folder of `.docx`, `.pdf` and `.txt` files into new files without names, properties or images; signed-in users can upload Word and PDF files in the web app (`/api/extract`, nothing stored). OCR: NOT IMPLEMENTED. `docs/DOCUMENTS.md`. New optional dependency `pypdfium2` (group `documents`).

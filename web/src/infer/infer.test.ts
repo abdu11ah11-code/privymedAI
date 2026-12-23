@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CLINICAL_CODE, codeFilter, labelsToSpans, mergeWindows, nameFilter, punctMerge, resolveOverlaps, snapToWords, trimBoundaries } from "./pipeline";
+import { CLINICAL_CODE, codeFilter, labelsToSpans, mergeWindows, nameFilter, punctMerge, resolveOverlaps, snapToWords } from "./pipeline";
+import { trimBoundaries } from "./boundaries";
 import { MASK_CHAR, mergeSpans, redactText } from "./redact";
 
 describe("trimBoundaries (port of detectors.base.trim_boundaries)", () => {
