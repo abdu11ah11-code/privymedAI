@@ -1,0 +1,51 @@
+{
+  "dataset": "v2",
+  "split": "dev",
+  "git": {
+    "commit": "a4a61ea",
+    "dirty": false
+  },
+  "web_model": {
+    "model.web.onnx": {
+      "bytes": 143881873,
+      "sha256": "e110f2769703ac34610447db216a9bbaad9f2eb99be27d23072851db8438cc3a"
+    }
+  },
+  "tokenizer_parity": {
+    "docs": 907,
+    "windows": 909,
+    "tokens": 113533,
+    "windowCountMismatch": 0,
+    "idMismatch": 0,
+    "offsetMismatch": 0
+  },
+  "docs": 900,
+  "gold_chars": 163495,
+  "wasm_seconds_per_worker": [
+    143,
+    133,
+    142,
+    134
+  ],
+  "browser": {
+    "precision": 0.9663,
+    "recall": 0.9828,
+    "f1": 0.9745,
+    "leaked_chars": 468,
+    "identical_docs_vs_browser": 900
+  },
+  "python_same_model": {
+    "precision": 0.9663,
+    "recall": 0.9828,
+    "f1": 0.9745,
+    "leaked_chars": 468,
+    "identical_docs_vs_browser": 900
+  },
+  "python_server_fp32": {
+    "precision": 0.966,
+    "recall": 0.9826,
+    "f1": 0.9742,
+    "leaked_chars": 439,
+    "identical_docs_vs_browser": 878
+  }
+}
