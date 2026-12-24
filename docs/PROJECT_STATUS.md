@@ -63,7 +63,7 @@ Binding plan from 2026-12-06: [plans/LAUNCH_PLAN.md](../plans/LAUNCH_PLAN.md). P
 - Ages > 89 are not annotated (out of schema).
 
 ## Tests
-- Python, 2026-12-19, `pytest -m "not slow"`: 1076 passed, 5 skipped, 18 slow tests deselected (the slow spaCy tests were not run). Frontend (vitest): 52 passed at the last recorded run. ruff, ruff format and mypy --strict clean.
+- Python, 2026-12-24, `pytest -m "not slow"` on a checkout without the local model files: 1189 passed, 78 skipped, 18 slow tests deselected (the slow spaCy tests were not run), and 1 failed: `test_accounts.py::test_admin_manages_users_and_sees_audit`, because `/api/redact` answered 503 ("system 'hybrid' is not available (no model)") and so wrote no audit row. It fails the same way on `main` in that checkout. Frontend (vitest): 52 passed at the last recorded run (not rerun). ruff, ruff format and mypy --strict clean.
 
 ## Model status
 - Regex, Presidio, 9 transformer checkpoints and the Qwen LLM and the hybrid developed on dev only; the six pre-registered systems were evaluated once on both test sets at Milestone 8 (E-012). Checkpoints in `models/` (git-ignored; reproducible with `bash scripts/run_m4_grid.sh`). The test sets must not be used again for development.
