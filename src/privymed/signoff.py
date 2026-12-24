@@ -300,6 +300,7 @@ def upper_limit(flagged: int, checked: int, total: int) -> float:
 
 
 def to_markdown(cert: dict[str, Any]) -> str:
+    """The certificate as a Markdown page: a facts table, the statement and the limits."""
     out, check, job = cert["output"], cert["check"], cert["job"]
     visible = ", ".join(job.get("types_left_visible", [])) or "none"
     found = ", ".join(f"{k} in {v}" for k, v in check["types_visible"].items()) or "nothing"
@@ -334,6 +335,7 @@ def to_markdown(cert: dict[str, Any]) -> str:
 
 
 def verify(output: Path, certificate: Path) -> bool:
+    """True if ``output`` has exactly the SHA-256 named in the certificate."""
     cert = json.loads(certificate.read_text(encoding="utf-8"))
     return bool(cert["output"]["sha256"] == digest(output))
 
@@ -350,6 +352,7 @@ def _write(path: Path, text: str) -> None:
 
 # ------------------------------------------------------------------ the page
 def create_app(review: Review) -> Any:
+    """The local review page and its JSON API, answering only for 127.0.0.1 and localhost."""
     from fastapi import FastAPI, HTTPException
     from fastapi.responses import FileResponse, JSONResponse
     from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -404,6 +407,7 @@ def create_app(review: Review) -> Any:
 
 
 def parser() -> argparse.ArgumentParser:
+    """Command-line options of ``privymed-signoff review`` and ``verify``."""
     p = argparse.ArgumentParser(description="Check a sample of a finished job and sign for it.")
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("review", help="check a random sample, then sign")
@@ -422,6 +426,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
+    """Entry point: verify a signed output, or serve the review page on this computer."""
     args = parser().parse_args(argv)
     output = Path(args.output)
     if args.command == "verify":
