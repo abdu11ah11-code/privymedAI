@@ -76,10 +76,12 @@ def _documents(folder: Path) -> list[Path]:
 
 
 def beside(output: Path, suffix: str) -> Path:
+    """The file ``<output name>.<suffix>`` next to the output."""
     return output.with_name(f"{output.name}.{suffix}")
 
 
 def job_report(output: Path) -> dict[str, Any]:
+    """The job's ``report.json``; stops if the output is missing, unfinished or not PrivyMed's."""
     if not output.exists():
         raise SystemExit("--output does not exist")
     if beside(output, "checkpoint.json").exists():
@@ -126,6 +128,7 @@ def _text(value: Any) -> str:
 
 
 def needs_copy(report: dict[str, Any]) -> bool:
+    """True when the job invented values or shifted dates, so a labelled copy must be read."""
     return report.get("mode") == "surrogate" or bool(report.get("dates_shifted", "dates" in report))
 
 
@@ -213,6 +216,7 @@ class Review:
 
     @property
     def signed(self) -> bool:
+        """Whether this output already has a certificate."""
         return self.certificate.exists()
 
     def answer(self, index: int, found: Sequence[str]) -> None:
@@ -228,6 +232,10 @@ class Review:
             self._save({**self.state, "answers": answers})
 
     def sign(self) -> dict[str, Any]:
+        """Write the certificate (JSON and Markdown) once every sampled record is answered.
+
+        Raises ValueError if it is already signed, answers are missing or the output changed.
+        """
         with self._lock:
             if self.signed:
                 raise ValueError("already signed")
