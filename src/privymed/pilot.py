@@ -144,6 +144,7 @@ class Annotations:
         self.lock = threading.Lock()
 
     def view(self, doc_id: str) -> dict[str, Any]:
+        """A note for the page: its text and the saved spans, or the starting spans and flags."""
         saved = self.notes.get(doc_id)
         return {
             "doc_id": doc_id,
@@ -154,6 +155,10 @@ class Annotations:
         }
 
     def save(self, doc_id: str, spans: Sequence[Sequence[Any]], seconds: float) -> None:
+        """Check and store a note's ``(start, end, label)`` spans and add the time spent on it.
+
+        Raises ValueError for a span that does not fit the text.
+        """
         doc = self.docs[doc_id]
         for s, e, _ in spans:
             problem = span_problem(doc.text, int(s), int(e))
@@ -298,6 +303,10 @@ def adjudication(work: Path, a: str, b: str) -> Annotations:
 
 # ------------------------------------------------------------------ split
 def split(work: Path, annotator: str, dev_share: float = 0.5) -> dict[str, Any]:
+    """Shuffle the annotated notes once into ``dev/`` and ``heldout/`` gold; record their SHA-256.
+
+    Every note must be annotated by ``annotator``; a second split is refused.
+    """
     if (work / "split.json").exists():
         raise SystemExit("already split: the held-out part must not be drawn twice")
     if not 0 < dev_share < 1:
