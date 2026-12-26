@@ -65,6 +65,10 @@ def read_patients(path: Path) -> dict[str, str]:
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
+    """Redact every readable file into a numbered new file and return the report.
+
+    The report holds counts, statuses and output numbers only: no names, no text.
+    """
     batch.check_patient_options(args)
     src, dst = Path(args.input).resolve(), Path(args.output).resolve()
     root = src if src.is_dir() else src.parent
@@ -171,6 +175,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def parser() -> argparse.ArgumentParser:
+    """Command-line options of ``privymed-docs``."""
     p = argparse.ArgumentParser(description="Redact a folder of Word, PDF and text files.")
     p.add_argument("--input", required=True, help="a folder (with its subfolders) or one file")
     p.add_argument("--output", required=True, help="a new folder")
@@ -191,6 +196,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
+    """Entry point for ``privymed-docs``: run the job and print its summary."""
     args = parser().parse_args(argv)
     args.patient_field, args.seed = args.patients, None  # names used by the shared checks
     setup_logging("INFO")

@@ -200,6 +200,8 @@ class AccountError(ValueError):
 
 @dataclass(frozen=True)
 class User:
+    """A signed-in account: who it is, its role and its institute."""
+
     id: int
     username: str
     role: str
@@ -209,30 +211,37 @@ class User:
     must_change_password: bool = False
 
     def can(self, permission: str) -> bool:
+        """Whether this user's role holds ``permission`` (a key of ``PERMISSIONS``)."""
         return self.role in PERMISSIONS[permission]
 
     @property
     def permissions(self) -> list[str]:
+        """Every permission this user holds, in the order of ``PERMISSIONS``."""
         return [p for p in PERMISSIONS if self.can(p)]
 
 
 @dataclass(frozen=True)
 class Policy:
+    """An institute's redaction defaults: labels to hide, mode, system, numbering."""
+
     labels: tuple[str, ...] = DEFAULT_LABELS
     mode: str = "label"
     system: str = "hybrid"
     indexed: bool = True
 
     def to_dict(self) -> dict[str, Any]:
+        """The policy as JSON for the API, with the labels that can never be turned off."""
         return {"labels": list(self.labels), "mode": self.mode, "system": self.system,
                 "indexed": self.indexed, "locked_labels": sorted(LOCKED_LABELS)}  # fmt: skip
 
 
 def _now() -> str:
+    """The current UTC time as ISO text, to the second."""
     return dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
 
 
 def _sha(token: str) -> str:
+    """SHA-256 of a token, so session and application tokens are stored only as hashes."""
     return hashlib.sha256(token.encode()).hexdigest()
 
 
