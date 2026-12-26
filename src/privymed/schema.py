@@ -99,6 +99,7 @@ class Span(BaseModel):
 
     @property
     def length(self) -> int:
+        """Number of characters the span covers."""
         return self.end - self.start
 
     @property
@@ -112,6 +113,7 @@ class Span(BaseModel):
         return (self.start, self.end, self.label)
 
     def overlaps(self, other: Span) -> bool:
+        """True if the spans share a character; touching spans (a.end == b.start) do not."""
         return self.start < other.end and other.start < self.end
 
 
@@ -178,6 +180,7 @@ class Document(BaseModel):
         return self
 
     def span_text(self, span: Span) -> str:
+        """The surface string a span covers. Never log it (privacy rule)."""
         return self.text[span.start : span.end]
 
     def with_spans(self, spans: Iterable[Span]) -> Document:
