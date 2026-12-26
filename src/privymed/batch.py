@@ -83,6 +83,8 @@ _worker: dict[str, Any] = {}  # per-process detector and redaction settings
 # ------------------------------------------------------------------ detection worker
 @dataclass(frozen=True)
 class WorkerConfig:
+    """What each worker process needs to build its detector and redact (picklable)."""
+
     system: str
     mode: str
     indexed: bool
@@ -155,6 +157,7 @@ def check_model(system: str) -> None:
 
 
 def build_detector(cfg: WorkerConfig) -> Any:
+    """The detector for ``cfg.system``: the rules alone, or the hybrid on the ONNX model."""
     if cfg.system == "regex":
         from privymed.detectors.regex import RegexDetector
 
@@ -182,6 +185,7 @@ def build_detector(cfg: WorkerConfig) -> Any:
 
 
 def init_worker(cfg: WorkerConfig) -> None:
+    """Set up this process's detector, redaction function and visible types."""
     _worker["detector"] = build_detector(cfg)
     _worker["redact"] = make_redact(cfg)
     _worker["visible"] = cfg.visible
@@ -235,6 +239,8 @@ def refuse_copied_dates(copied: dict[str, list[str]]) -> None:
 
 
 class JsonlFormat:
+    """One JSON object per line; the named text fields are redacted, the rest kept."""
+
     def __init__(self, text_fields: Sequence[str], patient: str | None = None) -> None:
         self.fields = list(text_fields)
         self.patient = patient
@@ -518,11 +524,13 @@ def check_patient_options(args: argparse.Namespace) -> None:
 
 
 def fingerprint(path: Path) -> dict[str, int]:
+    """Size and modification time: how a resume tells that the input is the same file."""
     st = path.stat()
     return {"bytes": st.st_size, "mtime_ns": st.st_mtime_ns}
 
 
 def chunks(it: Iterator[Any], size: int) -> Iterator[list[Any]]:
+    """Lists of ``size`` items in order; the last one holds what is left."""
     chunk: list[Any] = []
     for item in it:
         chunk.append(item)
@@ -534,12 +542,17 @@ def chunks(it: Iterator[Any], size: int) -> Iterator[list[Any]]:
 
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:
+    """Write JSON through a temporary file, so a stop never leaves half a checkpoint."""
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     tmp.replace(path)
 
 
 def run_job(args: argparse.Namespace) -> dict[str, Any]:
+    """Redact one input file chunk by chunk, with checkpoints; returns the report.
+
+    The report holds counts, label totals and timings only, never text.
+    """
     check_patient_options(args)
     src, final = Path(args.input), Path(args.output)
     ckpt_path = final.with_name(final.name + ".checkpoint.json")
@@ -705,6 +718,7 @@ def run_job(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def parser() -> argparse.ArgumentParser:
+    """Command-line options of ``privymed-batch``."""
     p = argparse.ArgumentParser(description="Redact a JSONL or CSV file in a stream.")
     p.add_argument("--input", required=True)
     p.add_argument("--output", required=True)
