@@ -46,6 +46,8 @@ class DocumentError(ValueError):
 
 @dataclass(frozen=True)
 class Extracted:
+    """Text taken out of one file, with counts of what could not be read."""
+
     text: str
     kind: str
     pages: int = 0  # PDF only
@@ -54,11 +56,17 @@ class Extracted:
 
 
 def kind_of(name: str) -> str | None:
+    """The supported kind for a file name, from its last suffix (any case), or None."""
     suffix = name.rsplit(".", 1)[-1].lower() if "." in name else ""
     return suffix if suffix in KINDS else None
 
 
 def extract(data: bytes, kind: str) -> Extracted:
+    """Read the text of a ``docx``, ``pdf`` or ``txt`` file.
+
+    Raises ``DocumentError`` with a fixed reason for files that are too large,
+    unreadable, not UTF-8 (text) or of another kind.
+    """
     if len(data) > MAX_FILE_BYTES:
         raise DocumentError(f"the file is larger than {MAX_FILE_BYTES // 1024**2} MB")
     if kind == "docx":
