@@ -67,6 +67,8 @@ def _now() -> str:
 
 
 def clean_text(value: str, field: str, lo: int, hi: int) -> str:
+    """``value`` with runs of whitespace collapsed to one space; AccountError unless it has
+    ``lo`` to ``hi`` characters. The message names ``field``, never the value."""
     value = " ".join(value.split())
     if not lo <= len(value) <= hi:
         raise AccountError(f"{field} must be {lo}-{hi} characters")
@@ -117,11 +119,19 @@ def check_content(data: bytes, kind: str) -> None:
 
 @dataclass(frozen=True)
 class Library:
+    """Datasets, files, saved items and access requests of every institute in ``store``.
+
+    File bytes live in ``files_dir`` under their numeric id. A dataset another user may not
+    see raises NotFoundError, the same as one that does not exist.
+    """
+
     store: AccountStore
     files_dir: Path
 
     @classmethod
     def for_store(cls, store: AccountStore) -> Library:
+        """A library for ``store``, with files in ``PRIVYMED_FILES`` or ``files/`` beside its
+        database."""
         default = store.path.parent / "files"
         return cls(store, Path(os.environ.get("PRIVYMED_FILES") or default))
 
@@ -175,6 +185,7 @@ class Library:
         return str(req[0]["status"]) if req else "none"
 
     def can_download(self, user: User, row: sqlite3.Row) -> bool:
+        """Own institute's datasets always; others only when published and open or approved."""
         if row["institute_id"] == user.institute_id:
             return True
         return row["status"] == "published" and self.access_state(user, row) in (
@@ -212,6 +223,7 @@ class Library:
 
     # ---------------------------------------------------------------- datasets
     def create(self, user: User, title: str, summary: str, specialty: str, access: str) -> int:
+        """Create a draft dataset in the user's institute and return its id."""
         if specialty not in SPECIALTIES:
             raise AccountError("unknown specialty")
         if access not in ACCESS:
@@ -227,6 +239,10 @@ class Library:
         return dataset_id
 
     def update(self, user: User, dataset_id: int, fields: dict[str, str]) -> None:
+        """Change the title, summary, specialty or access of a dataset the user manages.
+
+        Other keys in ``fields`` are ignored; with none of these, nothing is written.
+        """
         self._managed(user, dataset_id)
         sets: dict[str, str] = {}
         if "title" in fields:
@@ -249,6 +265,7 @@ class Library:
         self.store.admin_event(user, "dataset_updated", dataset_id)
 
     def publish(self, user: User, dataset_id: int, synthetic: bool) -> None:
+        """Publish a dataset that has files, recording who declared it synthetic and when."""
         self._managed(user, dataset_id)
         if not synthetic:
             raise AccountError("confirm that every file is synthetic before publishing")
@@ -263,12 +280,14 @@ class Library:
         self.store.admin_event(user, "dataset_published", dataset_id)
 
     def unpublish(self, user: User, dataset_id: int) -> None:
+        """Put a published dataset back to draft."""
         self._managed(user, dataset_id)
         self._x("UPDATE datasets SET status = 'draft', updated = ? WHERE id = ?",
                 (_now(), dataset_id))  # fmt: skip
         self.store.admin_event(user, "dataset_unpublished", dataset_id)
 
     def delete(self, user: User, dataset_id: int) -> None:
+        """Delete a dataset with its files, saved items and requests, and the stored bytes."""
         self._managed(user, dataset_id)
         ids = [r["id"] for r in self._q("SELECT id FROM dataset_files WHERE dataset_id = ?",
                                         (dataset_id,))]  # fmt: skip
@@ -278,6 +297,8 @@ class Library:
         self.store.admin_event(user, "dataset_deleted", dataset_id)
 
     def detail(self, user: User, dataset_id: int) -> dict[str, Any]:
+        """The dataset summary plus its file list, the user's rights and the synthetic
+        declaration."""
         row = self._row(dataset_id)
         if not self._visible(user, row):
             raise NotFoundError
@@ -418,6 +439,11 @@ class Library:
         return file_id
 
     def delete_files(self, user: User, file_ids: list[int]) -> int:
+        """Delete the listed files of the user's institute and return how many were deleted.
+
+        Ids of other institutes' files are skipped. A dataset left without files goes back to
+        draft.
+        """
         if not user.can("manage_datasets"):
             raise NotFoundError
         deleted = 0
@@ -484,6 +510,7 @@ class Library:
         }
 
     def file_for_download(self, user: User, file_id: int) -> tuple[str, Path]:
+        """The display name and stored path of a file the user may download."""
         rows = self._q("SELECT name, dataset_id FROM dataset_files WHERE id = ?", (file_id,))
         if not rows:
             raise NotFoundError
@@ -494,6 +521,7 @@ class Library:
 
     # ---------------------------------------------------------------- saved items
     def save(self, user: User, dataset_id: int, saved: bool) -> None:
+        """Add a visible dataset to the user's saved items, or remove it."""
         row = self._row(dataset_id)
         if not self._visible(user, row):
             raise NotFoundError
@@ -505,6 +533,7 @@ class Library:
                     (user.id, dataset_id))  # fmt: skip
 
     def saved(self, user: User) -> list[dict[str, Any]]:
+        """The user's saved datasets, newest first, leaving out any no longer visible."""
         rows = self._q(
             "SELECT d.* FROM saved_datasets s JOIN datasets d ON d.id = s.dataset_id "
             "WHERE s.user_id = ? ORDER BY s.saved DESC",
@@ -514,6 +543,11 @@ class Library:
 
     # ---------------------------------------------------------------- access requests
     def request_access(self, user: User, dataset_id: int, reason: str) -> int:
+        """Ask for access to another institute's published request-only dataset.
+
+        Returns the new request's id. Refused when the user already has a pending or approved
+        request for it.
+        """
         if not user.can("request_access"):
             raise AccountError("your role cannot request access")
         row = self._row(dataset_id)
@@ -538,6 +572,7 @@ class Library:
             return int(cur.lastrowid or 0)
 
     def withdraw(self, user: User, request_id: int) -> None:
+        """Withdraw one of the user's own pending requests."""
         rows = self._q("SELECT status FROM access_requests WHERE id = ? AND user_id = ?",
                        (request_id, user.id))  # fmt: skip
         if not rows:
@@ -548,6 +583,7 @@ class Library:
                 (_now(), request_id))  # fmt: skip
 
     def decide(self, user: User, request_id: int, approve: bool) -> None:
+        """Approve or reject a pending request for one of the decider's institute's datasets."""
         if not user.can("decide_requests"):
             raise NotFoundError
         rows = self._q(
@@ -579,9 +615,12 @@ class Library:
         return [dict(r) for r in rows]
 
     def my_requests(self, user: User) -> list[dict[str, Any]]:
+        """The user's own requests, newest first (at most 200)."""
         return self._requests("r.user_id = ?", (user.id,))
 
     def incoming(self, user: User, status: str = "") -> list[dict[str, Any]]:
+        """Requests for the institute's datasets, optionally of one ``status``; withdrawn
+        ones are left out unless asked for (at most 200)."""
         if not user.can("decide_requests"):
             raise NotFoundError
         if status:
