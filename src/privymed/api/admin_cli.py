@@ -63,6 +63,7 @@ def _applications(
 
 
 def main(argv: Sequence[str] | None = None) -> None:
+    """Run ``privymed-admin``: institutes, users, password resets and applications."""
     parser = argparse.ArgumentParser(description="Manage PrivyMed institutes and accounts.")
     sub = parser.add_subparsers(dest="command", required=True)
     ci = sub.add_parser("create-institute")

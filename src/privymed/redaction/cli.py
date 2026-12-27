@@ -27,6 +27,7 @@ log = get_logger(__name__)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
+    """Run ``privymed-redact``: detect with ``--system``, redact, write ``--output``."""
     parser = argparse.ArgumentParser(description="Detect and redact PII in a text file.")
     parser.add_argument("--system", default="regex", choices=sorted(SYSTEMS))
     parser.add_argument("--mode", default=Mode.LABEL.value, choices=[m.value for m in Mode])
