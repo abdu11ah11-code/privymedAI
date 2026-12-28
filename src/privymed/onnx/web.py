@@ -37,6 +37,10 @@ def _int8(weights: np.ndarray, axis: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def build(fp32: Path, out: Path) -> None:
+    """Write ``out``: ``fp32`` with int8-stored embedding and MatMul weights (see above).
+
+    Raises ValueError if the graph has no MatMul weights or no embedding table to convert.
+    """
     import onnx
     from onnx import TensorProto, helper, numpy_helper
 
@@ -93,6 +97,7 @@ def build(fp32: Path, out: Path) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
+    """Build ``model.web.onnx`` in ``--model-dir`` and write its size and hash record."""
     parser = argparse.ArgumentParser(description="Build the in-browser copy of model v2.0.")
     parser.add_argument("--model-dir", type=Path, default=Path("models/onnx/openmed_small_v2_s42"))
     args = parser.parse_args(argv)
