@@ -29,6 +29,10 @@ CODE_HEX = 16  # 64 bits: ~3e-8 chance of any collision among 1 million distinct
 
 
 def load_key(key_file: str | None = None) -> bytes:
+    """The key from ``key_file`` if given, else from ``PRIVYMED_PSEUDONYM_KEY``, stripped.
+
+    Exits with a message (never the key) when it is shorter than ``MIN_KEY_BYTES``.
+    """
     if key_file:
         key = Path(key_file).read_bytes().strip()
     else:
@@ -42,6 +46,7 @@ def load_key(key_file: str | None = None) -> bytes:
 
 
 def code(key: bytes, label: EntityType, value: str) -> str:
+    """``[LABEL_<16 hex>]`` for a value; case and runs of whitespace do not change it."""
     normalised = " ".join(value.casefold().split())
     digest = hmac.new(key, f"{label.value}\x1f{normalised}".encode(), hashlib.sha256)
     return f"[{label.value}_{digest.hexdigest()[:CODE_HEX]}]"
