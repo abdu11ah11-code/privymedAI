@@ -63,11 +63,29 @@ uv sync                                                  # install
 uv run privymed-generate --config configs/data_v1.yaml   # synthetic dataset v1 (byte-identical)
 uv run privymed-eval --system regex --split dev          # any system on dev
 bash scripts/run_m4_grid.sh                              # train the 9 transformer runs
-uv run privymed-serve                                    # web app (see docs/WEB.md)
 uv run pytest; uv run ruff check .; uv run mypy          # checks
 ```
 
 The test sets are sealed: the evaluation runner refuses them without `--final`, and the one-time final run (`privymed-final`) has already been done.
+
+### Run the web app without training a model
+
+After `uv sync`, use PowerShell from the repository root with Node.js 20 or newer.
+The first run downloads the published ONNX models and builds the frontend.
+
+```powershell
+$env:PRIVYMED_MODEL_REPO = "faceabdu11aahh/privymed-roberta-onnx"
+$env:PRIVYMED_MODEL_V2_REPO = "faceabdu11aahh/privymed-openmed-v2-onnx"
+uv run python scripts/fetch_model.py
+cd web
+npm ci
+npm run build
+cd ..
+uv run privymed-serve
+```
+
+Open http://127.0.0.1:8000. For subsequent runs, start the server with `uv run privymed-serve`.
+See [Web application](docs/WEB.md) for settings and [Deployment](docs/DEPLOY.md) for model versions.
 
 ## Documentation
 
