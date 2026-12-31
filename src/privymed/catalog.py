@@ -278,6 +278,7 @@ def available_downloads(root: Path) -> list[str]:
 
 
 def write_catalog(catalog: dict[str, Any], out: Path) -> None:
+    """Write the catalog as JSON atomically (temp file, then replace), with LF line endings."""
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(f"{out.name}.tmp")
     try:
