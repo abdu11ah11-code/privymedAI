@@ -4,6 +4,8 @@ A FastAPI backend and a React frontend, served together by one process.
 
 ## Run locally
 
+For a fresh clone, follow the [published model setup](../README.md#run-the-web-app-without-training-a-model). The commands below are for exporting the older RoBERTa model from an existing local checkpoint.
+
 ```powershell
 uv run privymed-onnx-export          # once: builds models/onnx/roberta_s7 (needs the trained checkpoint)
 cd web; npm ci; npm run build; cd .. # once: builds web/dist
@@ -28,15 +30,16 @@ uv run privymed-serve                # http://127.0.0.1:8000
 | `GET /api/health` | Liveness, and which systems are available or loaded |
 | `GET /api/systems` | Systems (with their dev results), redaction modes, text limit, disclaimer |
 | `GET /api/examples` | Hand-written synthetic example notes (not from the benchmark) |
-| `POST /api/redact` | `{text, system: hybrid\|onnx\|regex, mode: mask\|label\|surrogate, indexed}` returns spans, redacted text, replacement offsets, counts and timings |
+| `POST /api/redact` | `{text, system: hybrid\|hybrid_v1\|onnx\|regex, mode: mask\|label\|surrogate, indexed}` returns spans, redacted text, replacement offsets, counts and timings |
 | `GET /api/datasets/available` | Ids of the open datasets this server can serve: train and dev, when the file is present and matches its manifest hash (plan 003). Empty for anonymous callers when login is required |
 | `GET /api/datasets/{id}/download` | The JSONL file of an open dataset (`v1-train`, `v1-dev`); 404 for sealed, unknown, missing or changed files, 401 without a session when login is required |
 | `GET /api/openapi.json` | API schema (the Swagger UI is disabled because it loads third-party scripts) |
 
 - **Offsets** are Python code points into the submitted text. The UI converts them to UTF-16 before slicing (`web/src/offsets.ts`, tested with astral characters).
 - **Systems:**
-  - `hybrid` (default) is RoBERTa plus rules A/B/C on an ONNX fp32 backbone. Its dev predictions are identical to the PyTorch hybrid on all 600 documents (E-010).
-  - `onnx` is RoBERTa without rules. It shares the hybrid's ONNX session, so one model is in memory.
+  - `hybrid` (default) uses OpenMed PII Small with rules (v2.0, 19 types). If that model is unavailable and `hybrid_v1` is available, the server falls back to `hybrid_v1`.
+  - `hybrid_v1` uses RoBERTa with rules (v1.2, 9 types).
+  - `onnx` uses RoBERTa without rules. The server shares an ONNX session when two systems use the same export.
   - `regex` is the rule baseline.
   - No system needs PyTorch at run time.
 
